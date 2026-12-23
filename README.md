@@ -1,0 +1,92 @@
+# Airtable clone
+
+A learning clone of [airtable.com](https://www.airtable.com): the logged-out marketing pages, sign-up / login,
+the home page with bases, and the grid view inside a base, built to look and behave like the real site.
+Every colour, size and hover state is measured from airtable.com with Playwright.
+
+## Stack
+
+- **pnpm monorepo**: `apps/web` (Next.js 16, React 19), `apps/api` (NestJS 11), `packages/contract` (shared ts-rest + zod API contract)
+- **Database**: PostgreSQL with Prisma 6
+- **Data fetching**: TanStack Query (later TanStack Table + Virtual for the grid, dnd-kit for drag and drop)
+- **Loading states**: skeletons (Next.js `loading.tsx` for pages, TanStack `isPending` for parts of a page)
+- **Search**: PostgreSQL full-text search (`tsvector`, GIN index, `ts_rank`) plus `pg_trgm` for substring matching
+- **AI**: a chatbot on Claude Haiku (`@anthropic-ai/sdk`) that can read and edit your base
+- **Hosting**: Railway (web, API and Postgres)
+
+## Roadmap
+
+### Phase 1: logged out
+
+- [x] 1. Monorepo skeleton (Next.js web + NestJS API)
+- [x] 2. Prisma + Postgres + User table
+- [x] 3. Shared ts-rest contract + TanStack Query health check
+- [x] 4. Railway deploy (web, API, Postgres)
+- [x] 5. Design tokens (Airtable's colours, spacing, type, Archivo font)
+- [x] 6. Shared components (Button, Skeleton)
+- [x] 7. Top menu (sticky, collapsing logo)
+- [x] 8. Top menu dropdowns (Platform, Solutions, Resources)
+- [x] 9. Homepage hero
+- [x] 10. Homepage content sections (part 1)
+- [ ] 11. Homepage content sections (part 2)
+- [ ] 12. Footer
+- [ ] 14. Sign-up page
+- [ ] 15. Login page
+- [ ] 16. Google login + dev login
+- [ ] 17. Current user (me) + logout
+
+### Phase 2: home (logged in)
+
+- [ ] 18. App shell
+- [ ] 19. Top bar + account menu
+- [ ] 20. Base model + base cards (with skeletons)
+- [ ] 21. Create a base
+- [ ] 22. Rename a base
+- [ ] 23. Star a base
+- [ ] 24. Delete a base
+- [ ] 25. Home search (live results dropdown, full-text search)
+
+### Phase 3: inside a base
+
+- [ ] 26. Table / Field / Record models (jsonb)
+- [ ] 27. Field zod schemas
+- [ ] 28. Base header
+- [ ] 29. Table tabs
+- [ ] 30. View sidebar
+- [ ] 31. Toolbar
+- [ ] 32. Read-only grid (TanStack Table)
+- [ ] 33. Virtualization (TanStack Virtual)
+- [ ] 34. Add a row
+- [ ] 35. Edit a cell
+- [ ] 36. Delete rows
+- [ ] 37. Resize columns
+- [ ] 38. Keyboard navigation
+- [ ] 39. Selection styles
+- [ ] 40. Add-field menu
+- [ ] 41. Text + number fields
+- [ ] 42. Checkbox + single select fields
+- [ ] 43. Date field
+- [ ] 44. Edit / delete a field
+- [ ] 45. Hide fields
+- [ ] 46. Sort
+- [ ] 47. Filter
+- [ ] 48. Group
+- [ ] 49. Search in view (`pg_trgm` + full-text search)
+- [ ] 50. Expanded record
+- [ ] 51. Comments
+
+### Phase 4: sharing, Kanban and the AI chatbot
+
+- [ ] 52. Share window
+- [ ] 53. Permissions
+- [ ] 54. Admin page
+- [ ] 55. Kanban view
+- [ ] 56. Kanban drag and drop
+- [ ] 57. Chatbot panel
+- [ ] 58. Chatbot API route (Claude Haiku)
+- [ ] 59. Streaming replies
+- [ ] 60. Base context
+- [ ] 61. Read tools (record search reuses lesson 49's full-text search)
+- [ ] 62. Write tools with confirmation
+
+Not in scope (visible but decorative): Automations, Interfaces, Forms, and dismissible promos and popups.
