@@ -1,0 +1,12 @@
+/* All CSS for the Airtable clone lives in this one file (Claude edits it).
+   Lesson 1: only a reset. Airtable's real fonts, colours and sizes are scraped in lesson 5. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box; /* width includes padding + border */
+}
+
+body {
+  margin: 0; /* browsers add 8px by default */
+}

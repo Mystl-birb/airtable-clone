@@ -1,0 +1,12 @@
+{
+  "name": "airtable-clone",
+  "private": true,
+  "packageManager": "pnpm@12.29.0",
+  "scripts": {
+    "dev:web": "pnpm --filter web dev",
+    "dev:api": "pnpm --filter api dev"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  }
+}
