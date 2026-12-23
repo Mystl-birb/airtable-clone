@@ -88,6 +88,7 @@ function RowContent({ item }: { item: NavLink }) {
           {item.badge && <span className="site-menu__flag">{item.badge}</span>}
         </span>
         {item.sub && <span className="site-menu__sub">{item.sub}</span>}
+        {item.srSub && <span className="visually-hidden">{item.srSub}</span>}
       </span>
     </>
   );

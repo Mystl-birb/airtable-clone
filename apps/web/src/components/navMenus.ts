@@ -5,6 +5,7 @@
 export type NavLink = {
   title: string;
   sub?: string; // grey line under the title
+  srSub?: string; // description only screen readers get (airtable.com hides it at 1x1px)
   icon?: string; // image in /public/nav
   badge?: string; // small rainbow flag after the title, e.g. "New"
 };
@@ -60,6 +61,7 @@ export const NAV_MENUS: NavMenu[] = [
           {
             kind: 'nested',
             title: 'Integrations',
+            srSub: 'Integrate with tools like Slack, Google Drive, and Salesforce',
             panel: {
               title: 'Integrations',
               items: [
@@ -72,7 +74,7 @@ export const NAV_MENUS: NavMenu[] = [
               seeAll: 'See all integrations',
             },
           },
-          { kind: 'link', title: 'Download' },
+          { kind: 'link', title: 'Download', srSub: 'Get the Airtable app for desktop and mobile' },
         ],
       },
     ],
