@@ -25,7 +25,7 @@ Every colour, size and hover state is measured from airtable.com with Playwright
 - [x] 5. Design tokens (Airtable's colours, spacing, type, Archivo font)
 - [x] 6. Shared components (Button, Skeleton)
 - [x] 7. Top menu (sticky, collapsing logo)
-- [ ] 8. Top menu dropdowns (Platform, Solutions, Resources)
+- [x] 8. Top menu dropdowns (Platform, Solutions, Resources)
 - [ ] 9. Homepage hero
 - [ ] 10. Homepage content sections (part 1)
 - [ ] 11. Homepage content sections (part 2)

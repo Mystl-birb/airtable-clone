@@ -1164,15 +1164,145 @@ body {
   border: 0;
 }
 
-/* TEMPORARY lesson-6 demo page layout (our own spacing, not Airtable's). Deleted when the homepage is built (lesson 7). */
-.demo {
-  padding: 40px;
-  min-height: 200vh; /* tall enough to scroll and see the header stick + collapse */
+/* ---------- Lesson 9: Homepage hero ----------
+   airtable.com's first homepage block (.coreHeroImageCentered), scraped at 1440 and 1280:
+   centred h1 + subheading + two buttons, then a 16:9 looping muted video with a round pause/play button. */
+.hero {
+  position: relative;
+  padding: 40px 0;
+  background-color: #fff;
+  color: #333840; /* the block's --theme_text */
 }
-.demo-row {
+
+/* Airtable's page grid: 12 equal columns, 32px gaps, 32px side margins, never wider than 1536px */
+.hero__grid {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  column-gap: 32px;
+  max-width: 1536px;
+  margin: 0 32px;
+}
+
+/* the text uses columns 3-10 (8 of 12): 907px wide at 1440, 800px at 1280 */
+.hero__top,
+.hero__bottom {
+  grid-column: 3 / 11;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.hero__top {
+  grid-row: 1;
+  position: relative;
+  z-index: 1;
+}
+.hero__bottom {
+  grid-row: 2;
+}
+
+.hero__title {
+  margin: 0 0 32px;
+  font-size: 40px; /* 2.5rem / 1.2 from 1024px up */
+  line-height: 1.2;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-align: center;
+  color: #333840;
+}
+
+.hero__subheading {
+  width: 100%;
+  margin: 0 0 24px;
+  font-size: 16px;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  text-align: center;
+  color: rgba(4, 14, 32, 0.69); /* #040e20b0 */
+}
+
+.hero__ctas {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  justify-content: center;
+  align-items: flex-start;
   gap: 16px;
-  margin: 24px 0;
+  width: 100%;
+}
+
+/* the video spans all 12 columns, 32px below the buttons */
+.hero__media {
+  grid-column: 1 / -1;
+  margin-top: 32px;
+}
+.hero__video-box {
+  position: relative;
+  max-width: 1114px;
+  aspect-ratio: 16 / 9; /* 1114 x 626.6 */
+  margin: 0 auto;
+  border-radius: 16px;
+  overflow: hidden; /* clips the video's corners to the 16px radius */
+}
+.hero__video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* round 40px pause/play button, 16px in from the video's bottom-right corner (Airtable's "dark" icon button) */
+.hero__video-toggle {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background-color: #181d26;
+  color: #fff;
+  line-height: 0;
+  outline: none;
+  cursor: pointer;
+  user-select: none;
+  transition-property: background-color, border-color, color, box-shadow;
+  transition-duration: 0.15s;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+@media (hover: hover) {
+  .hero__video-toggle:hover {
+    background-color: #040e20b0;
+  }
+}
+.hero__video-toggle:active {
+  background-color: #020d206e;
+}
+.hero__video-toggle:focus-visible {
+  box-shadow: 0 0 0 2px #0768f8; /* --color-border-focus ring */
+}
+.hero__video-toggle svg {
+  display: block;
+}
+
+/* wide screens: from 1600px Airtable centres the grid; from 1664px it widens the gaps and grows the type */
+@media (min-width: 1600px) {
+  .hero__grid {
+    margin: 0 auto;
+  }
+}
+@media (min-width: 1664px) {
+  .hero__grid {
+    column-gap: 48px;
+  }
+  .hero__title {
+    font-size: 48px; /* 3rem / 1.15 */
+    line-height: 1.15;
+  }
+  .hero__subheading {
+    font-size: 18px; /* 1.125rem */
+  }
 }
