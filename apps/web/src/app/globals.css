@@ -1219,6 +1219,9 @@ body {
   text-align: center;
   color: rgba(4, 14, 32, 0.69); /* #040e20b0 */
 }
+.hero__subheading p {
+  margin: 0; /* browsers give <p> 16px above and below; Airtable's is 0 */
+}
 
 .hero__ctas {
   display: flex;

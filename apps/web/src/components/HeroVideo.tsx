@@ -3,24 +3,30 @@
 import { useEffect, useRef, useState } from 'react';
 
 // The hero's looping video + Airtable's round pause/play button.
-// A client component because it needs state and a click handler; the rest of the hero stays on the server.
+// A client component because it needs state, a click handler and the browser's settings; the rest of the hero stays on the server.
 export function HeroVideo({ src }: { src: string }) {
   const videoRef = useRef<HTMLVideoElement>(null); // the real <video> element, so we can call play()/pause()
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useState(true); // start paused; the effect below decides whether to play
 
-  // Safety net: React doesn't put `muted` into the server HTML, and browsers only autoplay muted videos.
-  // So after the page loads we mute it ourselves and start it. play() returns a Promise that rejects if the browser blocks it.
+  // Like airtable.com: autoplay only if the user's system allows motion.
+  // With "reduce motion" on (Windows: Animation effects off), the video waits for a click on ▶.
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    video.muted = true;
-    video.play().catch(() => setPaused(true)); // blocked: show the ▶ button instead of lying with ❚❚
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion) return;
+    video.muted = true; // browsers only autoplay muted videos (React doesn't put `muted` in the server HTML)
+    video
+      .play()
+      .then(() => setPaused(false))
+      .catch(() => setPaused(true)); // the browser blocked autoplay: keep showing ▶
   }, []);
 
   function toggle() {
     const video = videoRef.current;
     if (!video) return;
     if (video.paused) {
+      video.muted = true;
       void video.play(); // `void` = we don't wait for the Promise here
       setPaused(false);
     } else {
@@ -30,8 +36,9 @@ export function HeroVideo({ src }: { src: string }) {
   }
 
   return (
+    // no autoPlay attribute: the effect above starts it, so the browser can't start it before we check the setting
     <div className="hero__video-box">
-      <video ref={videoRef} className="hero__video" src={src} autoPlay muted loop playsInline preload="auto" />
+      <video ref={videoRef} className="hero__video" src={src} muted loop playsInline preload="auto" />
       <button
         type="button"
         className="hero__video-toggle"
