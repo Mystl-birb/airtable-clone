@@ -3314,3 +3314,413 @@ body:has(.site-menu.is-open) {
   background-color: #2a2a2a;
   border-color: #2a2a2a;
 }
+
+/* ---------- Lesson 13b: AI Plays page (/ai-plays) ----------
+   airtable.com/ai-plays, scraped at 1440 and 1920: a sticky breadcrumb bar, a dark purple hero, three featured
+   cards, then a filter column (2 checkbox groups + "Clear all") next to a grid of 9 cards.
+   The cards are the same Airtable card as lesson 11b, so they reuse .resource-card*. */
+
+/* Breadcrumb bar: sticks under the 78.8px header (Airtable: top: calc(var(--mainNavHeight) - 1px)).
+   Scrolling down hides it, scrolling up brings it back (Airtable adds .isScrollingDown with JavaScript). */
+.breadcrumb-bar {
+  position: sticky;
+  top: 77.8px;
+  z-index: 3;
+  width: 100%;
+  background-color: #f8fafc;
+  box-shadow: rgba(15, 48, 106, 0.05) 0 7px 20px -7px inset;
+  font-family: var(--font-ui);
+}
+.breadcrumb-bar.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-12px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .breadcrumb-bar {
+    transition: opacity 0.25s ease-in, visibility 0.25s ease-in, transform 0.25s ease-in;
+  }
+}
+.breadcrumb {
+  width: 100%;
+  margin: 0;
+  overflow: auto hidden;
+  font-size: 14px;
+  line-height: 1.5; /* 21px */
+}
+.breadcrumb__list {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  margin: 0;
+  padding: 12px 32px;
+  list-style: none;
+}
+.breadcrumb__item {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+}
+.breadcrumb__link {
+  display: block;
+  white-space: nowrap;
+  font-weight: 400;
+  line-height: 1.3; /* 18.2px */
+  letter-spacing: 0.01em; /* 0.14px */
+  color: #181d26;
+  text-decoration: none;
+}
+a.breadcrumb__link:hover,
+a.breadcrumb__link:focus {
+  color: rgb(37, 79, 173);
+}
+.breadcrumb__link.is-current {
+  pointer-events: none; /* the page you are on: not a link */
+}
+.breadcrumb__chevron {
+  display: block;
+  width: 12px;
+  height: 12px;
+  margin: 0 8px;
+  transform: rotate(-90deg); /* Airtable rotates a down chevron */
+}
+@media (prefers-reduced-motion: no-preference) {
+  .breadcrumb__link,
+  .breadcrumb__chevron {
+    transition: 0.15s ease-in;
+  }
+}
+
+/* Page frame: 1536px max, 24px side padding (0 from 1536px). Hero text and the filter/results grid sit in
+   Airtable's 12-column grid, 32px further in (auto from 1600px), column gap 32px (48px from 1664px). */
+.ai-plays-frame {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1536px;
+  margin-inline: auto;
+  padding-inline: 24px;
+  font-family: var(--font-ui);
+}
+.ai-plays-grid {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  column-gap: 32px;
+  max-width: 1536px;
+  margin-inline: 32px;
+}
+
+/* Hero: #1f0c3b ("darkPurple" theme), 72px top and bottom (96px from 1664px) */
+.ai-plays-hero {
+  padding: 72px 0;
+  background-color: #1f0c3b;
+}
+.ai-plays-hero__title {
+  grid-column: 1 / 7;
+  margin: 0;
+  font-size: 40px;
+  font-weight: 400;
+  line-height: 1.2; /* 48px */
+  letter-spacing: 0;
+  color: #fff;
+}
+.ai-plays-hero__description {
+  grid-column: 8 / 13;
+  display: flex;
+  align-items: center;
+}
+.ai-plays-hero__text {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.35; /* 21.6px */
+  letter-spacing: 0.01em; /* 0.16px */
+  color: #fff;
+}
+
+/* Card grids: 3 columns, 48px rows / 32px columns (48px both from 1664px). 24px above, 48px below. */
+.ai-plays-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 48px 32px;
+  margin: 24px 0 48px;
+}
+.ai-plays-cards .resource-card__image {
+  align-self: flex-end; /* picture at the bottom of the card */
+}
+
+/* Category pill above each card title */
+.resource-card__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+.play-pill {
+  display: inline-block;
+  width: max-content;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5; /* 21px */
+  letter-spacing: 0;
+}
+.play-pill__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+}
+/* One icon file for every category, painted in the pill's text colour (Airtable sets the SVG path fill per category).
+   mask = use the SVG's shape as a stencil; background-color fills it. */
+.play-pill__icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  background-color: currentColor;
+  -webkit-mask: url('/ai-plays/plays/pill-icon.svg') center / contain no-repeat;
+  mask: url('/ai-plays/plays/pill-icon.svg') center / contain no-repeat;
+}
+.play-pill--operations {
+  color: rgb(175, 56, 3);
+  background-color: rgb(255, 224, 204);
+}
+.play-pill--marketing-creative {
+  color: rgb(171, 10, 131);
+  background-color: rgb(252, 204, 240);
+}
+.play-pill--digital-product {
+  color: rgb(0, 118, 168);
+  background-color: rgb(199, 229, 242);
+}
+.play-pill--physical-product {
+  color: rgb(175, 96, 2);
+  background-color: rgb(255, 234, 182);
+}
+
+/* Filter column (columns 1-3) and results (columns 4-12) */
+.ai-plays-filter {
+  grid-column: 1 / 4;
+}
+.ai-plays-results {
+  grid-column: 4 / 13;
+  min-width: 0;
+}
+/* "Filter" / "AI Plays" heading with a 2px line under it; 48px above (72px from 1664px) */
+.ai-plays-heading {
+  margin: 48px 0 4px;
+}
+.ai-plays-heading__title {
+  margin: 0 0 16px;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.35; /* 21.6px */
+  letter-spacing: 0.01em;
+  color: #181d26;
+}
+.ai-plays-heading__line,
+.ai-plays-filter__divider {
+  height: 2px;
+  margin: 0;
+  border: 0;
+  background-color: #f8fafc; /* Airtable's colour: almost white */
+}
+
+/* A checkbox group ("Category", "AI Feature"): a header button that folds the list away */
+.filter-group {
+  position: relative;
+  margin: 24px 0;
+}
+.filter-group__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.filter-group__title {
+  display: block;
+  margin: 0 0 16px;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.35; /* 18.9px */
+  letter-spacing: 0.02em; /* 0.28px */
+  color: #181d26;
+}
+.filter-group__chevron {
+  display: flex;
+  align-self: center;
+  width: 20px;
+  transform-origin: 50% center;
+  transition: transform 0.1s linear;
+}
+/* Airtable's chevron points down while the list is open and turns up when it's folded */
+.filter-group.is-collapsed .filter-group__chevron {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .filter-group__chevron {
+    transition: none;
+  }
+}
+.filter-group__list {
+  margin: 4px 0 32px;
+  padding: 0 0 0 4px;
+  overflow-y: auto;
+}
+
+/* One checkbox row: 21px line + 12px gap = 33px. Airtable hides the real <input> with display: none
+   (so the keyboard can't reach it); ours is only visually hidden, so Tab + Space work. */
+.filter-check {
+  position: relative;
+  display: flex;
+  border-radius: 4px;
+  font-size: 14px;
+  line-height: 1.5; /* 21px */
+  cursor: pointer;
+}
+.filter-check__field {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 12px;
+}
+.filter-check__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+.filter-check__box img {
+  display: inline-block;
+  vertical-align: middle;
+}
+.filter-check__box .filter-check__on,
+.filter-check__input:checked + .filter-check__box .filter-check__off {
+  display: none;
+}
+.filter-check__input:checked + .filter-check__box .filter-check__on {
+  display: inline-block;
+}
+.filter-check__input:focus-visible + .filter-check__box {
+  outline: 1px auto; /* the browser's own focus ring, like Airtable's other focusable elements */
+}
+.filter-check__title {
+  display: inline-block;
+  margin: 0 8px;
+  vertical-align: middle;
+  font-size: 12px;
+  line-height: 1.5;
+  color: rgba(4, 14, 32, 0.69);
+}
+.filter-check__text {
+  display: block;
+  margin: 0 0 -2px;
+  font-family: var(--font-body); /* Archivo Display */
+  font-size: 14px;
+  line-height: 1.35; /* 18.9px */
+  letter-spacing: 0.02em; /* 0.28px */
+  color: #181d26;
+}
+
+/* "Clear all": the black-theme secondary button, greyed out while nothing is ticked */
+.filter-clear {
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  min-width: fit-content;
+  margin: 0;
+  padding: 16px 24px;
+  border: 1px solid #181d26;
+  border-radius: 12px;
+  background-color: transparent;
+  font-family: var(--font-ui);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.35; /* 21.6px */
+  letter-spacing: 0.02em; /* 0.32px */
+  color: #181d26;
+  cursor: pointer;
+  transition: 0.2s linear;
+}
+.filter-clear:disabled {
+  border-color: #c4c7cd;
+  background-color: #f8fafc;
+  color: rgba(2, 13, 32, 0.43);
+}
+/* Airtable's hover rule beats its disabled rule, so even the greyed-out button reacts to hover */
+.filter-clear:hover,
+.filter-clear:focus {
+  border-color: #c4c7cd;
+  background-color: rgba(1, 20, 53, 0.12);
+  color: rgba(4, 14, 32, 0.69);
+}
+.filter-clear__icon {
+  display: block;
+  margin-right: 8px;
+  line-height: 0;
+}
+.filter-clear:disabled .filter-clear__icon {
+  opacity: 0.5;
+}
+
+@media (min-width: 1536px) {
+  .ai-plays-frame {
+    padding-inline: 0;
+  }
+}
+@media (min-width: 1600px) {
+  .ai-plays-grid {
+    margin-inline: auto;
+  }
+}
+@media (min-width: 1664px) {
+  .breadcrumb__list {
+    padding: 12px 48px;
+  }
+  .ai-plays-grid {
+    column-gap: 48px;
+  }
+  .ai-plays-hero {
+    padding: 96px 0;
+  }
+  .ai-plays-hero__title {
+    font-size: 48px;
+    line-height: 1.15; /* 55.2px */
+  }
+  .ai-plays-hero__text {
+    font-size: 18px; /* 24.3px line */
+  }
+  .ai-plays-cards {
+    gap: 48px;
+  }
+  .play-pill__label {
+    line-height: 1.35; /* 18.9px: the pill shrinks to 28px */
+    letter-spacing: 0.02em;
+  }
+  .ai-plays-heading {
+    margin-top: 72px;
+  }
+  .ai-plays-heading__title {
+    font-size: 18px;
+  }
+  .filter-group__title,
+  .filter-check__text {
+    font-size: 16px;
+    letter-spacing: 0.01em;
+  }
+  .filter-clear {
+    letter-spacing: 0.01em;
+  }
+}
