@@ -600,6 +600,502 @@ body {
   }
 }
 
+/* ---------- Lesson 8a: dropdown menus (Drawer / CategoryGroup / DrawerLink / NavPromoDrawer modules) ----------
+   Open on click (not hover). Measured opening order: the wordmark collapses (~270ms), then the panel slides in
+   from -15% and fades in (~250ms), then each group slides in from -15px (~230ms each, ~90ms apart). */
+
+/* Open toggle: blue text, light-blue 2px underline at the bottom of the bar, chevron points down */
+.site-nav__drawer.is-active .site-nav__toggle {
+  color: #254fad;
+}
+.site-nav__drawer.is-active .site-nav__toggle::after {
+  content: '';
+  display: block;
+  position: absolute;
+  bottom: 0%;
+  width: 100%;
+  height: 2px;
+  border-radius: 6px;
+  background-color: #95befc;
+}
+.site-nav__drawer.is-active .site-nav__chevron {
+  transform: rotate(0deg);
+}
+.site-nav__drawer.is-active .site-nav__chevron path {
+  fill: #95befc;
+}
+
+/* Dimmed, blurred page behind an open menu; clicking it closes the menu */
+.site-nav__overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -10;
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  cursor: none;
+  opacity: 0;
+  visibility: hidden;
+  background-color: rgba(1, 20, 53, 0.12);
+}
+.site-nav__overlay.is-active {
+  cursor: pointer;
+  opacity: 1;
+  visibility: visible;
+  backdrop-filter: blur(8px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-nav__overlay {
+    transition: 0.15s ease-in;
+  }
+}
+
+/* The panel: full height, under the white bar (z-index -1 + padding-top = bar height).
+   Width = the logo + items block, at least 650px (717px at 1440, 650px at 1280). */
+.site-menu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: max(var(--mainNavWidth, 650px), 650px);
+  height: 100%;
+  padding-top: var(--mainNavHeight);
+  color: #444;
+  background-color: #fff;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-15%);
+}
+/* Soft shadow strip along the panel's right edge */
+.site-menu::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 100%;
+  width: 20px;
+  height: 100%;
+  box-shadow: rgba(15, 48, 106, 0.05) 15px 0px 15px -15px inset;
+}
+.site-menu.is-open {
+  opacity: 1;
+  visibility: visible;
+  /* translateX(0), not "none": a transform makes this panel the anchor for the fixed promo column below */
+  transform: translateX(0);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-menu.is-open {
+    transition: opacity 0.25s ease-out 0.27s, transform 0.25s ease-out 0.27s;
+  }
+}
+
+.site-menu__list {
+  display: flex;
+  flex-flow: column;
+  gap: 24px;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 32px 0 0;
+  list-style: none;
+  overflow-y: auto;
+}
+.site-menu__list > li {
+  position: relative;
+  left: -15px;
+  width: 100%;
+  opacity: 0;
+}
+.site-menu.is-open .site-menu__list > li {
+  left: 0;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-menu.is-open .site-menu__list > li {
+    /* --i = the group's position (set in the component): 0, 1, 2... */
+    transition: opacity 0.23s ease-out, left 0.23s ease-out;
+    transition-delay: calc(0.52s + var(--i, 0) * 0.09s);
+  }
+}
+
+/* A group: "PLATFORM & PRODUCTS ———" title, then its items */
+.site-menu__group {
+  display: flex;
+  flex-flow: column;
+  gap: 16px;
+}
+.site-menu__group-title {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+  padding: 0 48px;
+  color: #040e20b0;
+  font-size: 0.875rem;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 135%;
+  letter-spacing: 0.12px;
+  text-transform: uppercase;
+}
+.site-menu__group-text {
+  flex: 1 0 auto;
+}
+.site-menu__separator {
+  width: 100%;
+  height: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: #181d26;
+  background-color: #181d26;
+  opacity: 0.25;
+}
+.site-menu__items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A link row: optional 24px icon, title (20px) and grey sub-text (16px) */
+.site-menu__link {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: flex-start;
+  width: 100%;
+  min-height: calc(1.3em + 24px);
+  padding: 12px 48px;
+  outline: 0;
+  cursor: pointer;
+  text-align: left;
+  text-decoration: none;
+  white-space: normal;
+  color: #181d26;
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+}
+.site-menu__link:hover,
+.site-menu__link:focus {
+  background-color: rgba(15, 48, 106, 0.05);
+}
+.site-menu__icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 24px;
+  min-width: 24px;
+  height: 1.3em;
+  margin-right: 12px;
+}
+.site-menu__icon > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain; /* same as an inline SVG's default "meet" scaling */
+}
+.site-menu__title-wrap {
+  flex: 1 0 0px;
+}
+.site-menu__title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.site-menu__sub {
+  display: block;
+  margin-top: 4px;
+  white-space: normal;
+  color: #040e20b0;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+}
+
+/* A row that opens a second level (lesson 8b): same look + a faded chevron on the right.
+   Order copied from Airtable: hover comes after "open", so hovering an open row still shows the hover tint. */
+.site-menu__nested.is-active {
+  background-color: #f8fafc;
+}
+.site-menu__nested:hover,
+.site-menu__nested:focus-within {
+  background-color: rgba(15, 48, 106, 0.05);
+}
+.site-menu__nested-toggle {
+  appearance: none;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: calc(1.3em + 24px);
+  margin: 0;
+  padding: 12px 48px;
+  border: 0;
+  outline: none;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  white-space: normal;
+  color: #181d26;
+  font-family: inherit;
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+}
+.site-menu__nested-body {
+  flex: 1 1 0%;
+  display: flex;
+}
+.site-menu__nested-chevron {
+  margin-left: 48px;
+  opacity: 0.5;
+  transform: rotate(-90deg);
+  transform-origin: 50% center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-menu__link,
+  .site-menu__nested,
+  .site-menu__nested-toggle {
+    transition: 0.15s ease-in;
+  }
+}
+
+/* Promo column to the right of the panel. position: fixed inside the transformed panel = placed relative to the
+   panel (left: 100% = its right edge) and NOT clipped by the scrolling list it sits in. */
+.site-menu__promo-drawer {
+  position: fixed;
+  top: 0;
+  left: 100%;
+  z-index: -15;
+  display: flex;
+  width: 100%;
+  max-width: min(-100% + 100vw, 480px);
+  height: 100%;
+  padding-top: var(--mainNavHeight);
+  overflow-y: auto;
+  color: #444;
+  background-color: #f8fafc;
+}
+.site-menu__promo {
+  --promo_heading: #0076a8;
+  --promo_bg: linear-gradient(180deg, #ebf7fc 0%, #c7e5f2 100%);
+  --promo_eyebrow: #0ab2fa;
+  display: flex;
+  flex-flow: column;
+  gap: 48px;
+  width: 100%;
+  height: 100%;
+  padding: 72px 48px 48px;
+  overflow-y: auto;
+  color: #181d26;
+  background: var(--promo_bg);
+  box-shadow: rgba(15, 48, 106, 0.05) 0px 0px 20px;
+  font-size: 1.125rem;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 135%;
+  letter-spacing: 0.18px;
+}
+.site-menu__promo--cyan {
+  --promo_heading: #0076a8;
+  --promo_bg: linear-gradient(180deg, #ebf7fc 0%, #c7e5f2 100%);
+  --promo_eyebrow: #0ab2fa;
+}
+.site-menu__promo--gray {
+  --promo_heading: #41454d;
+  --promo_bg: linear-gradient(180deg, #f8fafc 0%, #e0e2e6 100%);
+  --promo_eyebrow: #9297a0;
+}
+.site-menu__promo--teal {
+  --promo_heading: #097a76;
+  --promo_bg: linear-gradient(180deg, #ebf7f7 0%, #c7ebe9 100%);
+  --promo_eyebrow: #0dbdb4;
+}
+.site-menu__promo-intro {
+  display: flex;
+  flex-flow: column;
+  align-items: flex-start;
+  gap: 32px;
+}
+.site-menu__promo-eyebrow {
+  margin-bottom: 8px;
+  color: var(--promo_eyebrow);
+  font-size: 0.875rem;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 135%;
+  letter-spacing: 0.28px;
+}
+.site-menu__promo-heading {
+  margin: 0;
+  padding: 0;
+  color: var(--promo_heading);
+  font-size: 3rem;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 115%;
+}
+.site-menu__promo-overview p {
+  margin: 0;
+}
+.site-menu__promo-image {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+}
+
+/* ---------- Lesson 8b: second-level panels (DrawerNested / DrawerClose / Flag modules) ---------- */
+
+/* While a second level is open, the promo column behind it fades and blurs */
+.site-menu.has-nested .site-menu__promo-drawer {
+  overflow: hidden;
+  opacity: 0.25;
+  filter: blur(6px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-menu.has-nested .site-menu__promo-drawer {
+    transition: 0.15s ease-in;
+  }
+}
+
+/* Rows without sub-text centre their icon and title vertically (Airtable's "center" link variant) */
+.site-menu__link--center {
+  align-items: center;
+}
+
+/* The second level: fixed inside the transformed panel, so left: 100% = the panel's right edge.
+   It spans to the right edge of the window but ignores clicks (pointer-events: none), so a click to the right
+   of the 480px list still reaches the dimmed overlay and closes the menu, like on airtable.com. */
+.site-menu__sub-panel {
+  position: fixed;
+  top: 0;
+  left: 100%;
+  z-index: -10;
+  display: flex;
+  align-items: flex-start;
+  width: calc(-100% + 100vw);
+  height: 100%;
+  padding-top: var(--mainNavHeight);
+  color: #444;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-25%);
+}
+.site-menu__sub-panel.is-open {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(0);
+}
+/* Sampled with Playwright: slides in ~25% and fades in over ~300ms; its content fades in just after */
+@media (prefers-reduced-motion: no-preference) {
+  .site-menu__sub-panel.is-open {
+    transition: opacity 0.3s ease-out, transform 0.3s ease-out;
+  }
+}
+.site-menu__sub-scroll {
+  width: 100%;
+  max-width: 480px;
+  height: 100%;
+  overflow-y: auto;
+  background-color: #f8fafc;
+  pointer-events: auto;
+}
+.site-menu__sub-list {
+  display: flex;
+  flex-flow: column wrap;
+  gap: 24px;
+  width: 100%;
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.site-menu__sub-list > li {
+  opacity: 0;
+}
+.site-menu__sub-panel.is-open .site-menu__sub-list > li {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-menu__sub-panel.is-open .site-menu__sub-list > li {
+    transition: opacity 0.2s ease-out 0.13s;
+  }
+}
+
+/* "See all templates →": 24px above it, arrow 8px after the text */
+.site-menu__link--see-all {
+  margin-top: 24px;
+}
+.site-menu__arrow {
+  display: inline-flex;
+  margin-left: 8px;
+}
+.site-menu__arrow > svg {
+  display: block;
+}
+
+/* Rainbow "NEW" flag next to a title */
+.site-menu__flag {
+  display: block;
+  height: 21px;
+  margin: 0 0 0 12px;
+  padding: 3px 7px;
+  border-radius: 10px;
+  color: #fff;
+  background: linear-gradient(
+    91.6deg,
+    #f5620c -3.95%,
+    #fc4777 14.34%,
+    #e848c0 28.2%,
+    #9b67f0 52.43%,
+    #458fff 68.27%,
+    #0ab2fa 86.46%,
+    #0dbdb4 101.9%
+  );
+  font-size: 14px;
+  font-weight: 500;
+  line-height: normal;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+}
+
+/* Round white close button, 16px from the second level's top-right corner */
+.site-menu__sub-close-wrap {
+  pointer-events: none;
+}
+.site-menu__sub-close {
+  appearance: none;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 16px 0 0 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  outline: none;
+  background-color: #fff;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.site-menu__sub-close:focus-visible {
+  box-shadow: var(--theme_button-shadow-primary-focus);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-menu__sub-close {
+    transition: 0.15s ease-in;
+  }
+}
+
 /* Right half: Book Demo / Sign up for free / Log in */
 .site-nav__actions {
   grid-area: ctaGroup;
