@@ -247,3 +247,169 @@ body {
   color: #333;
   background: #fff;
 }
+
+/* ---------- Lesson 6: Button ----------
+   airtable.com's marketing buttons are its "black theme" (.bkButton.blackBtnTheme). Scraped at 1440px:
+   "Get started for free" (primary) and "Book demo" (secondary) in the hero, "Sign up for free" in the top menu. */
+.at-btn {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  width: fit-content;
+  min-width: fit-content;
+  margin: 0;
+  padding: 16px 24px;
+  border: thin solid #181d26;
+  border-radius: 12px;
+  outline: 0;
+  cursor: pointer;
+  text-align: center;
+  text-decoration: none;
+  font-family: var(--font-ui);
+  font-style: normal;
+  font-size: 1rem; /* 16px */
+  font-weight: 500;
+  line-height: 1.35; /* 21.6px */
+  letter-spacing: 0.01em; /* 0.16px */
+}
+@media (prefers-reduced-motion: no-preference) {
+  .at-btn {
+    transition: 0.2s linear;
+  }
+}
+
+/* Primary: black fill, white text */
+.at-btn--primary {
+  color: #fff;
+  background: #181d26;
+  box-shadow: var(--theme_button-shadow-primary);
+}
+.at-btn--primary:hover {
+  box-shadow: none;
+  background: #040e20b0;
+  border-color: #040e20b0;
+  text-decoration: none;
+}
+.at-btn--primary:active {
+  background: #070c14d1;
+  border-color: #070c14d1;
+}
+.at-btn--primary:focus {
+  background: #181d26;
+  box-shadow: #99a0ae29 0px 0px 0px 4px, #fff 0px 0px 0px 2px;
+}
+
+/* Secondary: outline, transparent fill */
+.at-btn--secondary {
+  color: #181d26;
+  background: transparent;
+  box-shadow: var(--theme_button-shadow-secondary);
+  backdrop-filter: blur(6px);
+}
+.at-btn--secondary:hover {
+  box-shadow: none;
+  color: #040e20b0;
+  border-color: #040e20b0;
+}
+.at-btn--secondary:active {
+  background-color: #0f306a0d;
+  border-color: #181d26;
+}
+.at-btn--secondary:focus {
+  background: #f9fcfff7;
+  border-color: #181d26;
+  box-shadow: #99a0ae29 0px 0px 0px 4px, #fff 0px 0px 0px 2px;
+}
+
+/* Disabled (both): Airtable greys the button out */
+.at-btn:disabled,
+.at-btn[data-disabled='true'] {
+  color: #020d206e;
+  background: #0114351f;
+  border-color: #0114351f;
+  box-shadow: none;
+  pointer-events: none;
+}
+.at-btn--secondary:disabled,
+.at-btn--secondary[data-disabled='true'] {
+  background: transparent;
+  border-color: #020d206e;
+}
+
+/* Top-menu "Sign up for free" (ActionButton module): same box, line-height 20.8px, no resting shadow */
+.at-btn--nav {
+  line-height: 20.8px;
+  box-shadow: none;
+}
+
+/* ---------- Lesson 6: Skeleton ----------
+   From airtable.com's Skeleton (._3j2SsG_skeleton): a solid block in the theme background, with Airtable's radius
+   options. The pulse is Airtable's own .animate-pulse-opacity (1.5s ease-out, alternate, opacity 1 -> 0.25).
+   Note: the marketing site's skeleton is position:absolute over a sized box; ours is a sized block itself
+   (same look, simpler to use). The logged-in app's skeletons are re-measured in lesson 20. */
+.skeleton {
+  display: block;
+  overflow: hidden;
+  border-radius: 6px; /* base / md */
+  background-color: var(--theme_background); /* default + weak */
+  animation-name: skeleton-pulse;
+  animation-duration: 1.5s;
+  animation-timing-function: ease-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+.skeleton--medium {
+  background-color: var(--theme_background-medium);
+}
+.skeleton--strong {
+  background-color: var(--theme_background-strong);
+}
+.skeleton--lg {
+  border-radius: 16px;
+}
+.skeleton--pill {
+  border-radius: 999px;
+}
+.skeleton--circle {
+  border-radius: 50%;
+}
+@keyframes skeleton-pulse {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation-play-state: paused !important;
+  }
+}
+
+/* Text for screen readers only (e.g. "Loading…" next to a skeleton). Standard pattern, not an Airtable value. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* TEMPORARY lesson-6 demo page layout (our own spacing, not Airtable's). Deleted when the homepage is built (lesson 7). */
+.demo {
+  padding: 40px;
+}
+.demo-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin: 24px 0;
+}
