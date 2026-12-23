@@ -27,6 +27,16 @@
   font-weight: 100 900;
   font-style: normal;
 }
+/* Lesson 13a: ATSeasonSans, Airtable's licensed brand font (not open source). /platform sets its headings, buttons and
+   tabs in it for every visitor. The user chose to copy Airtable's file into the repo (warned: the licence doesn't allow
+   redistributing it). Same rule as airtable.com's; anything that uses it falls back to Archivo. */
+@font-face {
+  font-family: ATSeasonSans;
+  font-display: swap;
+  src: url('/fonts/ATSeasonSansVF.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  font-style: normal;
+}
 
 /* ---------- Design tokens (Airtable's own names) ---------- */
 :root {
@@ -281,7 +291,7 @@ body:has(.site-menu.is-open) {
   font-family: var(--font-ui);
   font-style: normal;
   font-size: 1rem; /* 16px */
-  font-weight: 500;
+  font-weight: var(--hb-font-weight-heading, 500);
   line-height: 1.35; /* 21.6px */
   letter-spacing: 0.01em; /* 0.16px */
 }
@@ -524,7 +534,7 @@ body:has(.site-menu.is-open) {
   cursor: pointer;
   font-family: inherit;
   font-size: 1rem;
-  font-weight: 500;
+  font-weight: var(--hb-font-weight-heading, 500);
   line-height: 1.3;
   white-space: normal;
   color: #181d26;
@@ -555,7 +565,7 @@ body:has(.site-menu.is-open) {
   text-decoration: none;
   color: #181d26;
   font-size: 1rem;
-  font-weight: 500;
+  font-weight: var(--hb-font-weight-heading, 500);
   line-height: 1.3;
   letter-spacing: 0.01em;
 }
@@ -767,7 +777,7 @@ body:has(.site-menu.is-open) {
   color: #040e20b0;
   font-size: 0.875rem;
   font-style: normal;
-  font-weight: 500;
+  font-weight: var(--hb-font-weight-heading, 500);
   line-height: 135%;
   letter-spacing: 0.12px;
   text-transform: uppercase;
@@ -808,7 +818,7 @@ body:has(.site-menu.is-open) {
   white-space: normal;
   color: #181d26;
   font-size: 1.25rem;
-  font-weight: 500;
+  font-weight: var(--hb-font-weight-heading, 500);
   line-height: 1.3;
   letter-spacing: 0.01em;
 }
@@ -861,7 +871,7 @@ body:has(.site-menu.is-open) {
   white-space: normal;
   color: #040e20b0;
   font-size: 1rem;
-  font-weight: 400;
+  font-weight: var(--hb-font-weight-base, 400);
   line-height: 1.3;
   letter-spacing: 0.01em;
 }
@@ -893,7 +903,7 @@ body:has(.site-menu.is-open) {
   color: #181d26;
   font-family: inherit;
   font-size: 1.25rem;
-  font-weight: 500;
+  font-weight: var(--hb-font-weight-heading, 500);
   line-height: 1.3;
   letter-spacing: 0.01em;
 }
@@ -953,7 +963,7 @@ body:has(.site-menu.is-open) {
   box-shadow: rgba(15, 48, 106, 0.05) 0px 0px 20px;
   font-size: 1.125rem;
   font-style: normal;
-  font-weight: 400;
+  font-weight: var(--hb-font-weight-base, 400);
   line-height: 135%;
   letter-spacing: 0.18px;
 }
@@ -983,7 +993,7 @@ body:has(.site-menu.is-open) {
   color: var(--promo_eyebrow);
   font-size: 0.875rem;
   font-style: normal;
-  font-weight: 500;
+  font-weight: var(--hb-font-weight-heading, 500);
   line-height: 135%;
   letter-spacing: 0.28px;
 }
@@ -993,7 +1003,7 @@ body:has(.site-menu.is-open) {
   color: var(--promo_heading);
   font-size: 3rem;
   font-style: normal;
-  font-weight: 500;
+  font-weight: var(--hb-font-weight-heading, 500);
   line-height: 115%;
 }
 .site-menu__promo-overview p {
@@ -1114,7 +1124,7 @@ body:has(.site-menu.is-open) {
     #0dbdb4 101.9%
   );
   font-size: 14px;
-  font-weight: 500;
+  font-weight: var(--hb-font-weight-heading, 500);
   line-height: normal;
   letter-spacing: 0.7px;
   text-transform: uppercase;
@@ -2239,7 +2249,7 @@ body:has(.site-menu.is-open) {
 .site-footer__text {
   font-size: 16px;
   line-height: 1.35; /* 21.6px */
-  font-weight: 500;
+  font-weight: var(--hb-font-weight-heading, 500);
   letter-spacing: 0.01em; /* 0.16px */
 }
 
@@ -2322,7 +2332,7 @@ body:has(.site-menu.is-open) {
   color: #333840;
 }
 .site-footer__column-links .site-footer__text {
-  font-weight: 400; /* the column links are regular, "See more" stays medium */
+  font-weight: var(--hb-font-weight-base, 400); /* the column links are regular, "See more" stays medium */
 }
 /* column links underline the text on hover AND keyboard focus */
 .site-footer__column-links .site-footer__link:focus-visible {
@@ -2343,7 +2353,7 @@ body:has(.site-menu.is-open) {
 }
 .site-footer__toggle .site-footer__text {
   display: block; /* so the row is the text's 21.6px + border, not a 30px line */
-  font-weight: 500;
+  font-weight: var(--hb-font-weight-heading, 500);
 }
 
 /* ---- grey utility bar ---- */
@@ -2387,5 +2397,505 @@ body:has(.site-menu.is-open) {
 @media (min-width: 1664px) {
   .site-footer__wrap {
     padding: 0;
+  }
+}
+
+/* ---------- Lesson 13a: the "Season" shell (header, menus, footer) on /platform ----------
+   airtable.com/platform puts .shellSeasonSans on its <header> and <footer> for every visitor (the homepage doesn't).
+   It only swaps variables: the font becomes ATSeasonSans, and every shell weight goes up one step
+   (500 -> 650 for titles/links/buttons, 400 -> 550 for sub-text); sizes, line heights and spacing stay the same.
+   Our shell rules read these variables with the old value as fallback, e.g. var(--hb-font-weight-heading, 500),
+   so the homepage (no .is-season) is unchanged. Variables inherit, so one class on the root changes everything. */
+.site-header.is-season,
+.site-footer.is-season {
+  --font-ui: ATSeasonSans, Archivo, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell,
+    'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+  --hb-font-weight-base: 550;
+  --hb-font-weight-heading: 650;
+  font-family: var(--font-ui);
+}
+/* its wordmark is a different, narrower SVG (84 x 19 instead of 94 x 20) */
+.site-header.is-season .site-brand {
+  --wordmark-width: 84px;
+}
+
+/* ---------- Lesson 13a-1: /platform hero, logo strip, "Build workflows" tabs ----------
+   Scraped from airtable.com/platform at 1440 (modules gOrYkG / fRt6zG / yG6H1q). Airtable sets the eyebrow, headings,
+   buttons, tab labels and tab copy in ATSeasonSans (font-family: ATSeasonSans, Archivo, sans-serif); the
+   sub-heading stays Archivo. Every section is a 1344px "shell" with #e0dcdb hairlines left and right. */
+.platform-hero__eyebrow,
+.platform-hero__heading,
+.platform-cta,
+.platform-logos__heading,
+.platform-tabs__heading,
+.platform-tabs__title,
+.platform-tabs__body,
+.platform-tabs__label {
+  font-family: ATSeasonSans, Archivo, sans-serif;
+  letter-spacing: 0;
+}
+.platform-shell {
+  width: 100%;
+  max-width: 1344px;
+  margin-inline: auto; /* 48px each side at 1440 */
+  border-left: 1px solid #e0dcdb;
+  border-right: 1px solid #e0dcdb;
+}
+
+/* Hero: copy fades in, the screenshot rises 200px into place, a faint pattern fades in behind it */
+.platform-hero {
+  position: relative;
+  width: 100%;
+  overflow: clip hidden; /* the 100vw pattern must not make a sideways scrollbar */
+  background: #fff;
+}
+.platform-hero .platform-shell {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.platform-hero__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+  max-width: 1264px;
+  padding: 64px 40px 0;
+  text-align: center;
+  opacity: 0;
+  animation: platform-hero-fade 0.5s ease-out 0.27s both;
+}
+.platform-hero__eyebrow {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.35; /* 18.9px */
+  color: #161616;
+  white-space: nowrap;
+}
+.platform-hero__heading {
+  width: 100%;
+  margin: 0;
+  font-size: clamp(2.5rem, 5.5vw, 5rem); /* 79.2px at 1440, 80px from 1455px */
+  font-weight: 550;
+  line-height: 1.1;
+  color: #161616;
+}
+.platform-hero__heading-line {
+  display: block;
+}
+.platform-hero__sub {
+  max-width: 616px;
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.35; /* 21.6px */
+  letter-spacing: 0.16px;
+  color: rgba(4, 14, 32, 0.69);
+}
+.platform-hero__ctas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+}
+/* This page's own buttons (not the homepage .at-btn): 4px corners, 12px 24px padding, 47.6px tall */
+.platform-cta {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 16px;
+  padding: 12px 24px;
+  border: 1px solid #161616;
+  border-radius: 4px;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.35;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+.platform-cta:focus-visible {
+  outline: 2px solid #161616;
+  outline-offset: 2px;
+}
+.platform-cta--primary {
+  color: #fff;
+  background-color: #161616;
+}
+.platform-cta--primary:hover,
+.platform-cta--primary:focus {
+  background-color: #404040;
+  border-color: #404040;
+}
+.platform-cta--secondary {
+  color: #161616;
+  background-color: #fff;
+}
+.platform-cta--secondary:hover,
+.platform-cta--secondary:focus {
+  background-color: #f5f5f5;
+}
+.platform-hero__media {
+  position: relative;
+  width: 100%;
+  max-width: 1024px;
+  margin-top: 40px;
+  opacity: 0;
+  animation: platform-hero-rise 1.15s ease-out 1.22s both;
+}
+.platform-hero__image {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px 8px 0 0;
+}
+/* Full-width pattern from 35% down the screenshot to its bottom, at 5% opacity. With reduced motion Airtable shows
+   this static SVG (public/platform/hero-pattern.svg, its own file); otherwise it plays a Lottie animation of it. */
+.platform-hero__pattern {
+  position: absolute;
+  top: 35%;
+  bottom: 0;
+  left: 50%;
+  z-index: 0;
+  width: 100vw;
+  overflow: hidden;
+  transform: translate(-50%);
+  pointer-events: none;
+  opacity: 0;
+  animation: platform-hero-pattern 2.6s ease-out both;
+}
+.platform-hero__pattern img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  opacity: 0.05;
+}
+@keyframes platform-hero-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes platform-hero-rise {
+  from { opacity: 0; transform: translateY(12.5rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes platform-hero-pattern {
+  0%, 10% { opacity: 0; }
+  30%, 100% { opacity: 1; }
+}
+/* Airtable skips all three animations for reduced motion (the user's Windows has animations off) */
+@media (prefers-reduced-motion: reduce) {
+  .platform-hero__copy,
+  .platform-hero__media,
+  .platform-hero__pattern {
+    opacity: 1;
+    animation: none;
+  }
+}
+
+/* Logo strip: a 654px heading cell, then 6 equal cells split by hairlines (73px tall) */
+.platform-logos {
+  background: #fff;
+  border-top: 1px solid #e0dcdb;
+  border-bottom: 1px solid #e0dcdb;
+}
+.platform-logos .platform-shell {
+  display: flex;
+  flex-direction: column;
+}
+.platform-logos__heading-frame {
+  display: flex;
+  justify-content: center;
+  border-bottom: 1px solid #e0dcdb;
+}
+.platform-logos__heading-cell {
+  width: 100%;
+  max-width: 654px;
+  padding: 40px;
+  border-left: 1px solid #e0dcdb;
+  border-right: 1px solid #e0dcdb;
+}
+.platform-logos__heading {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 550;
+  line-height: 1.35; /* 24.3px */
+  color: rgba(22, 22, 22, 0.7);
+  text-align: center;
+}
+.platform-logos__list {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.platform-logos__cell {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 73px;
+  margin-right: -1px;
+  border-left: 1px solid #e0dcdb;
+}
+.platform-logos__cell:first-child {
+  border-left: 0;
+}
+.platform-logos__cell:last-child {
+  margin-right: 0;
+}
+.platform-logos__logo {
+  display: block;
+  max-width: none;
+  filter: brightness(0); /* every logo turned black */
+  pointer-events: none;
+  user-select: none;
+}
+/* Dropbox = icon + wordmark placed in one 99.7 x 19.63 box (Airtable's percentages) */
+.platform-logos__dropbox {
+  position: relative;
+  width: 99.7px;
+  height: 19.63px;
+  overflow: clip;
+}
+.platform-logos__dropbox img {
+  position: absolute;
+  display: block;
+  filter: brightness(0);
+}
+.platform-logos__dropbox-icon {
+  inset: 0 76.83% 0 0;
+  width: 23.1px;
+  height: 19.63px;
+}
+.platform-logos__dropbox-wordmark {
+  inset: 13.81% 0 1.22% 27.72%;
+  width: 72.1px;
+  height: 16.7px;
+}
+
+/* "Build workflows" tabs: a 426px list on the left, the active tab's picture fills the rest (701px tall).
+   Each item = its panel (copy + picture) followed by its tab button; only the active panel opens. */
+.platform-tabs {
+  background: #fff;
+}
+.platform-tabs .platform-shell {
+  display: flex;
+  flex-direction: column;
+}
+.platform-tabs__intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 80px 40px 40px;
+  border-bottom: 1px solid #e0dcdb;
+  text-align: center;
+}
+.platform-tabs__heading {
+  width: 100%;
+  margin: 0;
+  font-size: 48px;
+  font-weight: 550;
+  line-height: 1.15; /* 55.2px */
+  color: #161616;
+  white-space: nowrap;
+}
+.platform-tabs__panel {
+  position: relative; /* the pictures are placed against this box */
+  display: flex;
+  flex-direction: column;
+  height: 701px;
+  border-bottom: 1px solid #e0dcdb;
+}
+.platform-tabs__list {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 426px;
+  height: 100%;
+  min-height: 0;
+  border-right: 1px solid #e0dcdb;
+  background: #fff;
+}
+.platform-tabs__item {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.platform-tabs__item.is-active {
+  flex: 1 1 auto; /* the open item takes all the height the closed tabs leave */
+  min-height: 0;
+}
+.platform-tabs__tabpanel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.platform-tabs__item.is-active .platform-tabs__tabpanel {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+/* Open/close animation: grid rows 0fr -> 1fr grows the copy to its natural height */
+.platform-tabs__expand {
+  display: grid;
+  grid-template-rows: 0fr;
+  width: 100%;
+  overflow: hidden;
+}
+.platform-tabs__item.is-active .platform-tabs__expand {
+  grid-template-rows: 1fr;
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  overflow: visible;
+}
+.platform-tabs__expand-inner {
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+}
+.platform-tabs__item.is-active .platform-tabs__expand-inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: visible;
+  opacity: 1;
+}
+.platform-tabs__copy {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: 8px;
+  padding: 40px;
+}
+.platform-tabs__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.35;
+  color: #181d26;
+}
+.platform-tabs__body {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.35;
+  color: #181d26;
+}
+.platform-tabs__tab {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 24px 60px;
+  border: 0;
+  border-bottom: 1px solid #e0dcdb;
+  background-color: #f8f6f6;
+  color: rgba(22, 22, 22, 0.7);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.platform-tabs__tab.is-active {
+  padding-left: 40px;
+  padding-right: 40px;
+  border-bottom-color: #181d26;
+  background-color: #fff;
+  color: #181d26;
+}
+.platform-tabs__tab:focus-visible {
+  outline: 2px solid #161616;
+  outline-offset: -2px;
+}
+.platform-tabs__marker {
+  display: block;
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  background-color: #161616;
+}
+.platform-tabs__label {
+  font-size: clamp(1.125rem, 2vw, 1.5rem); /* 24px at 1440 */
+  font-weight: 550;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+/* The picture: covers the panel right of the list; cross-fades when the tab changes */
+.platform-tabs__media {
+  position: absolute;
+  inset: 0 0 0 426px;
+  z-index: 0;
+  height: 100%;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.platform-tabs__item.is-active .platform-tabs__media {
+  z-index: 1;
+  opacity: 1;
+  visibility: visible;
+}
+.platform-tabs__media--shared { background-color: #7a015c; }
+.platform-tabs__media--durable { background-color: #47008f; }
+.platform-tabs__media--surfaces { background-color: #004157; }
+.platform-tabs__media--governance { background-color: #7f1414; }
+.platform-tabs__pattern,
+.platform-tabs__image {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.platform-tabs__pattern {
+  z-index: 0;
+  object-fit: fill;
+  image-rendering: pixelated;
+}
+.platform-tabs__image {
+  z-index: 1;
+  object-fit: cover;
+}
+/* "Open surfaces" plays a video inside its screenshot's window */
+.platform-tabs__video {
+  position: absolute;
+  top: 26.1%;
+  left: 10.2%;
+  z-index: 2;
+  display: block;
+  width: 79.6%;
+  height: 58.6%;
+  border-radius: 8px;
+  object-fit: cover;
+}
+/* Airtable animates the tab change only when the system allows motion */
+@media (prefers-reduced-motion: no-preference) {
+  .platform-tabs__expand {
+    transition: grid-template-rows 0.4s cubic-bezier(0.76, 0, 0.24, 1);
+  }
+  .platform-tabs__expand-inner {
+    transition: opacity 0.35s cubic-bezier(0.76, 0, 0.24, 1);
+  }
+  .platform-tabs__media {
+    transition: opacity 0.4s cubic-bezier(0.76, 0, 0.24, 1), visibility 0s linear 0.4s; /* hide after the fade */
+  }
+  .platform-tabs__item.is-active .platform-tabs__media {
+    transition: opacity 0.4s cubic-bezier(0.76, 0, 0.24, 1), visibility 0s linear;
   }
 }

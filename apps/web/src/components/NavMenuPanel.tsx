@@ -1,6 +1,7 @@
 import { useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Button } from './Button';
 import type { NavItem, NavLink, NavMenu, NavPanel } from './navMenus';
+import Link from 'next/link';
 
 // One dropdown panel (list column + promo column). Always rendered; CSS hides it until `open` adds .is-open,
 // so the slide/fade transitions have a "before" state to animate from.
@@ -60,7 +61,7 @@ export function NavMenuPanel({ menu, open }: { menu: NavMenu; open: boolean }) {
                 <div className="site-menu__promo-overview">
                   <p>{menu.promo.overview}</p>
                 </div>
-                <Button href="#" variant="secondary" nav>{menu.promo.cta}</Button>
+                <Button href={menu.promo.ctaHref ?? '#'} variant="secondary" nav>{menu.promo.cta}</Button>
               </div>
               <div>
                 <img className="site-menu__promo-image" src={menu.promo.image.src} width={menu.promo.image.width} height={menu.promo.image.height} alt="" />
@@ -97,9 +98,9 @@ function RowContent({ item }: { item: NavLink }) {
 function MenuLink({ item }: { item: NavLink }) {
   // Rows without sub-text centre their icon vertically (Airtable's "center" variant)
   return (
-    <a href="#" className={item.sub ? 'site-menu__link' : 'site-menu__link site-menu__link--center'}>
+    <Link href={item.href ?? '#'} className={item.sub ? 'site-menu__link' : 'site-menu__link site-menu__link--center'}>
       <RowContent item={item} />
-    </a>
+    </Link>
   );
 }
 

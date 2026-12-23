@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import type { FooterColumnData } from './footerLinks';
+import { FOOTER_HREFS, type FooterColumnData } from './footerLinks';
+import Link from 'next/link';
 
 // One footer column. Client component: "See more" / "Show less" keeps a bit of state (useState).
 export function FooterColumn({ title, links, more = [] }: FooterColumnData) {
@@ -14,9 +15,9 @@ export function FooterColumn({ title, links, more = [] }: FooterColumnData) {
       <ul className="site-footer__column-links" aria-label={title}>
         {shown.map((label) => (
           <li key={label}>
-            <a className="site-footer__link" href="#">
+            <Link className="site-footer__link" href={FOOTER_HREFS[label] ?? '#'}>
               <span className="site-footer__text">{label}</span>
-            </a>
+            </Link>
           </li>
         ))}
         {more.length > 0 && (

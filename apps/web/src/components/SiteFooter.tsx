@@ -4,9 +4,9 @@ import { FooterColumn } from './FooterColumn';
 import { FOOTER_COLUMNS, PRIMARY_LINKS, SOCIAL_LINKS, UTILITY_LINKS } from './footerLinks';
 
 // The marketing footer, copied from airtable.com. A server component; only the columns (See more) run in the browser.
-export function SiteFooter() {
+export function SiteFooter({ season = false }: { season?: boolean }) {
   return (
-    <footer className="site-footer">
+    <footer className={season ? 'site-footer is-season' : 'site-footer'}>
       <div className="site-footer__wrap">
         <nav className="site-footer__nav" aria-label="Footer navigation">
           <div className="site-footer__logo">

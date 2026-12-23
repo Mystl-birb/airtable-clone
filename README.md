@@ -28,8 +28,9 @@ Every colour, size and hover state is measured from airtable.com with Playwright
 - [x] 8. Top menu dropdowns (Platform, Solutions, Resources)
 - [x] 9. Homepage hero
 - [x] 10. Homepage content sections (part 1)
-- [ ] 11. Homepage content sections (part 2)
-- [ ] 12. Footer
+- [x] 11. Homepage content sections (part 2)
+**Noteable feature: the videos will check if your windows' animation effects settings are on/off then will decide to play the videos or not**
+- [x] 12. Footer
 - [ ] 14. Sign-up page
 - [ ] 15. Login page
 - [ ] 16. Google login + dev login

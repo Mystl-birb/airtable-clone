@@ -8,6 +8,7 @@ export type NavLink = {
   srSub?: string; // description only screen readers get (airtable.com hides it at 1x1px)
   icon?: string; // image in /public/nav
   badge?: string; // small rainbow flag after the title, e.g. "New"
+  href?: string; // a page we built (lesson 13+); without it the row stays decorative (#)
 };
 export type NavPanel = { title: string; items: NavLink[]; seeAll?: string };
 export type NavItem = NavLink & { kind: 'link' | 'nested'; panel?: NavPanel };
@@ -18,6 +19,7 @@ export type NavPromo = {
   heading: string;
   overview: string;
   cta: string;
+  ctaHref?: string; // where the promo button goes; without it, #
   image: { src: string; width: number; height: number };
 };
 export type NavMenu = { label: string; groups: NavGroup[]; promo: NavPromo };
@@ -29,7 +31,7 @@ export const NAV_MENUS: NavMenu[] = [
       {
         title: 'Platform & Products',
         items: [
-          { kind: 'link', title: 'Airtable Platform', sub: 'Unlock the power of a next-gen app-building platform' },
+          { kind: 'link', title: 'Airtable Platform', sub: 'Unlock the power of a next-gen app-building platform', href: '/platform' },
           { kind: 'link', title: 'AI App Building', sub: 'Anyone can build — and everything stays governed', icon: '/nav/icon-ai-app-building.svg' },
           { kind: 'link', title: 'AI Agents', sub: 'Deploy agents that act inside your workflows', icon: '/nav/icon-ai-agents.svg' },
           { kind: 'link', title: 'MCP', sub: 'Work from Claude or ChatGPT; the trail lands in Airtable', icon: '/nav/icon-mcp.svg' },
@@ -83,6 +85,7 @@ export const NAV_MENUS: NavMenu[] = [
       heading: 'The Airtable Platform',
       overview: 'Propel your business with a next-gen app-building platform. See data move in real-time and securely transform your work with AI.',
       cta: 'Explore the platform',
+      ctaHref: '/platform',
       image: { src: '/nav/promo-platform.webp', width: 384, height: 264 },
     },
   },

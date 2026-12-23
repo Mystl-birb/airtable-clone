@@ -1,5 +1,9 @@
 // The footer's link lists, copied from airtable.com. Plain data, so the components only do layout.
-// All links are decorative for now (href="#").
+// Links to pages we built are in FOOTER_HREFS; every other label stays decorative (href="#").
+
+export const FOOTER_HREFS: Record<string, string> = {
+  'Airtable Platform': '/platform',
+};
 
 export type FooterColumnData = {
   title: string;
