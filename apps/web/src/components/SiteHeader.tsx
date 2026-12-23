@@ -71,7 +71,7 @@ export function SiteHeader({ season = false }: { season?: boolean }) {
             <Link href="/" className="site-brand">
               <span className="visually-hidden">Airtable home or view your bases</span>
               <span className="site-brand__mark">
-                <AirtableMark />
+                <AirtableMark season={season} />
               </span>
               <span className="site-brand__wordmark">
                 <AirtableWordmark season={season} />

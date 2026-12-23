@@ -11,7 +11,7 @@ export function SiteFooter({ season = false }: { season?: boolean }) {
         <nav className="site-footer__nav" aria-label="Footer navigation">
           <div className="site-footer__logo">
             <Link className="site-footer__link" href="/">
-              <AirtableMark />
+              <AirtableMark season={season} />
               <span className="visually-hidden">Airtable home</span>
             </Link>
           </div>
