@@ -338,10 +338,276 @@ body {
   border-color: #020d206e;
 }
 
-/* Top-menu "Sign up for free" (ActionButton module): same box, line-height 20.8px, no resting shadow */
+/* Top-menu buttons (ActionButton module): same box, line-height 1.3 (20.8px), no resting shadow or blur,
+   plus an outline when focused from the keyboard. "Book Demo" (secondary) uses 0.15s ease-in. */
 .at-btn--nav {
-  line-height: 20.8px;
+  line-height: 1.3;
   box-shadow: none;
+  backdrop-filter: none;
+}
+.at-btn--nav:focus-visible {
+  outline: 2px solid #040e20b0;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .at-btn--nav.at-btn--secondary {
+    transition: 0.15s ease-in;
+  }
+}
+
+/* ---------- Lesson 7: top menu (site header) ----------
+   Scraped from airtable.com at 1280 and 1440px (Nav / MainNav / Brand / Drawer / Link / ActionGroup modules).
+   The blue promo strip above it is a dismissible promo: not built (static features only). */
+
+/* A 1px invisible marker 5px below the top. When it scrolls out of view (plus a 10px margin = 16px of scroll,
+   measured), the header gets .is-stuck and the wordmark collapses. */
+.site-header-sentinel {
+  display: block;
+  visibility: hidden;
+  position: relative;
+  top: 5px;
+  width: 1px;
+  height: 1px;
+  margin-bottom: -1px;
+}
+
+.site-header {
+  --navRowPaddingX: 32px;
+  --navBrandGap: 32px;
+  --navItemGap: 22px;
+  --navCtaGap: 16px;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  width: 100%;
+  line-height: 1.25;
+  font-family: var(--font-ui);
+}
+/* Airtable squeezes the gaps between 1024 and 1319px wide (so 1280 is tighter than 1440) */
+@media (min-width: 1024px) and (max-width: 1319px) {
+  .site-header {
+    --navRowPaddingX: 8px;
+    --navBrandGap: 8px;
+    --navItemGap: 8px;
+    --navCtaGap: 8px;
+  }
+}
+@media (min-width: 1664px) {
+  .site-header {
+    --navRowPaddingX: 48px;
+    --navBrandGap: 48px;
+  }
+}
+
+.site-nav {
+  position: relative;
+  display: grid;
+  grid-template-columns: min-content 1fr;
+  grid-template-areas: 'mainNav ctaGroup';
+  gap: 0;
+  color: #181d26;
+  background-color: #fff;
+  box-shadow: rgba(15, 48, 106, 0.05) 0px 0px 20px;
+}
+
+/* Left half: logo + menu items */
+.site-nav__main {
+  grid-area: mainNav;
+  display: grid;
+  grid-template-columns: min-content min-content;
+  justify-content: center;
+  align-items: center;
+  gap: var(--navBrandGap);
+  height: 100%;
+  padding: 0 var(--navRowPaddingX);
+  overflow-x: hidden;
+}
+
+.site-brand {
+  --wordmark-width: 98px;
+  z-index: 10;
+  display: inline-flex;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  align-items: center;
+  margin: 22px 0;
+  outline: 0;
+  color: #181d26;
+}
+.site-brand:focus-visible {
+  border-radius: 6px;
+  box-shadow: var(--theme_button-shadow-primary-focus);
+}
+.site-brand__mark {
+  display: block;
+  width: calc(32px * 1.2);
+  height: 32px;
+}
+.site-brand__wordmark {
+  display: inline-flex;
+  width: var(--wordmark-width);
+  margin-left: 4px;
+  overflow: hidden;
+}
+/* Airtable animates this with JavaScript; sampled with Playwright: 98px -> 0 and opacity 1 -> 0 in ~270ms */
+@media (prefers-reduced-motion: no-preference) {
+  .site-brand__wordmark {
+    transition: width 0.27s ease-out, opacity 0.27s ease-out;
+  }
+}
+.site-nav.is-stuck .site-brand__wordmark {
+  width: 0;
+  opacity: 0;
+}
+
+.site-nav__items {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  align-self: stretch;
+}
+.site-nav__items > :not(:first-child) {
+  margin-left: var(--navItemGap);
+}
+
+/* Platform / Solutions / Resources: buttons that open a dropdown (lesson 8) */
+.site-nav__drawer {
+  position: relative;
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  align-self: stretch;
+}
+.site-nav__toggle {
+  appearance: none;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: normal;
+  color: #181d26;
+}
+.site-nav__toggle:hover,
+.site-nav__toggle:focus {
+  color: #254fad;
+}
+.site-nav__toggle:focus-visible {
+  outline: 2px solid #040e20b0 !important;
+}
+.site-nav__chevron {
+  margin-left: 4px;
+  transform: rotate(-90deg); /* points right when closed */
+  transform-origin: 50% center;
+}
+.site-nav__chevron path {
+  fill: #949494; /* stays grey on hover; the open state (lesson 8) turns it light blue */
+}
+
+/* Plain links: Enterprise / Pricing / What's new / Log in */
+.site-nav__link {
+  display: block;
+  padding: 0;
+  outline: 0;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  color: #181d26;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+}
+.site-nav__link:hover,
+.site-nav__link:focus {
+  color: #254fad;
+}
+.site-nav__link:focus-visible {
+  outline: 2px solid #040e20b0;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .site-nav,
+  .site-header,
+  .site-brand__mark,
+  .site-nav__toggle,
+  .site-nav__chevron,
+  .site-nav__link {
+    transition: 0.15s ease-in;
+  }
+}
+
+/* "What's new": a blue -> purple -> peach shine sweeps across the text twice after the page loads */
+.site-nav__whatsnew {
+  --whatsNewSweepBlue: #065fe5;
+  --whatsNewSweepPurple: #7c39ed;
+  --whatsNewSweepPeach: #ffa981;
+}
+.site-nav__whatsnew-label {
+  display: inline-block;
+  position: relative;
+}
+.site-nav__whatsnew-label::after {
+  content: attr(data-label);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: transparent;
+  background-image: linear-gradient(
+    to top right,
+    transparent 0%,
+    transparent 30%,
+    var(--whatsNewSweepBlue) 42%,
+    var(--whatsNewSweepPurple) 50%,
+    var(--whatsNewSweepPeach) 58%,
+    transparent 70%,
+    transparent 100%
+  );
+  background-position: 100% center;
+  background-size: 300% 300%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-nav__whatsnew-label::after {
+    animation: whats-new-sweep 1.8s cubic-bezier(0.4, 0, 0.2, 1) 0.55s 2;
+  }
+}
+@keyframes whats-new-sweep {
+  0% {
+    opacity: 0;
+    background-position: 100% center;
+  }
+  12%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    background-position: 0% center;
+  }
+}
+
+/* Right half: Book Demo / Sign up for free / Log in */
+.site-nav__actions {
+  grid-area: ctaGroup;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--navCtaGap);
+  margin: 12px var(--navRowPaddingX) 12px 0;
 }
 
 /* ---------- Lesson 6: Skeleton ----------
@@ -405,6 +671,7 @@ body {
 /* TEMPORARY lesson-6 demo page layout (our own spacing, not Airtable's). Deleted when the homepage is built (lesson 7). */
 .demo {
   padding: 40px;
+  min-height: 200vh; /* tall enough to scroll and see the header stick + collapse */
 }
 .demo-row {
   display: flex;
