@@ -4,7 +4,7 @@ import type { Response } from 'express';
 import { Prisma } from '@prisma/client';
 import { contract } from '@airtable/contract';
 import { PrismaService } from '../prisma/prisma.service';
-import { hashPassword } from './password';
+import { hashPassword, verifyPassword } from './password';
 import { SessionService } from './session.service';
 
 // /api/auth/* routes, as described in the contract.
@@ -36,6 +36,32 @@ export class AuthController {
         }
         throw e; // anything else is a real bug → 500
       }
+    });
+  }
+
+  // POST /api/auth/login-lookup: login step 1. Like airtable.com, this tells anyone whether an email has an
+  // account (that's what lets the page send newcomers to sign-up). select: only fetch the id, nothing else.
+  @TsRestHandler(contract.auth.loginLookup)
+  loginLookup() {
+    return tsRestHandler(contract.auth.loginLookup, async ({ body }) => {
+      const user = await this.prisma.user.findUnique({ where: { email: body.email }, select: { id: true } });
+      return { status: 200, body: { hasAccount: user !== null } };
+    });
+  }
+
+  // POST /api/auth/login: check the password, then start a session.
+  @TsRestHandler(contract.auth.login)
+  login(@Res({ passthrough: true }) res: Response) {
+    return tsRestHandler(contract.auth.login, async ({ body }) => {
+      const user = await this.prisma.user.findUnique({ where: { email: body.email } });
+      // Dev-login (and later Google) users have no password, so they can't log in this way
+      const ok = user?.passwordHash ? await verifyPassword(body.password, user.passwordHash) : false;
+      if (!user || !ok) {
+        // One message for "no such user", "no password" and "wrong password": it doesn't say which
+        return { status: 401, body: { message: 'Incorrect email or password.' } };
+      }
+      await this.sessions.start(user.id, res);
+      return { status: 200, body: { id: user.id, email: user.email, name: user.name } };
     });
   }
 
