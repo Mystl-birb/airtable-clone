@@ -1,13 +1,15 @@
 // The three dropdown menus' content, copied from airtable.com. Data only: NavMenuPanel turns it into HTML.
 // kind 'link'   = a normal row (decorative link for now)
-// kind 'nested' = a row with › that opens a second level (lesson 8b)
+// kind 'nested' = a row with › that opens a second-level panel (its content is in `panel`)
 
-export type NavItem = {
-  kind: 'link' | 'nested';
+export type NavLink = {
   title: string;
   sub?: string; // grey line under the title
   icon?: string; // image in /public/nav
+  badge?: string; // small rainbow flag after the title, e.g. "New"
 };
+export type NavPanel = { title: string; items: NavLink[]; seeAll?: string };
+export type NavItem = NavLink & { kind: 'link' | 'nested'; panel?: NavPanel };
 export type NavGroup = { title: string; items: NavItem[] };
 export type NavPromo = {
   color: 'cyan' | 'gray' | 'teal';
@@ -31,13 +33,45 @@ export const NAV_MENUS: NavMenu[] = [
           { kind: 'link', title: 'AI Agents', sub: 'Deploy agents that act inside your workflows', icon: '/nav/icon-ai-agents.svg' },
           { kind: 'link', title: 'MCP', sub: 'Work from Claude or ChatGPT; the trail lands in Airtable', icon: '/nav/icon-mcp.svg' },
           { kind: 'link', title: 'Scale', sub: 'Build apps on top of massive data sets with 100M records', icon: '/nav/icon-scale.svg' },
-          { kind: 'nested', title: 'Platform Features', sub: 'Capabilities across data, workflows, surfaces, governance', icon: '/nav/icon-platform-features.svg' },
+          {
+            kind: 'nested',
+            title: 'Platform Features',
+            sub: 'Capabilities across data, workflows, surfaces, governance',
+            icon: '/nav/icon-platform-features.svg',
+            panel: {
+              title: 'Features',
+              items: [
+                { title: "What's New", sub: "See Airtable's latest updates", icon: '/nav/icon-what-s-new.svg' },
+                { title: 'Automations', sub: 'Deterministic and generative logic on shared triggers', icon: '/nav/icon-automations.svg' },
+                { title: 'Governance & Security', sub: 'Centrally manage human and agent access and permissions', icon: '/nav/icon-governance-and-security.svg' },
+                { title: 'Portals', sub: 'Collaborate seamlessly with guest users outside your organization', icon: '/nav/icon-portals.svg' },
+                { title: 'Airtable AI', sub: 'Build apps, automations, and agents conversationally', icon: '/nav/icon-airtable-ai.svg' },
+                { title: 'Databases', sub: 'Model your business and connect data', icon: '/nav/icon-databases.svg' },
+                { title: 'Interfaces', sub: 'Build the surface each team needs', icon: '/nav/icon-interfaces.svg' },
+                { title: 'Reporting', sub: 'Measure, analyze, and share insights', icon: '/nav/icon-reporting.svg' },
+              ],
+            },
+          },
         ],
       },
       {
         title: 'Tools',
         items: [
-          { kind: 'nested', title: 'Integrations' },
+          {
+            kind: 'nested',
+            title: 'Integrations',
+            panel: {
+              title: 'Integrations',
+              items: [
+                { title: 'Slack', sub: 'Add real-time messaging to your workflows', icon: '/nav/icon-slack.svg' },
+                { title: 'Google Drive', sub: 'Sync information and build workflows', icon: '/nav/icon-google-drive.svg' },
+                { title: 'Salesforce', sub: 'Leverage CRM data across teams and tools', icon: '/nav/icon-salesforce.svg' },
+                { title: 'Jira', sub: 'Generate tickets and sync work from Airtable', icon: '/nav/icon-jira.svg' },
+                { title: 'Zendesk', sub: 'Simplify and streamline workflows', icon: '/nav/icon-zendesk.svg' },
+              ],
+              seeAll: 'See all integrations',
+            },
+          },
           { kind: 'link', title: 'Download' },
         ],
       },
@@ -94,8 +128,44 @@ export const NAV_MENUS: NavMenu[] = [
       {
         title: 'Explore',
         items: [
-          { kind: 'nested', title: 'Resources Hub' },
-          { kind: 'nested', title: 'Templates' },
+          {
+            kind: 'nested',
+            title: 'Resources Hub',
+            panel: {
+              title: 'Resources Hub',
+              items: [
+                { title: 'Reports', icon: '/nav/icon-reports.svg' },
+                { title: 'eBooks', icon: '/nav/icon-ebooks.svg' },
+                { title: 'Webinars', icon: '/nav/icon-webinars.svg' },
+                { title: 'Quick Reads', icon: '/nav/icon-quick-reads.svg' },
+                { title: 'Demos', icon: '/nav/icon-demos.svg' },
+              ],
+              seeAll: 'See all resources',
+            },
+          },
+          {
+            kind: 'nested',
+            title: 'Templates',
+            panel: {
+              title: 'Templates',
+              items: [
+                { title: 'Project Management', icon: '/nav/icon-project-management.svg', badge: 'New' },
+                { title: 'Content Calendar', icon: '/nav/icon-content-calendar.svg' },
+                { title: 'Event Planning', icon: '/nav/icon-event-planning.svg' },
+                { title: 'Product Roadmap', icon: '/nav/icon-product-roadmap.svg' },
+                { title: 'Organizational Chart', icon: '/nav/icon-organizational-chart.svg' },
+                { title: 'Resource Allocation', icon: '/nav/icon-resource-allocation.svg', badge: 'New' },
+                { title: 'Social Media Calendar', icon: '/nav/icon-social-media-calendar.svg' },
+                { title: 'Marketing Campaign Tracker', icon: '/nav/icon-marketing-campaign-tracker.svg' },
+                { title: 'Product Launch', icon: '/nav/icon-product-launch.svg' },
+                { title: 'Content Strategy', icon: '/nav/icon-content-strategy.svg' },
+                { title: 'Product Strategy', icon: '/nav/icon-product-strategy.svg' },
+                { title: 'Inventory Tracker', icon: '/nav/icon-inventory-tracker.svg' },
+                { title: 'Product Catalog', icon: '/nav/icon-product-catalog.svg' },
+              ],
+              seeAll: 'See all templates',
+            },
+          },
           { kind: 'link', title: 'AI Plays' },
           { kind: 'link', title: 'Blog' },
           { kind: 'link', title: 'Customer Stories' },
@@ -108,9 +178,28 @@ export const NAV_MENUS: NavMenu[] = [
         items: [
           { kind: 'link', title: 'Airtable Academy' },
           { kind: 'link', title: 'Airtable Community' },
-          { kind: 'nested', title: 'Developers Docs' },
+          {
+            kind: 'nested',
+            title: 'Developers Docs',
+            panel: {
+              title: 'Developers',
+              items: [
+                { title: 'Dev Community', sub: 'Share ideas and find solutions from peers', icon: '/nav/icon-dev-community.svg' },
+                { title: 'API Docs', sub: 'Build with the Airtable API', icon: '/nav/icon-api-docs.svg' },
+                { title: 'Custom Extensions', sub: 'Create real-time, interactive extensions', icon: '/nav/icon-custom-extensions.svg' },
+                { title: 'Scripting', sub: 'Build something custom with scripts', icon: '/nav/icon-scripting.svg' },
+              ],
+            },
+          },
           { kind: 'link', title: 'How-to guides' },
-          { kind: 'nested', title: 'Support' },
+          {
+            kind: 'nested',
+            title: 'Support',
+            panel: {
+              title: 'Support',
+              items: [{ title: 'Help center' }, { title: 'Contact Support' }],
+            },
+          },
         ],
       },
       {

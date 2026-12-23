@@ -819,13 +819,14 @@ body {
   letter-spacing: 0.01em;
 }
 
-/* A row that opens a second level (lesson 8b): same look + a faded chevron on the right */
+/* A row that opens a second level (lesson 8b): same look + a faded chevron on the right.
+   Order copied from Airtable: hover comes after "open", so hovering an open row still shows the hover tint. */
+.site-menu__nested.is-active {
+  background-color: #f8fafc;
+}
 .site-menu__nested:hover,
 .site-menu__nested:focus-within {
   background-color: rgba(15, 48, 106, 0.05);
-}
-.site-menu__nested.is-active {
-  background-color: #f8fafc;
 }
 .site-menu__nested-toggle {
   appearance: none;
@@ -949,6 +950,150 @@ body {
   display: inline-block;
   max-width: 100%;
   height: auto;
+}
+
+/* ---------- Lesson 8b: second-level panels (DrawerNested / DrawerClose / Flag modules) ---------- */
+
+/* While a second level is open, the promo column behind it fades and blurs */
+.site-menu.has-nested .site-menu__promo-drawer {
+  overflow: hidden;
+  opacity: 0.25;
+  filter: blur(6px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-menu.has-nested .site-menu__promo-drawer {
+    transition: 0.15s ease-in;
+  }
+}
+
+/* Rows without sub-text centre their icon and title vertically (Airtable's "center" link variant) */
+.site-menu__link--center {
+  align-items: center;
+}
+
+/* The second level: fixed inside the transformed panel, so left: 100% = the panel's right edge.
+   It spans to the right edge of the window but ignores clicks (pointer-events: none), so a click to the right
+   of the 480px list still reaches the dimmed overlay and closes the menu, like on airtable.com. */
+.site-menu__sub-panel {
+  position: fixed;
+  top: 0;
+  left: 100%;
+  z-index: -10;
+  display: flex;
+  align-items: flex-start;
+  width: calc(-100% + 100vw);
+  height: 100%;
+  padding-top: var(--mainNavHeight);
+  color: #444;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-25%);
+}
+.site-menu__sub-panel.is-open {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(0);
+}
+/* Sampled with Playwright: slides in ~25% and fades in over ~300ms; its content fades in just after */
+@media (prefers-reduced-motion: no-preference) {
+  .site-menu__sub-panel.is-open {
+    transition: opacity 0.3s ease-out, transform 0.3s ease-out;
+  }
+}
+.site-menu__sub-scroll {
+  width: 100%;
+  max-width: 480px;
+  height: 100%;
+  overflow-y: auto;
+  background-color: #f8fafc;
+  pointer-events: auto;
+}
+.site-menu__sub-list {
+  display: flex;
+  flex-flow: column wrap;
+  gap: 24px;
+  width: 100%;
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.site-menu__sub-list > li {
+  opacity: 0;
+}
+.site-menu__sub-panel.is-open .site-menu__sub-list > li {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-menu__sub-panel.is-open .site-menu__sub-list > li {
+    transition: opacity 0.2s ease-out 0.13s;
+  }
+}
+
+/* "See all templates →": 24px above it, arrow 8px after the text */
+.site-menu__link--see-all {
+  margin-top: 24px;
+}
+.site-menu__arrow {
+  display: inline-flex;
+  margin-left: 8px;
+}
+.site-menu__arrow > svg {
+  display: block;
+}
+
+/* Rainbow "NEW" flag next to a title */
+.site-menu__flag {
+  display: block;
+  height: 21px;
+  margin: 0 0 0 12px;
+  padding: 3px 7px;
+  border-radius: 10px;
+  color: #fff;
+  background: linear-gradient(
+    91.6deg,
+    #f5620c -3.95%,
+    #fc4777 14.34%,
+    #e848c0 28.2%,
+    #9b67f0 52.43%,
+    #458fff 68.27%,
+    #0ab2fa 86.46%,
+    #0dbdb4 101.9%
+  );
+  font-size: 14px;
+  font-weight: 500;
+  line-height: normal;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+}
+
+/* Round white close button, 16px from the second level's top-right corner */
+.site-menu__sub-close-wrap {
+  pointer-events: none;
+}
+.site-menu__sub-close {
+  appearance: none;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 16px 0 0 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  outline: none;
+  background-color: #fff;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.site-menu__sub-close:focus-visible {
+  box-shadow: var(--theme_button-shadow-primary-focus);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-menu__sub-close {
+    transition: 0.15s ease-in;
+  }
 }
 
 /* Right half: Book Demo / Sign up for free / Log in */
