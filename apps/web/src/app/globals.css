@@ -1309,3 +1309,103 @@ body {
     font-size: 18px; /* 1.125rem */
   }
 }
+
+/* ---------- Lesson 10a: "Trusted by" logo marquee ----------
+   airtable.com's block-marquee under the hero, scraped at 1440 and 1280.
+   15 logos (168x52 each, 16px padding each side = 200px per item) scroll left forever at ~25.4px a second.
+   The list is rendered twice; every item slides left by 15 items (1500% of its own width), then jumps back,
+   and because copy 2 is now exactly where copy 1 started, the jump is invisible.
+   Airtable keeps it moving on hover and with "reduce motion" on (checked with Playwright), so we do too. */
+.logo-marquee {
+  background-color: #fff;
+  color: #333840;
+}
+
+/* heading row: same 12-column page grid as the hero, 40px above and below */
+.logo-marquee__heading-row {
+  max-width: 1536px;
+  margin: 0 32px;
+  padding: 40px 0;
+}
+.logo-marquee__heading {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35; /* 18.9px */
+  font-weight: 400;
+  letter-spacing: 0.16px;
+  text-align: center;
+  color: #333840;
+  opacity: 0.7;
+}
+
+.logo-marquee__bar {
+  padding-bottom: 40px;
+}
+.logo-marquee__inner {
+  max-width: 1536px;
+  margin: 0 32px;
+}
+
+/* the edges fade out: the mask is see-through at 0% and 100%, solid from 5% to 95% */
+.logo-marquee__viewport {
+  width: 100%;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #fff 5%, #fff 95%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #fff 5%, #fff 95%, transparent 100%);
+}
+
+.logo-marquee__list {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  width: 100%;
+  margin: -32px 0; /* Airtable's: extra room above/below inside the clipped area, cancelled by the negative margin */
+  padding: 32px 0;
+  list-style: none;
+  overflow: hidden;
+}
+
+.logo-marquee__item {
+  position: relative;
+  flex: 1 0 auto;
+  padding: 0 16px;
+  will-change: transform; /* hint: put each item on its own GPU layer so sliding stays smooth */
+  animation: logo-marquee-scroll 118s linear infinite; /* 3000px per loop at 25.4px/s */
+}
+
+.logo-marquee__logo {
+  display: block;
+  width: 168px;
+  height: 52px;
+  object-fit: contain;
+}
+
+@keyframes logo-marquee-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-1500%); /* 15 items x 100% of one item's width */
+  }
+}
+
+@media (min-width: 1600px) {
+  .logo-marquee__heading-row,
+  .logo-marquee__inner {
+    margin: 0 auto;
+  }
+}
+@media (min-width: 1664px) {
+  /* from 1664px Airtable narrows the strip to grid columns 2-11 (at 1920: 1272px wide, starting at x = 324) */
+  .logo-marquee__inner {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    column-gap: 48px;
+  }
+  .logo-marquee__viewport {
+    grid-column: 2 / 12;
+  }
+  .logo-marquee__item {
+    padding: 0 24px;
+  }
+}
