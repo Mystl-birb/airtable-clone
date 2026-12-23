@@ -34,7 +34,8 @@ Every colour, size and hover state is measured from airtable.com with Playwright
 - [x] 13a. Airtable Platform page (`/platform`, with Airtable's "Season" header and footer)
 - [x] 13b. AI Plays page (`/ai-plays`, with a working filter)
 - [x] 14. Sign-up page
-- [ ] 15. Login page
+- [x] 15. Login page
+------------------------------------------------------------------------------------Day 1 progress-------------------------------------------------------------------------------------------
 - [ ] 16. Google login + dev login
 - [ ] 17. Current user (me) + logout
 
