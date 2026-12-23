@@ -31,6 +31,9 @@ Every colour, size and hover state is measured from airtable.com with Playwright
 - [x] 11. Homepage content sections (part 2)
 **Noteable feature: the videos will check if your windows' animation effects settings are on/off then will decide to play the videos or not**
 - [x] 12. Footer
+- [x] 13a. Airtable Platform page (`/platform`, with Airtable's "Season" header and footer)
+- [ ] 13b. AI Plays page (`/ai-plays`)
+- [ ] 13c. Resources Hub page (`/lp/resources`)
 - [ ] 14. Sign-up page
 - [ ] 15. Login page
 - [ ] 16. Google login + dev login

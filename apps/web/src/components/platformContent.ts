@@ -63,3 +63,47 @@ export const PLATFORM_TABS: PlatformTab[] = [
     alt: '',
   },
 ];
+
+// "Plan in Claude": 4 vertical strips of 6 app icons (files in /public/platform/integrations).
+// Strips 1 and 3 scroll up, 2 and 4 scroll down (the CSS alternates them).
+export const INTEGRATION_STRIPS: string[][] = [
+  ['01.svg', '02.svg', '03.svg', '04.svg', '05.svg', '06.svg'],
+  ['07.svg', '08.svg', '09.svg', '10.svg', '11.png', '12.svg'],
+  ['13.svg', '14.svg', '15.svg', '16.svg', '17.svg', '18.svg'],
+  ['19.png', '20.svg', '21.svg', '22.svg', '23.svg', '24.svg'],
+];
+
+export type BentoCard = { title: string; body: string; image: string };
+
+export const BENTO_CARDS: BentoCard[] = [
+  { title: 'Omni', body: 'Describe what you need in plain language and build it.', image: '/platform/bento-omni.webp' },
+  { title: 'Field Agents', body: 'Run AI across all of your records.', image: '/platform/bento-field-agents.webp' },
+  { title: 'HyperDB', body: 'Work from one trusted source at 100M-record scale.', image: '/platform/bento-hyperdb.webp' },
+  { title: 'App library', body: 'Package and share high-impact apps across the org, core structure locked.', image: '/platform/bento-app-library.webp' },
+];
+
+export type StartCard = { eyebrow: string; color: 'pink' | 'yellow' | 'blue'; title: string; image: string; alt: string };
+
+export const START_CARDS: StartCard[] = [
+  {
+    eyebrow: 'Quick Read',
+    color: 'pink',
+    title: 'The 12x leap: What separates AI adopters from AI operators',
+    image: '/platform/start-12x-leap.webp',
+    alt: 'Cover for The 12x Leap quick read',
+  },
+  {
+    eyebrow: 'Airtable Templates',
+    color: 'yellow',
+    title: 'Ready-to-use apps that are fully customizable',
+    image: '/platform/start-templates.webp',
+    alt: 'Collage of Airtable template app screens',
+  },
+  {
+    eyebrow: 'Webinar',
+    color: 'blue',
+    title: 'The Next Era of Work: From Automation to Orchestration',
+    image: '/platform/start-webinar.webp',
+    alt: 'Airtable interface from the Next Era of Work webinar',
+  },
+];

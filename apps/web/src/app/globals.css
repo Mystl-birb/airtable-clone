@@ -2430,7 +2430,18 @@ body:has(.site-menu.is-open) {
 .platform-tabs__heading,
 .platform-tabs__title,
 .platform-tabs__body,
-.platform-tabs__label {
+.platform-tabs__label,
+.platform-integrations__heading,
+.platform-integrations__text,
+.platform-integrations__cta,
+.platform-bento__heading,
+.platform-bento__title,
+.platform-bento__body,
+.platform-bento__more,
+.platform-start__heading,
+.platform-start__eyebrow,
+.platform-start__title,
+.platform-join__heading {
   font-family: ATSeasonSans, Archivo, sans-serif;
   letter-spacing: 0;
 }
@@ -2898,4 +2909,408 @@ body:has(.site-menu.is-open) {
   .platform-tabs__item.is-active .platform-tabs__media {
     transition: opacity 0.4s cubic-bezier(0.76, 0, 0.24, 1), visibility 0s linear;
   }
+}
+
+/* ---------- Lesson 13a-2: /platform "Plan in Claude", AI-foundation bento, "Ways to start", "Join 2M+" ----------
+   Scraped from airtable.com/platform at 1440 (modules ZKDCjG / GboOzG / lpm8ba / wRTcqG). The customer-story
+   carousel between the bento and "Ways to start" is left out (user's choice). */
+
+/* "Plan in Claude": copy on the left (688px), 4 columns of app icons scrolling on the right (400 x 563) */
+.platform-integrations {
+  background: #fff;
+}
+.platform-integrations .platform-shell {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid #e0dcdb;
+}
+.platform-integrations__copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1 1 0%;
+  gap: 32px;
+  min-width: 0;
+  max-width: 688px;
+  padding: 128px 40px;
+}
+.platform-integrations__stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.platform-integrations__heading {
+  margin: 0;
+  font-size: clamp(1.75rem, 4vw, 3rem); /* 48px at 1440 */
+  font-weight: 550;
+  line-height: 1.15;
+  color: #161616;
+}
+.platform-integrations__heading-line {
+  display: block;
+}
+.platform-integrations__text {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 550;
+  line-height: 1.35;
+  color: rgba(22, 22, 22, 0.7);
+}
+/* outline button that fills black on hover; its arrow image turns white with a filter */
+.platform-integrations__cta {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  width: fit-content;
+  min-height: 16px;
+  padding: 12px 24px;
+  border: 1px solid #161616;
+  border-radius: 4px;
+  background-color: transparent;
+  color: #161616;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.35;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+.platform-integrations__cta:hover,
+.platform-integrations__cta:focus {
+  background-color: #161616;
+  color: #fff;
+}
+.platform-integrations__cta:focus-visible {
+  outline: 2px solid #161616;
+  outline-offset: 2px;
+}
+.platform-integrations__arrow {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+}
+.platform-integrations__cta:hover .platform-integrations__arrow,
+.platform-integrations__cta:focus .platform-integrations__arrow {
+  filter: brightness(0) invert(1);
+}
+.platform-integrations__marquee {
+  display: flex;
+  flex-shrink: 0;
+  width: 400px;
+  height: 563px;
+  overflow: hidden;
+  border-left: 1px solid #e0dcdb;
+}
+.platform-integrations__strip {
+  flex: 1 1 0%;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  border-right: 1px solid #e0dcdb;
+}
+.platform-integrations__strip:last-child {
+  border-right: 0;
+}
+/* each track holds its 6 icons twice (1200px); moving it by -50% = one full set, so the loop has no jump.
+   Strips 1 and 3 go up, 2 and 4 go down, 28s per loop. Airtable's reduced-motion rule loses on specificity,
+   so on airtable.com they keep moving with reduced motion too; we copy that (no reduced-motion rule). */
+.platform-integrations__track {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  will-change: transform;
+  animation: platform-scroll-up 28s linear infinite;
+}
+.platform-integrations__track--down {
+  animation-name: platform-scroll-down;
+}
+.platform-integrations__cell {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+  width: 100%;
+  height: 100px;
+  border-top: 1px solid #e0dcdb;
+  background-color: #fff;
+}
+.platform-integrations__logo {
+  display: block;
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+}
+@keyframes platform-scroll-up {
+  from { transform: translateY(0); }
+  to { transform: translateY(-50%); }
+}
+@keyframes platform-scroll-down {
+  from { transform: translateY(-50%); }
+  to { transform: translateY(0); }
+}
+
+/* "An AI foundation shaped around your work": 2 x 2 cards, each a link that turns light grey on hover */
+.platform-bento {
+  background: #fff;
+}
+.platform-bento .platform-shell {
+  display: flex;
+  flex-direction: column;
+}
+.platform-bento__band {
+  padding: 80px 40px 40px;
+  border-bottom: 1px solid #e0dcdb;
+}
+.platform-bento__heading {
+  margin: 0;
+  font-size: clamp(1.75rem, 4vw, 3rem);
+  font-weight: 550;
+  line-height: 1.15;
+  color: #161616;
+}
+.platform-bento__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.platform-bento__cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-bottom: 1px solid #e0dcdb;
+  border-right: 1px solid #e0dcdb;
+}
+.platform-bento__cell:nth-child(2n) {
+  border-right: 0;
+}
+.platform-bento__card {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  min-width: 0;
+  height: 100%;
+  background-color: #fff;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.platform-bento__card:hover,
+.platform-bento__card:focus-visible {
+  background-color: #f8f6f6;
+}
+.platform-bento__card:focus-visible {
+  outline: 2px solid #161616;
+  outline-offset: -2px;
+}
+.platform-bento__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 40px;
+}
+.platform-bento__title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 550;
+  line-height: 1.3;
+  color: #161616;
+}
+.platform-bento__body {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 550;
+  line-height: 1.35;
+  color: #161616;
+}
+.platform-bento__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  padding-block: 8px;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.35;
+  color: #161616;
+}
+.platform-bento__more svg {
+  flex-shrink: 0;
+}
+.platform-bento__visual {
+  position: relative;
+  width: 100%;
+  height: 360px;
+  margin-top: auto; /* pinned to the card's bottom */
+  overflow: hidden;
+  background-color: #f8f6f6;
+}
+.platform-bento__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+/* "Ways to start building with agents": three black cards; hovering a card underlines its title */
+.platform-start {
+  background: #fff;
+}
+.platform-start .platform-shell {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 80px;
+}
+.platform-start__band {
+  padding: 80px 40px 40px;
+}
+.platform-start__heading {
+  max-width: 713px;
+  margin: 0;
+  font-size: clamp(1.75rem, 4vw, 3rem);
+  font-weight: 550;
+  line-height: 1.15;
+  color: #161616;
+}
+.platform-start__row {
+  display: flex;
+  align-items: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+  border-top: 1px solid rgba(255, 255, 255, 0.23);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.23);
+}
+.platform-start__card {
+  flex: 1 1 0%;
+  min-width: 0;
+  background-color: #161616;
+  border-right: 1px solid rgba(255, 255, 255, 0.23);
+}
+.platform-start__card:last-child {
+  border-right: 0;
+}
+.platform-start__link {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+.platform-start__link:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+.platform-start__link:hover .platform-start__title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.platform-start__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 40px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.23);
+  background-color: #161616;
+}
+.platform-start__eyebrow {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.35;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.platform-start__eyebrow--pink { color: #f797ef; }
+.platform-start__eyebrow--yellow { color: #ffcd05; }
+.platform-start__eyebrow--blue { color: #35cbfd; }
+.platform-start__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.35;
+  color: #fff;
+}
+.platform-start__art {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 448 / 271.27;
+  overflow: hidden;
+  background-color: #161616;
+}
+.platform-start__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* "Join 2M+ builders": a white card on a full-width pattern. Airtable plays a Lottie there; with reduced motion it
+   stands still, and that still frame is public/platform/cta-pattern.svg (what we show everyone). */
+.platform-join {
+  position: relative;
+  width: 100%;
+  min-height: 596px;
+  overflow: hidden;
+}
+.platform-join__pattern {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.platform-join__pattern img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.platform-join__layer {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: inherit;
+  padding: 40px 20px;
+}
+.platform-join__card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 40px;
+  width: min(100%, 874px);
+  padding: 40px;
+  background-color: #fff;
+}
+.platform-join__heading {
+  width: 100%;
+  max-width: 794px;
+  margin: 0;
+  font-size: clamp(2rem, 4.5vw, 4rem); /* 64px at 1440 */
+  font-weight: 550;
+  line-height: 1.1;
+  color: #000;
+}
+.platform-join__ctas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+/* same buttons as the hero, except 46px min-height and a darker hover (#2a2a2a instead of #404040) */
+.platform-join .platform-cta {
+  min-height: 46px;
+}
+.platform-join .platform-cta--primary:hover,
+.platform-join .platform-cta--primary:focus {
+  background-color: #2a2a2a;
+  border-color: #2a2a2a;
 }
