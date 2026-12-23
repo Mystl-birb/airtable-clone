@@ -4,33 +4,63 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { AirtableMark, AirtableWordmark } from './AirtableLogo';
 import { Button } from './Button';
+import { NavMenuPanel } from './NavMenuPanel';
+import { NAV_MENUS } from './navMenus';
 
-// The three menu items that open a dropdown. Lesson 8 makes them open; for now they only look clickable.
-const DROPDOWNS = ['Platform', 'Solutions', 'Resources'];
-
-// airtable.com's top menu. It sticks to the top, and after 16px of scrolling the "Airtable" wordmark collapses.
+// airtable.com's top menu. Sticks to the top; the wordmark collapses after 16px of scroll or when a menu opens.
 export function SiteHeader() {
-  const sentinelRef = useRef<HTMLSpanElement>(null); // the invisible 1px marker above the header
+  const sentinelRef = useRef<HTMLSpanElement>(null);
+  const headerRef = useRef<HTMLElement>(null); // 8a
+  const mainRef = useRef<HTMLDivElement>(null); // 8a: the logo + items block (its width = panel width)
+  const toggleRefs = useRef<Record<string, HTMLButtonElement | null>>({}); // 8a: to give focus back on Esc
   const [stuck, setStuck] = useState(false);
+  const [openMenu, setOpenMenu] = useState<string | null>(null); // 8a: 'Platform' | 'Solutions' | 'Resources' | null
 
+  // Lesson 7: flip `stuck` when the invisible marker leaves the screen (16px of scroll)
   useEffect(() => {
     const sentinel = sentinelRef.current;
     if (!sentinel) return;
-    // The browser tells us when the marker enters/leaves the screen; no scroll listener firing 60 times a second.
-    // rootMargin 10px on top: the marker counts as "visible" for 10px longer, so it flips at 16px of scroll like Airtable.
     const observer = new IntersectionObserver(([entry]) => setStuck(!entry.isIntersecting), {
       rootMargin: '10px 0px 0px 0px',
     });
     observer.observe(sentinel);
-    return () => observer.disconnect(); // stop watching when the header unmounts
+    return () => observer.disconnect();
   }, []);
+
+  // 8a: keep --mainNavWidth equal to the logo + items block, like Airtable. The panel uses it as its width,
+  // and it follows the wordmark collapsing (ResizeObserver fires whenever the element changes size).
+  useEffect(() => {
+    const main = mainRef.current;
+    const header = headerRef.current;
+    if (!main || !header) return;
+    const observer = new ResizeObserver(() => {
+      header.style.setProperty('--mainNavWidth', `${main.getBoundingClientRect().width}px`);
+    });
+    observer.observe(main);
+    return () => observer.disconnect();
+  }, []);
+
+  // 8a: Esc closes the open menu and puts focus back on its button (only listens while a menu is open)
+  useEffect(() => {
+    if (!openMenu) return;
+    const current = openMenu;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      toggleRefs.current[current]?.focus();
+      setOpenMenu(null);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [openMenu]);
+
+  const collapsed = stuck || openMenu !== null; // 8a: an open menu also collapses the wordmark
 
   return (
     <>
       <span ref={sentinelRef} className="site-header-sentinel" aria-hidden="true" />
-      <header className="site-header">
-        <nav className={stuck ? 'site-nav is-stuck' : 'site-nav'} aria-label="Main">
-          <div className="site-nav__main">
+      <header ref={headerRef} className="site-header">
+        <nav className={collapsed ? 'site-nav is-stuck' : 'site-nav'} aria-label="Main">
+          <div ref={mainRef} className="site-nav__main">
             <Link href="/" className="site-brand">
               <span className="visually-hidden">Airtable home or view your bases</span>
               <span className="site-brand__mark">
@@ -42,14 +72,27 @@ export function SiteHeader() {
             </Link>
 
             <div className="site-nav__items">
-              {DROPDOWNS.map((label) => (
-                <div key={label} className="site-nav__drawer">
-                  <button type="button" className="site-nav__toggle" aria-haspopup="true" aria-expanded="false">
-                    {label}
-                    <ChevronIcon />
-                  </button>
-                </div>
-              ))}
+              {NAV_MENUS.map((menu) => {
+                const isOpen = openMenu === menu.label;
+                return (
+                  <div key={menu.label} className={isOpen ? 'site-nav__drawer is-active' : 'site-nav__drawer'}>
+                    <button
+                      ref={(el) => {
+                        toggleRefs.current[menu.label] = el;
+                      }}
+                      type="button"
+                      className="site-nav__toggle"
+                      aria-haspopup="true"
+                      aria-expanded={isOpen}
+                      onClick={() => setOpenMenu(isOpen ? null : menu.label)} // same one = close, other = switch
+                    >
+                      {menu.label}
+                      <ChevronIcon />
+                    </button>
+                    <NavMenuPanel menu={menu} open={isOpen} />
+                  </div>
+                );
+              })}
               {/* Decorative links (not on our roadmap): visible, do nothing */}
               <a href="#" className="site-nav__link">Enterprise</a>
               <a href="#" className="site-nav__link">Pricing</a>
@@ -64,13 +107,16 @@ export function SiteHeader() {
             <Button href="/signup" nav>Sign up for free</Button>
             <Link href="/login" className="site-nav__link">Log in</Link>
           </div>
+
+          {/* 8a: the dimmed page behind an open menu. Clicking it = clicking outside = close. */}
+          <span className={openMenu ? 'site-nav__overlay is-active' : 'site-nav__overlay'} onClick={() => setOpenMenu(null)} aria-hidden="true" />
         </nav>
       </header>
     </>
   );
 }
 
-// Airtable's 12px chevron (drawn pointing down; CSS rotates it to point right while closed)
+// Airtable's 12px chevron (drawn pointing down; CSS rotates it right while closed, back down when open)
 function ChevronIcon() {
   return (
     <svg width="12" height="12" shapeRendering="geometricPrecision" className="site-nav__chevron" aria-hidden="true">
