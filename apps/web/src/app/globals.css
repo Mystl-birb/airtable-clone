@@ -323,6 +323,26 @@ body {
   box-shadow: #99a0ae29 0px 0px 0px 4px, #fff 0px 0px 0px 2px;
 }
 
+/* Inverse (lesson 10b): white fill on a dark/colour card, e.g. "Learn more" on the red "AI app building" card */
+.at-btn--inverse {
+  color: #181d26;
+  background: #fff;
+  border-color: #fff;
+  box-shadow: none;
+}
+.at-btn--inverse:hover {
+  background: rgba(242, 244, 247, 0.92);
+  border-color: rgba(242, 244, 247, 0.92);
+}
+.at-btn--inverse:active {
+  background: rgba(225, 228, 234, 0.86);
+  border-color: rgba(225, 228, 234, 0.86);
+}
+.at-btn--inverse:focus {
+  background: #fff;
+  box-shadow: rgba(255, 255, 255, 0.16) 0px 0px 0px 4px, #fff 0px 0px 0px 2px;
+}
+
 /* Disabled (both): Airtable greys the button out */
 .at-btn:disabled,
 .at-btn[data-disabled='true'] {
@@ -1307,5 +1327,838 @@ body {
   }
   .hero__subheading {
     font-size: 18px; /* 1.125rem */
+  }
+}
+
+/* ---------- Lesson 10a: "Trusted by" logo marquee ----------
+   airtable.com's block-marquee under the hero, scraped at 1440 and 1280.
+   15 logos (168x52 each, 16px padding each side = 200px per item) scroll left forever at ~25.4px a second.
+   The list is rendered twice; every item slides left by 15 items (1500% of its own width), then jumps back,
+   and because copy 2 is now exactly where copy 1 started, the jump is invisible.
+   Airtable keeps it moving on hover and with "reduce motion" on (checked with Playwright), so we do too. */
+.logo-marquee {
+  background-color: #fff;
+  color: #333840;
+}
+
+/* heading row: same 12-column page grid as the hero, 40px above and below */
+.logo-marquee__heading-row {
+  max-width: 1536px;
+  margin: 0 32px;
+  padding: 40px 0;
+}
+.logo-marquee__heading {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35; /* 18.9px */
+  font-weight: 400;
+  letter-spacing: 0.16px;
+  text-align: center;
+  color: #333840;
+  opacity: 0.7;
+}
+
+.logo-marquee__bar {
+  padding-bottom: 40px;
+}
+.logo-marquee__inner {
+  max-width: 1536px;
+  margin: 0 32px;
+}
+
+/* the edges fade out: the mask is see-through at 0% and 100%, solid from 5% to 95% */
+.logo-marquee__viewport {
+  width: 100%;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #fff 5%, #fff 95%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #fff 5%, #fff 95%, transparent 100%);
+}
+
+.logo-marquee__list {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  width: 100%;
+  margin: -32px 0; /* Airtable's: extra room above/below inside the clipped area, cancelled by the negative margin */
+  padding: 32px 0;
+  list-style: none;
+  overflow: hidden;
+}
+
+.logo-marquee__item {
+  position: relative;
+  flex: 1 0 auto;
+  padding: 0 16px;
+  will-change: transform; /* hint: put each item on its own GPU layer so sliding stays smooth */
+  animation: logo-marquee-scroll 118s linear infinite; /* 3000px per loop at 25.4px/s */
+}
+
+.logo-marquee__logo {
+  display: block;
+  width: 168px;
+  height: 52px;
+  object-fit: contain;
+}
+
+@keyframes logo-marquee-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-1500%); /* 15 items x 100% of one item's width */
+  }
+}
+
+@media (min-width: 1600px) {
+  .logo-marquee__heading-row,
+  .logo-marquee__inner {
+    margin: 0 auto;
+  }
+}
+@media (min-width: 1664px) {
+  /* from 1664px Airtable narrows the strip to grid columns 2-11 (at 1920: 1272px wide, starting at x = 324) */
+  .logo-marquee__inner {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    column-gap: 48px;
+  }
+  .logo-marquee__viewport {
+    grid-column: 2 / 12;
+  }
+  .logo-marquee__item {
+    padding: 0 24px;
+  }
+}
+
+/* ---------- Lesson 10b: "Sophisticated workflows" (tab-panels, scrollable variant) ----------
+   Scraped at 1440 x 900. A sticky 01-04 menu on the left, four 75vh cards on the right.
+   The menu highlights the card that crosses the middle of the screen; clicking an item jumps to its card. */
+.workflows {
+  background: #fff;
+}
+.workflows__head {
+  max-width: 1536px;
+  margin: 0 32px;
+}
+.workflows__title {
+  margin: 0 0 8px;
+  font-size: 32px; /* 2rem */
+  line-height: 1.3; /* 41.6px */
+  font-weight: 400;
+  color: #181d26;
+}
+
+.workflows__grid {
+  max-width: 1536px;
+  margin: 0 32px;
+  padding: 48px 0 64px;
+}
+.workflows__layout {
+  display: flex;
+  gap: 32px; /* menu | cards */
+}
+
+/* ---- the sticky menu ---- */
+.workflows__menu {
+  position: sticky;
+  top: calc(var(--mainNavHeight) + 16px); /* 95px: sticks 16px under the top menu */
+  z-index: 2;
+  align-self: flex-start; /* without this a flex child stretches to full height and can't stick */
+  flex-shrink: 0;
+  max-width: 312px;
+  height: fit-content;
+  background-color: #fff;
+}
+.workflows__menu-nav {
+  display: flex;
+  flex-direction: column;
+}
+.workflows__menu-item {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  margin: 0;
+  padding: 16px 0;
+  border: 0;
+  border-bottom: 1px solid #f8fafc;
+  background: transparent;
+  font: inherit;
+  font-size: 18px; /* 1.125rem */
+  line-height: 1.35; /* 24.3px */
+  font-weight: 400;
+  letter-spacing: 0.18px;
+  text-align: left;
+  white-space: nowrap;
+  color: #41454d;
+  cursor: pointer;
+  transition: transform 0.3s;
+}
+.workflows__menu-item:hover,
+.workflows__menu-item:focus,
+.workflows__menu-item.is-active {
+  color: #181d26;
+}
+/* 8px rounded square in the card's own colour (set inline), visible only on the active item */
+.workflows__indicator {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.workflows__menu-item.is-active .workflows__indicator {
+  opacity: 1;
+}
+.workflows__menu-text {
+  flex: 1 1 0%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- the card column ---- */
+.workflows__cards {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+}
+
+/* shared by all four cards */
+.wf-card {
+  position: relative;
+  height: 75vh; /* 675px on a 900px-tall window */
+  max-height: 800px;
+  border: 1px solid #e0e2e6;
+  border-radius: 24px;
+  overflow: hidden;
+  scroll-margin-top: calc(var(--mainNavHeight) + 16px); /* where scrollIntoView() stops: just under the top menu */
+}
+.wf-card__title {
+  margin: 0 0 16px;
+  font-size: 24px;
+  line-height: 1.625; /* 39px */
+  font-weight: 400;
+}
+.wf-card__body {
+  font-size: 16px;
+  line-height: 1.625; /* 26px */
+  letter-spacing: 0.005em;
+  opacity: 0.7;
+}
+.wf-card__body p {
+  margin: 0;
+}
+
+/* text on the left, button on the right (cards 1 and 2) */
+.wf-card__heading {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0 48px;
+}
+.wf-card__text {
+  flex: 1 0 50%;
+}
+.wf-card__buttons {
+  flex: 1 0 auto;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ---- card 1: AI app building (red, four screens that fan out) ---- */
+.wf-card--app {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background-color: #912e1f;
+}
+.wf-card--app .wf-card__heading {
+  margin-top: 48px;
+}
+.wf-card--app .wf-card__title {
+  letter-spacing: 0.005em;
+  color: #fff;
+}
+.wf-card--app .wf-card__body {
+  color: #fff;
+}
+.wf-card--app .wf-card__buttons {
+  align-items: flex-start;
+}
+.wf-fan {
+  position: relative;
+  flex-grow: 1;
+  min-height: 0;
+  display: flex;
+  justify-content: center; /* the stacked screens start in the middle... */
+  align-items: flex-end; /* ...sitting on the card's bottom edge */
+}
+.wf-fan__item {
+  position: absolute; /* all four on top of each other; z-index (inline) puts screen 4 in front */
+  height: 90%;
+  max-height: 520px;
+  opacity: 0.1;
+  transform: none;
+  transition:
+    transform 0.75s ease-out,
+    opacity 0.75s ease-out;
+}
+.wf-fan__item img {
+  display: block;
+  width: auto; /* width follows the image's own shape: 466px tall -> 338px wide */
+  height: 100%;
+}
+/* when the card scrolls into view, each screen slides sideways by its own --x (set inline) and fades in */
+.wf-fan.is-open .wf-fan__item {
+  opacity: 1;
+  transform: translateX(var(--x));
+}
+
+/* ---- card 2: AI agents (white, video on top) ---- */
+.wf-card--agents {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  background-color: #fff;
+}
+.wf-card__media {
+  position: relative;
+  flex: 1 1 0px;
+  min-height: 0;
+  overflow: hidden;
+}
+.wf-card__video {
+  display: block;
+  width: 100%;
+  min-height: 100%;
+  object-fit: cover;
+}
+.wf-card--agents .wf-card__heading {
+  margin: 40px 0;
+}
+.wf-card--agents .wf-card__title {
+  line-height: 1.625;
+  color: #181d26;
+}
+.wf-card--agents .wf-card__body {
+  color: rgba(4, 14, 32, 0.7); /* Airtable stacks this on top of the 0.7 opacity, so it's lighter than card 1's */
+}
+.wf-card--agents .wf-card__buttons {
+  align-items: flex-end; /* button sits at the bottom of the text block */
+}
+
+/* cards 3 and 4 use the 12-column grid inside the card */
+.wf-card--omni,
+.wf-card--enterprise {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  column-gap: 32px;
+  padding: 40px;
+}
+.wf-card__left {
+  grid-column: 1 / 6; /* columns 1-5 */
+}
+.wf-card__left > img {
+  display: block; /* the 48px enterprise icon: no gap under it */
+}
+
+/* ---- card 3: Meet Omni (blue picture background) ---- */
+.wf-card--omni {
+  color: #254fad;
+  background-image: url('/workflows/omni-background.png');
+  background-position: 50% center;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+.wf-card__icon-box {
+  padding-bottom: 40px;
+}
+.wf-card__icon-box img {
+  display: block;
+}
+.wf-card__content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.wf-card--omni .wf-card__title,
+.wf-card--omni .wf-card__body {
+  color: #254fad;
+}
+.wf-card--omni .wf-card__body p {
+  margin-bottom: 16px;
+}
+
+/* ---- card 4: Enterprise capabilities (cream, ticked list on the right) ---- */
+.wf-card--enterprise {
+  height: auto; /* grows with its list (767px) */
+  max-height: none;
+  color: #333840;
+  background-color: #faf5e8;
+}
+.wf-card--enterprise .wf-card__title {
+  padding-top: 40px;
+  color: #214224;
+}
+.wf-card__list {
+  grid-column: 7 / 13; /* columns 7-12 */
+  padding-bottom: 28px; /* Airtable's list ends with an empty paragraph (12px padding + 16px margin): same gap */
+  font-size: 20px;
+  line-height: 1.625;
+  letter-spacing: 0.1px;
+}
+.wf-card__list p {
+  margin: 0 0 16px;
+}
+.wf-card__list p:not(:first-child) {
+  padding-top: 12px;
+}
+.wf-card__list strong {
+  font-size: 16px;
+  font-weight: 600;
+  color: #214224;
+}
+.wf-card__list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 20px;
+  line-height: 1.35;
+  color: #41454d;
+}
+.wf-card__list li {
+  position: relative;
+  margin: 0 0 16px;
+  padding-left: 32px; /* room for the tick */
+  font-size: 14px;
+  line-height: 1.625; /* 22.75px */
+}
+.wf-card__list li::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 24px;
+  height: 24px;
+  background: url('/workflows/check.svg') center / contain no-repeat;
+}
+
+@media (min-width: 1600px) {
+  .workflows__head,
+  .workflows__grid {
+    margin: 0 auto;
+  }
+}
+@media (min-width: 1664px) {
+  /* Airtable widens the gaps inside cards 3 and 4 (so the Omni text column is 469px, not 478px) */
+  .wf-card--omni,
+  .wf-card--enterprise {
+    column-gap: 48px;
+  }
+  /* ...and the enterprise list's text size grows to 24px, so each group heading's line is 39px tall */
+  .wf-card__list {
+    font-size: 24px;
+    letter-spacing: 0.005em;
+  }
+  /* page buttons (not the top-menu ones) tighten their letter-spacing from 0.16px to 0.08px */
+  .at-btn:not(.at-btn--nav) {
+    letter-spacing: 0.005em;
+  }
+}
+
+/* ---------- Lesson 11a: "The path to 10x" (card-grid, bento layout) ----------
+   Scraped at 1440. Heading row with a button on the right, then four 427px cards on the 12-column grid
+   (8 + 4 on the first row, 6 + 6 on the second). Hover or keyboard focus fades the picture out (0.6s) and
+   fades in a big prompt + an "Explore AI Plays" pill in the card's colours (swapped). */
+.ai-plays {
+  background-color: #fff;
+  color: #333840;
+}
+.ai-plays__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center; /* the button is centred against the two text lines */
+  gap: 8px;
+  max-width: 1536px;
+  margin: 0 32px;
+}
+.ai-plays__text {
+  flex: 1 1 0%;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.ai-plays__title {
+  margin: 0 0 8px;
+  font-size: 32px;
+  line-height: 1.3; /* 41.6px */
+  font-weight: 400;
+  color: #181d26;
+}
+.ai-plays__subtitle {
+  margin: 0 0 20px;
+  font-size: 16px;
+  line-height: 1.5; /* 24px */
+  color: #333840;
+}
+.ai-plays__cta {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+/* Airtable nests two 64px paddings here (wrapper + section grid), so 128px above and below the cards */
+.ai-plays__body {
+  padding: 64px 0;
+}
+.ai-plays__grid {
+  max-width: 1536px;
+  margin: 0 32px;
+  padding: 64px 0;
+}
+.ai-plays__cards {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 32px;
+}
+
+.ai-play {
+  position: relative;
+  display: block;
+  height: 427px;
+  padding-top: 24px;
+  border-radius: 32px;
+  overflow: hidden;
+  text-decoration: none;
+  cursor: pointer;
+  /* color and background-color are set inline: every card has its own pair */
+}
+.ai-play--span-8 {
+  grid-column: span 8;
+}
+.ai-play--span-6 {
+  grid-column: span 6;
+}
+.ai-play--span-4 {
+  grid-column: span 4;
+}
+
+/* the picture covers the whole card, pinned to its top-left corner */
+.ai-play__image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
+  opacity: 1;
+  transition: 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* the hidden layer: prompt in the middle, pill at the bottom */
+.ai-play__content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  height: 100%;
+  min-height: 183px;
+  padding: 48px;
+}
+.ai-play__prompt {
+  flex: 1 1 0%;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  font-size: 32px;
+  line-height: 1.25; /* 40px */
+  font-weight: 500;
+  letter-spacing: 0.005em;
+  text-align: center;
+  opacity: 0;
+  transition: 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.ai-play__pill {
+  padding: 12px 24px;
+  border-radius: 32px;
+  font-size: 20px;
+  line-height: 30px;
+  font-weight: 500;
+  text-align: center;
+  opacity: 0;
+  transition: 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* :focus-within = the card itself (a link) has keyboard focus, so keyboard users see the same thing */
+.ai-play:hover .ai-play__image,
+.ai-play:focus-within .ai-play__image {
+  opacity: 0;
+}
+.ai-play:hover .ai-play__prompt,
+.ai-play:hover .ai-play__pill,
+.ai-play:focus-within .ai-play__prompt,
+.ai-play:focus-within .ai-play__pill {
+  opacity: 1;
+}
+
+@media (min-width: 1600px) {
+  .ai-plays__head,
+  .ai-plays__grid {
+    margin: 0 auto;
+  }
+}
+@media (min-width: 1664px) {
+  .ai-plays__grid {
+    padding: 96px 0;
+  }
+}
+
+/* ---------- Lesson 11b: "Resources to inspire" (card-grid) ----------
+   Scraped at 1440 and 1920. A title, then three equal cards (picture on top, text below). Airtable nests two
+   grid wrappers here, so the side margins are 64px; the cards' own grid stops at 1344px and centres. */
+.resources {
+  background-color: #fff;
+  color: #333840;
+}
+.resources__wrap {
+  max-width: 1536px;
+  margin: 0 64px;
+}
+.resources__grid {
+  display: flex;
+  flex-direction: column;
+  gap: 40px; /* title to cards */
+  max-width: 1344px;
+  margin: 0 auto;
+  padding: 64px 0;
+}
+.resources__title {
+  margin: 0;
+  font-size: 32px;
+  line-height: 1.3; /* 41.6px */
+  font-weight: 400;
+  letter-spacing: 0.005em; /* 0.16px */
+  color: #181d26;
+}
+.resources__cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 48px;
+}
+.resource-card-link {
+  display: block;
+  letter-spacing: 0.1px;
+  color: inherit;
+  text-decoration: none;
+}
+.resource-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 200px;
+  overflow: hidden;
+  border: 1px solid #e0e2e6;
+  border-radius: 16px;
+  background-color: #f8fafc;
+  /* Airtable lifts the card 2.5px with JavaScript in about 200ms (sampled: -0.5, -1.4, -2.2, -2.5px every 50ms);
+     a CSS transition gives the same movement */
+  transition: transform 0.2s ease-out;
+}
+.resource-card__image {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  overflow: hidden;
+}
+.resource-card__image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.resource-card__content {
+  flex: 1 1 0%;
+  padding: 24px;
+}
+.resource-card__title {
+  width: fit-content;
+  margin: 0 0 8px;
+  font-size: 18px;
+  line-height: 1.2; /* 21.6px */
+  font-weight: 500;
+  letter-spacing: normal;
+  color: #181d26;
+  transition: color 0.25s ease-in;
+}
+.resource-card__description {
+  margin: 16px 0 0; /* collapses with the title's 8px: 16px between them */
+  font-size: 14px;
+  line-height: 1.35; /* 18.9px */
+  letter-spacing: 0.01em; /* 0.14px */
+  color: rgba(4, 14, 32, 0.69);
+}
+.resource-card-link:hover .resource-card,
+.resource-card-link:focus-visible .resource-card {
+  transform: translateY(-2.5px);
+}
+.resource-card-link:hover .resource-card__title,
+.resource-card-link:focus-visible .resource-card__title {
+  color: rgba(4, 14, 32, 0.69);
+}
+@media (prefers-reduced-motion: reduce) {
+  .resource-card {
+    transition: none;
+  }
+}
+
+/* ---------- Lesson 11b: customer quote (eBay) ----------
+   A 440px grey pane with a muted looping video behind the text; quote + attribution on the left,
+   a white button pinned to the bottom right. */
+.quote__wrap {
+  max-width: 1536px;
+  margin: 0 24px;
+  padding: 50px 2px 2px; /* 48px above, plus the 2px Airtable's slider leaves around the pane (padding, so it can't collapse) */
+}
+.quote__pane {
+  position: relative;
+  border-radius: 24px;
+  background-color: #ccc;
+  color: #fff;
+}
+.quote__video {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 20px;
+  background-color: rgba(1, 20, 53, 0.12);
+  mix-blend-mode: multiply;
+}
+.quote__inner {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: flex-end; /* the button sits on the bottom line */
+  justify-content: flex-end;
+  padding: 64px;
+}
+.quote__text {
+  flex: 1 1 auto;
+}
+.quote__body {
+  margin: 0;
+  font-size: 40px;
+  line-height: 1.3; /* 52px */
+  font-weight: 400;
+}
+.quote__attribution {
+  margin-top: 96px;
+}
+.quote__logo {
+  /* inline like Airtable's, so it sits on a 30px text line: 8px of space under it before the name */
+  display: inline-block;
+  width: 88px;
+  height: 50px;
+}
+.quote__person {
+  font-size: 20px;
+  line-height: 1.35; /* 27px */
+  letter-spacing: 0.005em; /* 0.1px */
+}
+.quote__person p {
+  margin: 0;
+}
+.quote__cta {
+  flex-shrink: 0;
+  margin-left: 64px;
+}
+.quote__cta .at-btn {
+  letter-spacing: 0.005em; /* this button uses Airtable's "SmMd" text: 0.08px */
+}
+
+/* ---------- Lesson 11b: "Start building with Airtable" callout ----------
+   A bordered box: heading + line of text, then the button (Airtable caps it at 200px wide). */
+.callout {
+  padding: 48px 0;
+  background-color: #fff;
+}
+.callout__wrap {
+  max-width: 1536px;
+  margin: 0 32px;
+}
+.callout__box {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 40px;
+  border: 1px solid #e0e2e6;
+  border-radius: 16px;
+}
+.callout__title {
+  margin: 0;
+  font-size: 32px;
+  line-height: 1.25; /* 40px */
+  font-weight: 400;
+  color: #333840;
+}
+/* the text line lives inside the h2 on Airtable, so screen readers read it as part of the heading too */
+.callout__text {
+  display: block;
+  margin-top: 16px;
+  font-size: 16px; /* line-height 1.25 comes from the h2: 20px */
+}
+.callout__buttons {
+  display: flex;
+  gap: 16px;
+  justify-content: flex-start;
+}
+.callout__buttons .at-btn {
+  width: 100%;
+  max-width: 200px;
+}
+
+@media (min-width: 1600px) {
+  .resources__wrap,
+  .quote__wrap,
+  .callout__wrap {
+    margin: 0 auto;
+  }
+}
+@media (min-width: 1664px) {
+  .resources__title {
+    line-height: 1.25; /* 40px */
+    letter-spacing: normal;
+  }
+  .resource-card__title {
+    line-height: 1.15; /* 20.7px */
+  }
+  .resource-card__description {
+    letter-spacing: 0.005em; /* 0.07px */
+  }
+  .quote__body {
+    line-height: 1.25; /* 50px */
+  }
+  .quote__person {
+    font-size: 24px;
+    line-height: 1.3; /* 31.2px */
+  }
+  .quote__cta .at-btn {
+    line-height: 1.3; /* 20.8px: the button is 54.8px tall */
+  }
+  .callout__title {
+    line-height: 1.2; /* 38.4px */
   }
 }

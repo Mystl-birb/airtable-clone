@@ -4,7 +4,7 @@ import type { ComponentPropsWithoutRef } from 'react';
 // One Button for the whole site, styled by .at-btn in globals.css (Airtable's "black theme" button).
 // With href it renders a Next <Link> (navigation); without href it renders a real <button> (an action).
 type Common = {
-  variant?: 'primary' | 'secondary'; // primary = black fill, secondary = outline
+  variant?: 'primary' | 'secondary' | 'inverse'; // primary = black fill, secondary = outline, inverse = white fill (on colour)
   nav?: boolean; // the slightly shorter top-menu version ("Sign up for free")
   className?: string;
 };
