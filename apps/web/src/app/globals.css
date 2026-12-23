@@ -1,16 +1,2164 @@
-import { AiPlaysSection } from '../../components/AiPlaysSection';
-import { HomeHero } from '../../components/HomeHero';
-import { LogoMarquee } from '../../components/LogoMarquee';
-import { WorkflowsSection } from '../../components/WorkflowsSection';
+/* All CSS for the Airtable clone lives in this one file (Claude edits it).
+   Lesson 5: design tokens. Every value below was scraped from https://www.airtable.com/ (1440px wide, logged out)
+   with Playwright: the :root custom properties from Airtable's own stylesheets, and the body font from computed styles. */
 
-// The homepage (/). Lesson 11b adds Resources, the quote and the callout; lesson 12 the footer.
-export default function HomePage() {
-  return (
-    <main>
-      <HomeHero />
-      <LogoMarquee />
-      <WorkflowsSection />
-      <AiPlaysSection />
-    </main>
+/* ---------- Fonts ----------
+   Airtable's marketing site loads one font: Archivo (open source, SIL Open Font License), as variable woff2 files
+   covering weights 100-900. The files in /public/fonts are Airtable's exact files. "Archivo Display" is their
+   second name for the same upright file. */
+@font-face {
+  font-family: Archivo;
+  font-display: swap;
+  src: url('/fonts/Archivo-Variable.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  font-style: normal;
+}
+@font-face {
+  font-family: Archivo;
+  font-display: swap;
+  src: url('/fonts/Archivo-Italic-Variable.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  font-style: italic;
+}
+@font-face {
+  font-family: 'Archivo Display';
+  font-display: swap;
+  src: url('/fonts/Archivo-Variable.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  font-style: normal;
+}
+
+/* ---------- Design tokens (Airtable's own names) ---------- */
+:root {
+  --font-body: 'Archivo Display', Archivo, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu,
+    Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+  --font-ui: Archivo, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Fira Sans',
+    'Droid Sans', 'Helvetica Neue', sans-serif;
+
+  /* Layout */
+  --mainNavHeight: 79px;
+  --mainNavWidth: 702px;
+
+  /* Theme */
+  --theme_background: #f8fafc;
+  --theme_background-weak: #fff;
+  --theme_background-medium: #f8fafc;
+  --theme_background-strong: #e0e2e6;
+  --theme_success-text: #006400;
+  --theme_info-text: #254fad;
+  --theme_text: #333840;
+  --theme_text-weak: #040e20b0;
+  --theme_text-strong: #181d26;
+  --theme_upsell-text-weak: #41454d;
+  --theme_info-border: #458fff;
+  --theme_success-border: #39bf45;
+  --theme_border: #040e20b0;
+  --theme_border-weak: #0114351f;
+
+  /* Buttons: primary (blue "Sign up for free" / "Get started for free") */
+  --theme_button-background-primary: #1b61c9;
+  --theme_button-background-primary-hover: linear-gradient(0deg, #00000040, #00000040), #254fad;
+  --theme_button-background-primary-active: #1a3866;
+  --theme_button-background-primary-focus: #254fad;
+  --theme_button-background-primary-disabled: #e0e2e6;
+  --theme_button-text-primary: #fff;
+  --theme_button-text-primary-disabled: #41454d;
+  --theme_button-shadow-primary: 0px 0px 1px #00000052, 0px 0px 2px #00000014, 0px 1px 3px #2d7ff947,
+    inset 0px 0px 0px 0.5px #0000000f;
+  --theme_button-shadow-primary-hover: 0px 0px 1px #00000052, 0px 0px 3px #0000001c, 0px 1px 4px #2d7ff97a,
+    inset 0px 0px 0px 0.5px #0000001f;
+  --theme_button-shadow-primary-active: 0px 0px 1px #00000052, 0px 0px 3px #0000001c, 0px 1px 4px #2d7ff97a,
+    inset 0px 0px 0px 0.5px #0000001f;
+  --theme_button-shadow-primary-focus: 0px 0px 0px 2px #0768f880, 0px 0px 1px #00000052, 0px 0px 2px #00000014,
+    0px 1px 3px #2d7ff947, inset 0px 0px 0px 0.5px #0000000f, inset 0 0 0 1px #fff;
+  --theme_button-shadow-primary-disabled: inset 0 0 0 1px #9297a0;
+
+  /* Buttons: secondary (white "Book demo") */
+  --theme_button-background-secondary: #ffffff3d;
+  --theme_button-background-secondary-hover: #0d52ac14;
+  --theme_button-background-secondary-active: #ffffffa6;
+  --theme_button-background-secondary-focus: #ffffffa6;
+  --theme_button-background-secondary-disabled: #e0e2e6;
+  --theme_button-text-secondary: #181d26;
+  --theme_button-text-secondary-hover: #254fad;
+  --theme_button-text-secondary-active: #070c14d1;
+  --theme_button-text-secondary-focus: #040e20b0;
+  --theme_button-text-secondary-disabled: #040e20b0;
+  --theme_button-shadow-secondary: 0px 0px 1px #00000052, 0px 0px 2px #00000014, 0px 1px 3px #00000014,
+    inset 0 0 0 1px #0114351f;
+  --theme_button-shadow-secondary-hover: 0px 0px 1px #00000052, 0px 0px 2px #00000014, 0px 1px 3px #00000014,
+    inset 0 0 0 1px #458fff;
+  --theme_button-shadow-secondary-active: 0px 0px 1px #00000052, 0px 0px 3px #0000001c, 0px 1px 4px #0000001f,
+    inset 0 0 0 1px #000e263b;
+  --theme_button-shadow-secondary-focus: 0px 0px 0px 2px #0768f880, 0px 0px 1px #00000052, 0px 0px 3px #0000001c,
+    0px 1px 4px #0000001f, inset 0 0 0 1px #020d206e;
+  --theme_button-shadow-secondary-disabled: inset 0 0 0 1px #9297a0;
+  --theme_button-filter-secondary: blur(6px);
+
+  /* Links */
+  --theme_anchor-link-primary: #1b61c9;
+  --theme_anchor-link-primary-hover: #1b61c9cc;
+  --theme_anchor-link-primary-focus: #1b61c9;
+  --theme_anchor-link-primary-active: #1a3866;
+  --theme_anchor-link-primary-disabled: #000e263b;
+
+  /* Opacity primitives */
+  --color-primitive-opacity-darken-1: #0f306a0d;
+  --color-primitive-opacity-darken-2: #0114351f;
+  --color-primitive-opacity-darken-3: #000e263b;
+  --color-primitive-opacity-darken-4: #020d206e;
+  --color-primitive-opacity-darken-5: #040e20b0;
+  --color-primitive-opacity-darken-6: #070c14d1;
+  --color-primitive-opacity-lighten-1: #f9fcfff7;
+  --color-primitive-opacity-lighten-2: #f2f4f7eb;
+  --color-primitive-opacity-lighten-3: #e1e4eadb;
+  --color-primitive-opacity-lighten-4: #c0c6d1b8;
+  --color-primitive-opacity-lighten-5: #8f98a97d;
+  --color-primitive-opacity-lighten-6: #90959d38;
+
+  /* UI primitives */
+  --color-primitive-ui-error: #dc043b;
+  --color-primitive-ui-warning: #ffba05;
+  --color-primitive-ui-link-1: #5aa2ff;
+  --color-primitive-ui-link-2: #0768f8;
+  --color-primitive-ui-link-3: #1b61c9;
+  --color-primitive-neutrals-black: #181d26;
+  --color-primitive-neutrals-white: #fff;
+  --color-primitive-gray-brand: #9297a0;
+
+  /* Brand colours */
+  --color-brand-warm-gray: #a39e9e;
+  --color-brand-yellow: #ffcd05;
+  --color-brand-orange: #ff9113;
+  --color-brand-vermilion: #f85c0e;
+  --color-brand-red: #e33a3d;
+  --color-brand-pink: #ea4ecb;
+  --color-brand-purple: #ac59ff;
+  --color-brand-indigo: #775cff;
+  --color-brand-blue: #2572ff;
+  --color-brand-cyan: #00b1ec;
+  --color-brand-teal: #4fd7c1;
+  --color-brand-green: #74cf24;
+  --color-brand-chartreuse: #d3e509;
+
+  /* Warm grays + blues (the scales the homepage uses most; other colour scales are added when a lesson needs them) */
+  --color-primitive-warm-gray-100: #f8f6f6;
+  --color-primitive-warm-gray-200: #f5f1f0;
+  --color-primitive-warm-gray-300: #e0dcdb;
+  --color-primitive-warm-gray-400: #ccc8c6;
+  --color-primitive-warm-gray-500: #a39e9e;
+  --color-primitive-warm-gray-600: #696666;
+  --color-primitive-warm-gray-700: #474444;
+  --color-primitive-warm-gray-800: #3b3737;
+  --color-primitive-warm-gray-900: #262323;
+  --color-primitive-blue-100: #f1f5ff;
+  --color-primitive-blue-200: #cadcff;
+  --color-primitive-blue-300: #94bfff;
+  --color-primitive-blue-400: #6f9fff;
+  --color-primitive-blue-500: #2572ff;
+  --color-primitive-blue-600: #0046d1;
+  --color-primitive-blue-700: #039;
+  --color-primitive-blue-800: #012978;
+  --color-primitive-blue-900: #001a4d;
+
+  /* Semantic colours */
+  --color-surface-primary: #fff;
+  --color-surface-secondary: #f8f6f6;
+  --color-surface-tertiary: #f2f4f7eb;
+  --color-surface-quaternary: #e1e4eadb;
+  --color-surface-inverse-primary: #181d26;
+  --color-surface-brand-subtle-1: #f1f5ff;
+  --color-surface-brand-bold-1: #0046d1;
+  --color-text-primary: #181d26;
+  --color-text-secondary: #040e20b0;
+  --color-text-tertiary: #000e263b;
+  --color-text-primary-inverse: #fff;
+  --color-text-link-primary: #0768f8;
+  --color-text-link-secondary: #1b61c9;
+  --color-text-error: #dc043b;
+  --color-border-primary: #181d26;
+  --color-border-secondary: #f5f1f0;
+  --color-border-focus: #0768f8;
+  --color-border-error: #dc043b;
+  --color-border-keyline: #e0dcdb;
+  --color-icon-primary: #181d26;
+  --color-icon-secondary: #040e20b0;
+  --color-icon-tertiary: #000e263b;
+
+  /* Radius, borders, spacing */
+  --radius-none: 0px;
+  --radius-sm: 4px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 32px;
+  --radius-full: 9999px;
+  --border-width-thin: 1px;
+  --border-width-medium: 2px;
+  --border-width-thick: 4px;
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-sm-md: 12px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+  --spacing-2xl: 40px;
+  --spacing-3xl: 48px;
+  --spacing-4xl: 64px;
+  --spacing-5xl: 96px;
+  --spacing-6xl: 128px;
+  --spacing-section-inset: 163px;
+
+  /* Type scale */
+  --type-size-4xl: 120px;
+  --type-size-3xl: 96px;
+  --type-size-2xl: 80px;
+  --type-size-xl: 64px;
+  --type-size-lg: 48px;
+  --type-size-ml: 40px;
+  --type-size-md: 32px;
+  --type-size-sm-md: 24px;
+  --type-size-sm: 20px;
+  --type-size-xs: 18px;
+  --type-size-2xs: 16px;
+  --type-size-3xs: 14px;
+  --type-size-4xs: 12px;
+
+  /* Shadows */
+  --shadow-low: 0px 0px 1px 0px #181d2652, 0px 0px 2px 0px #181d2614, 0px 1px 4px 0px #181d2614;
+  --shadow-medium: 0px 0px 1px 0px #181d263d, 0px 2px 4px 0px #181d2614, 0px 2px 16px 0px #181d260f;
+  --shadow-high: 0px 0px 1px 0px #181d263d, 0px 4px 8px 0px #181d2614, 0px 18px 32px 0px #0000001a;
+}
+
+/* ---------- Base ---------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box; /* width includes padding + border */
+}
+
+body {
+  margin: 0; /* browsers add 8px by default */
+  display: flex; /* airtable.com body: flex min-h-screen flex-col */
+  flex-direction: column;
+  min-height: 100vh;
+  font-family: var(--font-body);
+  font-size: 20px; /* airtable.com body computed: 20px / 30px, rgb(51, 51, 51) */
+  line-height: 30px;
+  color: #333;
+  background: #fff;
+}
+
+/* ---------- Lesson 6: Button ----------
+   airtable.com's marketing buttons are its "black theme" (.bkButton.blackBtnTheme). Scraped at 1440px:
+   "Get started for free" (primary) and "Book demo" (secondary) in the hero, "Sign up for free" in the top menu. */
+.at-btn {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  width: fit-content;
+  min-width: fit-content;
+  margin: 0;
+  padding: 16px 24px;
+  border: thin solid #181d26;
+  border-radius: 12px;
+  outline: 0;
+  cursor: pointer;
+  text-align: center;
+  text-decoration: none;
+  font-family: var(--font-ui);
+  font-style: normal;
+  font-size: 1rem; /* 16px */
+  font-weight: 500;
+  line-height: 1.35; /* 21.6px */
+  letter-spacing: 0.01em; /* 0.16px */
+}
+@media (prefers-reduced-motion: no-preference) {
+  .at-btn {
+    transition: 0.2s linear;
+  }
+}
+
+/* Primary: black fill, white text */
+.at-btn--primary {
+  color: #fff;
+  background: #181d26;
+  box-shadow: var(--theme_button-shadow-primary);
+}
+.at-btn--primary:hover {
+  box-shadow: none;
+  background: #040e20b0;
+  border-color: #040e20b0;
+  text-decoration: none;
+}
+.at-btn--primary:active {
+  background: #070c14d1;
+  border-color: #070c14d1;
+}
+.at-btn--primary:focus {
+  background: #181d26;
+  box-shadow: #99a0ae29 0px 0px 0px 4px, #fff 0px 0px 0px 2px;
+}
+
+/* Secondary: outline, transparent fill */
+.at-btn--secondary {
+  color: #181d26;
+  background: transparent;
+  box-shadow: var(--theme_button-shadow-secondary);
+  backdrop-filter: blur(6px);
+}
+.at-btn--secondary:hover {
+  box-shadow: none;
+  color: #040e20b0;
+  border-color: #040e20b0;
+}
+.at-btn--secondary:active {
+  background-color: #0f306a0d;
+  border-color: #181d26;
+}
+.at-btn--secondary:focus {
+  background: #f9fcfff7;
+  border-color: #181d26;
+  box-shadow: #99a0ae29 0px 0px 0px 4px, #fff 0px 0px 0px 2px;
+}
+
+/* Inverse (lesson 10b): white fill on a dark/colour card, e.g. "Learn more" on the red "AI app building" card */
+.at-btn--inverse {
+  color: #181d26;
+  background: #fff;
+  border-color: #fff;
+  box-shadow: none;
+}
+.at-btn--inverse:hover {
+  background: rgba(242, 244, 247, 0.92);
+  border-color: rgba(242, 244, 247, 0.92);
+}
+.at-btn--inverse:active {
+  background: rgba(225, 228, 234, 0.86);
+  border-color: rgba(225, 228, 234, 0.86);
+}
+.at-btn--inverse:focus {
+  background: #fff;
+  box-shadow: rgba(255, 255, 255, 0.16) 0px 0px 0px 4px, #fff 0px 0px 0px 2px;
+}
+
+/* Disabled (both): Airtable greys the button out */
+.at-btn:disabled,
+.at-btn[data-disabled='true'] {
+  color: #020d206e;
+  background: #0114351f;
+  border-color: #0114351f;
+  box-shadow: none;
+  pointer-events: none;
+}
+.at-btn--secondary:disabled,
+.at-btn--secondary[data-disabled='true'] {
+  background: transparent;
+  border-color: #020d206e;
+}
+
+/* Top-menu buttons (ActionButton module): same box, line-height 1.3 (20.8px), no resting shadow or blur,
+   plus an outline when focused from the keyboard. "Book Demo" (secondary) uses 0.15s ease-in. */
+.at-btn--nav {
+  line-height: 1.3;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.at-btn--nav:focus-visible {
+  outline: 2px solid #040e20b0;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .at-btn--nav.at-btn--secondary {
+    transition: 0.15s ease-in;
+  }
+}
+
+/* ---------- Lesson 7: top menu (site header) ----------
+   Scraped from airtable.com at 1280 and 1440px (Nav / MainNav / Brand / Drawer / Link / ActionGroup modules).
+   The blue promo strip above it is a dismissible promo: not built (static features only). */
+
+/* A 1px invisible marker 5px below the top. When it scrolls out of view (plus a 10px margin = 16px of scroll,
+   measured), the header gets .is-stuck and the wordmark collapses. */
+.site-header-sentinel {
+  display: block;
+  visibility: hidden;
+  position: relative;
+  top: 5px;
+  width: 1px;
+  height: 1px;
+  margin-bottom: -1px;
+}
+
+.site-header {
+  --navRowPaddingX: 32px;
+  --navBrandGap: 32px;
+  --navItemGap: 22px;
+  --navCtaGap: 16px;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  width: 100%;
+  line-height: 1.25;
+  font-family: var(--font-ui);
+}
+/* Airtable squeezes the gaps between 1024 and 1319px wide (so 1280 is tighter than 1440) */
+@media (min-width: 1024px) and (max-width: 1319px) {
+  .site-header {
+    --navRowPaddingX: 8px;
+    --navBrandGap: 8px;
+    --navItemGap: 8px;
+    --navCtaGap: 8px;
+  }
+}
+@media (min-width: 1664px) {
+  .site-header {
+    --navRowPaddingX: 48px;
+    --navBrandGap: 48px;
+  }
+}
+
+.site-nav {
+  position: relative;
+  display: grid;
+  grid-template-columns: min-content 1fr;
+  grid-template-areas: 'mainNav ctaGroup';
+  gap: 0;
+  color: #181d26;
+  background-color: #fff;
+  box-shadow: rgba(15, 48, 106, 0.05) 0px 0px 20px;
+}
+
+/* Left half: logo + menu items */
+.site-nav__main {
+  grid-area: mainNav;
+  display: grid;
+  grid-template-columns: min-content min-content;
+  justify-content: center;
+  align-items: center;
+  gap: var(--navBrandGap);
+  height: 100%;
+  padding: 0 var(--navRowPaddingX);
+  overflow-x: hidden;
+}
+
+.site-brand {
+  --wordmark-width: 98px;
+  z-index: 10;
+  display: inline-flex;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  align-items: center;
+  margin: 22px 0;
+  outline: 0;
+  color: #181d26;
+}
+.site-brand:focus-visible {
+  border-radius: 6px;
+  box-shadow: var(--theme_button-shadow-primary-focus);
+}
+.site-brand__mark {
+  display: block;
+  width: calc(32px * 1.2);
+  height: 32px;
+}
+.site-brand__wordmark {
+  display: inline-flex;
+  width: var(--wordmark-width);
+  margin-left: 4px;
+  overflow: hidden;
+}
+/* Airtable animates this with JavaScript; sampled with Playwright: 98px -> 0 and opacity 1 -> 0 in ~270ms */
+@media (prefers-reduced-motion: no-preference) {
+  .site-brand__wordmark {
+    transition: width 0.27s ease-out, opacity 0.27s ease-out;
+  }
+}
+.site-nav.is-stuck .site-brand__wordmark {
+  width: 0;
+  opacity: 0;
+}
+
+.site-nav__items {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  align-self: stretch;
+}
+.site-nav__items > :not(:first-child) {
+  margin-left: var(--navItemGap);
+}
+
+/* Platform / Solutions / Resources: buttons that open a dropdown (lesson 8) */
+.site-nav__drawer {
+  position: relative;
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  align-self: stretch;
+}
+.site-nav__toggle {
+  appearance: none;
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: normal;
+  color: #181d26;
+}
+.site-nav__toggle:hover,
+.site-nav__toggle:focus {
+  color: #254fad;
+}
+.site-nav__toggle:focus-visible {
+  outline: 2px solid #040e20b0 !important;
+}
+.site-nav__chevron {
+  margin-left: 4px;
+  transform: rotate(-90deg); /* points right when closed */
+  transform-origin: 50% center;
+}
+.site-nav__chevron path {
+  fill: #949494; /* stays grey on hover; the open state (lesson 8) turns it light blue */
+}
+
+/* Plain links: Enterprise / Pricing / What's new / Log in */
+.site-nav__link {
+  display: block;
+  padding: 0;
+  outline: 0;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+  color: #181d26;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+}
+.site-nav__link:hover,
+.site-nav__link:focus {
+  color: #254fad;
+}
+.site-nav__link:focus-visible {
+  outline: 2px solid #040e20b0;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .site-nav,
+  .site-header,
+  .site-brand__mark,
+  .site-nav__toggle,
+  .site-nav__chevron,
+  .site-nav__link {
+    transition: 0.15s ease-in;
+  }
+}
+
+/* "What's new": a blue -> purple -> peach shine sweeps across the text twice after the page loads */
+.site-nav__whatsnew {
+  --whatsNewSweepBlue: #065fe5;
+  --whatsNewSweepPurple: #7c39ed;
+  --whatsNewSweepPeach: #ffa981;
+}
+.site-nav__whatsnew-label {
+  display: inline-block;
+  position: relative;
+}
+.site-nav__whatsnew-label::after {
+  content: attr(data-label);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: transparent;
+  background-image: linear-gradient(
+    to top right,
+    transparent 0%,
+    transparent 30%,
+    var(--whatsNewSweepBlue) 42%,
+    var(--whatsNewSweepPurple) 50%,
+    var(--whatsNewSweepPeach) 58%,
+    transparent 70%,
+    transparent 100%
   );
+  background-position: 100% center;
+  background-size: 300% 300%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-nav__whatsnew-label::after {
+    animation: whats-new-sweep 1.8s cubic-bezier(0.4, 0, 0.2, 1) 0.55s 2;
+  }
+}
+@keyframes whats-new-sweep {
+  0% {
+    opacity: 0;
+    background-position: 100% center;
+  }
+  12%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    background-position: 0% center;
+  }
+}
+
+/* ---------- Lesson 8a: dropdown menus (Drawer / CategoryGroup / DrawerLink / NavPromoDrawer modules) ----------
+   Open on click (not hover). Measured opening order: the wordmark collapses (~270ms), then the panel slides in
+   from -15% and fades in (~250ms), then each group slides in from -15px (~230ms each, ~90ms apart). */
+
+/* Open toggle: blue text, light-blue 2px underline at the bottom of the bar, chevron points down */
+.site-nav__drawer.is-active .site-nav__toggle {
+  color: #254fad;
+}
+.site-nav__drawer.is-active .site-nav__toggle::after {
+  content: '';
+  display: block;
+  position: absolute;
+  bottom: 0%;
+  width: 100%;
+  height: 2px;
+  border-radius: 6px;
+  background-color: #95befc;
+}
+.site-nav__drawer.is-active .site-nav__chevron {
+  transform: rotate(0deg);
+}
+.site-nav__drawer.is-active .site-nav__chevron path {
+  fill: #95befc;
+}
+
+/* Dimmed, blurred page behind an open menu; clicking it closes the menu */
+.site-nav__overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -10;
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  cursor: none;
+  opacity: 0;
+  visibility: hidden;
+  background-color: rgba(1, 20, 53, 0.12);
+}
+.site-nav__overlay.is-active {
+  cursor: pointer;
+  opacity: 1;
+  visibility: visible;
+  backdrop-filter: blur(8px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-nav__overlay {
+    transition: 0.15s ease-in;
+  }
+}
+
+/* The panel: full height, under the white bar (z-index -1 + padding-top = bar height).
+   Width = the logo + items block, at least 650px (717px at 1440, 650px at 1280). */
+.site-menu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: max(var(--mainNavWidth, 650px), 650px);
+  height: 100%;
+  padding-top: var(--mainNavHeight);
+  color: #444;
+  background-color: #fff;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-15%);
+}
+/* Soft shadow strip along the panel's right edge */
+.site-menu::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 100%;
+  width: 20px;
+  height: 100%;
+  box-shadow: rgba(15, 48, 106, 0.05) 15px 0px 15px -15px inset;
+}
+.site-menu.is-open {
+  opacity: 1;
+  visibility: visible;
+  /* translateX(0), not "none": a transform makes this panel the anchor for the fixed promo column below */
+  transform: translateX(0);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-menu.is-open {
+    transition: opacity 0.25s ease-out 0.27s, transform 0.25s ease-out 0.27s;
+  }
+}
+
+.site-menu__list {
+  display: flex;
+  flex-flow: column;
+  gap: 24px;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 32px 0 0;
+  list-style: none;
+  overflow-y: auto;
+}
+.site-menu__list > li {
+  position: relative;
+  left: -15px;
+  width: 100%;
+  opacity: 0;
+}
+.site-menu.is-open .site-menu__list > li {
+  left: 0;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-menu.is-open .site-menu__list > li {
+    /* --i = the group's position (set in the component): 0, 1, 2... */
+    transition: opacity 0.23s ease-out, left 0.23s ease-out;
+    transition-delay: calc(0.52s + var(--i, 0) * 0.09s);
+  }
+}
+
+/* A group: "PLATFORM & PRODUCTS ———" title, then its items */
+.site-menu__group {
+  display: flex;
+  flex-flow: column;
+  gap: 16px;
+}
+.site-menu__group-title {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+  padding: 0 48px;
+  color: #040e20b0;
+  font-size: 0.875rem;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 135%;
+  letter-spacing: 0.12px;
+  text-transform: uppercase;
+}
+.site-menu__group-text {
+  flex: 1 0 auto;
+}
+.site-menu__separator {
+  width: 100%;
+  height: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: #181d26;
+  background-color: #181d26;
+  opacity: 0.25;
+}
+.site-menu__items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A link row: optional 24px icon, title (20px) and grey sub-text (16px) */
+.site-menu__link {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: flex-start;
+  width: 100%;
+  min-height: calc(1.3em + 24px);
+  padding: 12px 48px;
+  outline: 0;
+  cursor: pointer;
+  text-align: left;
+  text-decoration: none;
+  white-space: normal;
+  color: #181d26;
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+}
+.site-menu__link:hover,
+.site-menu__link:focus {
+  background-color: rgba(15, 48, 106, 0.05);
+}
+.site-menu__icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 24px;
+  min-width: 24px;
+  height: 1.3em;
+  margin-right: 12px;
+}
+.site-menu__icon > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain; /* same as an inline SVG's default "meet" scaling */
+}
+.site-menu__title-wrap {
+  flex: 1 0 0px;
+}
+.site-menu__title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.site-menu__sub {
+  display: block;
+  margin-top: 4px;
+  white-space: normal;
+  color: #040e20b0;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+}
+
+/* A row that opens a second level (lesson 8b): same look + a faded chevron on the right.
+   Order copied from Airtable: hover comes after "open", so hovering an open row still shows the hover tint. */
+.site-menu__nested.is-active {
+  background-color: #f8fafc;
+}
+.site-menu__nested:hover,
+.site-menu__nested:focus-within {
+  background-color: rgba(15, 48, 106, 0.05);
+}
+.site-menu__nested-toggle {
+  appearance: none;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: calc(1.3em + 24px);
+  margin: 0;
+  padding: 12px 48px;
+  border: 0;
+  outline: none;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  white-space: normal;
+  color: #181d26;
+  font-family: inherit;
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+}
+.site-menu__nested-body {
+  flex: 1 1 0%;
+  display: flex;
+}
+.site-menu__nested-chevron {
+  margin-left: 48px;
+  opacity: 0.5;
+  transform: rotate(-90deg);
+  transform-origin: 50% center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-menu__link,
+  .site-menu__nested,
+  .site-menu__nested-toggle {
+    transition: 0.15s ease-in;
+  }
+}
+
+/* Promo column to the right of the panel. position: fixed inside the transformed panel = placed relative to the
+   panel (left: 100% = its right edge) and NOT clipped by the scrolling list it sits in. */
+.site-menu__promo-drawer {
+  position: fixed;
+  top: 0;
+  left: 100%;
+  z-index: -15;
+  display: flex;
+  width: 100%;
+  max-width: min(-100% + 100vw, 480px);
+  height: 100%;
+  padding-top: var(--mainNavHeight);
+  overflow-y: auto;
+  color: #444;
+  background-color: #f8fafc;
+}
+.site-menu__promo {
+  --promo_heading: #0076a8;
+  --promo_bg: linear-gradient(180deg, #ebf7fc 0%, #c7e5f2 100%);
+  --promo_eyebrow: #0ab2fa;
+  display: flex;
+  flex-flow: column;
+  gap: 48px;
+  width: 100%;
+  height: 100%;
+  padding: 72px 48px 48px;
+  overflow-y: auto;
+  color: #181d26;
+  background: var(--promo_bg);
+  box-shadow: rgba(15, 48, 106, 0.05) 0px 0px 20px;
+  font-size: 1.125rem;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 135%;
+  letter-spacing: 0.18px;
+}
+.site-menu__promo--cyan {
+  --promo_heading: #0076a8;
+  --promo_bg: linear-gradient(180deg, #ebf7fc 0%, #c7e5f2 100%);
+  --promo_eyebrow: #0ab2fa;
+}
+.site-menu__promo--gray {
+  --promo_heading: #41454d;
+  --promo_bg: linear-gradient(180deg, #f8fafc 0%, #e0e2e6 100%);
+  --promo_eyebrow: #9297a0;
+}
+.site-menu__promo--teal {
+  --promo_heading: #097a76;
+  --promo_bg: linear-gradient(180deg, #ebf7f7 0%, #c7ebe9 100%);
+  --promo_eyebrow: #0dbdb4;
+}
+.site-menu__promo-intro {
+  display: flex;
+  flex-flow: column;
+  align-items: flex-start;
+  gap: 32px;
+}
+.site-menu__promo-eyebrow {
+  margin-bottom: 8px;
+  color: var(--promo_eyebrow);
+  font-size: 0.875rem;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 135%;
+  letter-spacing: 0.28px;
+}
+.site-menu__promo-heading {
+  margin: 0;
+  padding: 0;
+  color: var(--promo_heading);
+  font-size: 3rem;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 115%;
+}
+.site-menu__promo-overview p {
+  margin: 0;
+}
+.site-menu__promo-image {
+  display: inline-block;
+  max-width: 100%;
+  height: auto;
+}
+
+/* ---------- Lesson 8b: second-level panels (DrawerNested / DrawerClose / Flag modules) ---------- */
+
+/* While a second level is open, the promo column behind it fades and blurs */
+.site-menu.has-nested .site-menu__promo-drawer {
+  overflow: hidden;
+  opacity: 0.25;
+  filter: blur(6px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-menu.has-nested .site-menu__promo-drawer {
+    transition: 0.15s ease-in;
+  }
+}
+
+/* Rows without sub-text centre their icon and title vertically (Airtable's "center" link variant) */
+.site-menu__link--center {
+  align-items: center;
+}
+
+/* The second level: fixed inside the transformed panel, so left: 100% = the panel's right edge.
+   It spans to the right edge of the window but ignores clicks (pointer-events: none), so a click to the right
+   of the 480px list still reaches the dimmed overlay and closes the menu, like on airtable.com. */
+.site-menu__sub-panel {
+  position: fixed;
+  top: 0;
+  left: 100%;
+  z-index: -10;
+  display: flex;
+  align-items: flex-start;
+  width: calc(-100% + 100vw);
+  height: 100%;
+  padding-top: var(--mainNavHeight);
+  color: #444;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-25%);
+}
+.site-menu__sub-panel.is-open {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(0);
+}
+/* Sampled with Playwright: slides in ~25% and fades in over ~300ms; its content fades in just after */
+@media (prefers-reduced-motion: no-preference) {
+  .site-menu__sub-panel.is-open {
+    transition: opacity 0.3s ease-out, transform 0.3s ease-out;
+  }
+}
+.site-menu__sub-scroll {
+  width: 100%;
+  max-width: 480px;
+  height: 100%;
+  overflow-y: auto;
+  background-color: #f8fafc;
+  pointer-events: auto;
+}
+.site-menu__sub-list {
+  display: flex;
+  flex-flow: column wrap;
+  gap: 24px;
+  width: 100%;
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.site-menu__sub-list > li {
+  opacity: 0;
+}
+.site-menu__sub-panel.is-open .site-menu__sub-list > li {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-menu__sub-panel.is-open .site-menu__sub-list > li {
+    transition: opacity 0.2s ease-out 0.13s;
+  }
+}
+
+/* "See all templates →": 24px above it, arrow 8px after the text */
+.site-menu__link--see-all {
+  margin-top: 24px;
+}
+.site-menu__arrow {
+  display: inline-flex;
+  margin-left: 8px;
+}
+.site-menu__arrow > svg {
+  display: block;
+}
+
+/* Rainbow "NEW" flag next to a title */
+.site-menu__flag {
+  display: block;
+  height: 21px;
+  margin: 0 0 0 12px;
+  padding: 3px 7px;
+  border-radius: 10px;
+  color: #fff;
+  background: linear-gradient(
+    91.6deg,
+    #f5620c -3.95%,
+    #fc4777 14.34%,
+    #e848c0 28.2%,
+    #9b67f0 52.43%,
+    #458fff 68.27%,
+    #0ab2fa 86.46%,
+    #0dbdb4 101.9%
+  );
+  font-size: 14px;
+  font-weight: 500;
+  line-height: normal;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+}
+
+/* Round white close button, 16px from the second level's top-right corner */
+.site-menu__sub-close-wrap {
+  pointer-events: none;
+}
+.site-menu__sub-close {
+  appearance: none;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 16px 0 0 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  outline: none;
+  background-color: #fff;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.site-menu__sub-close:focus-visible {
+  box-shadow: var(--theme_button-shadow-primary-focus);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .site-menu__sub-close {
+    transition: 0.15s ease-in;
+  }
+}
+
+/* Right half: Book Demo / Sign up for free / Log in */
+.site-nav__actions {
+  grid-area: ctaGroup;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--navCtaGap);
+  margin: 12px var(--navRowPaddingX) 12px 0;
+}
+
+/* ---------- Lesson 6: Skeleton ----------
+   From airtable.com's Skeleton (._3j2SsG_skeleton): a solid block in the theme background, with Airtable's radius
+   options. The pulse is Airtable's own .animate-pulse-opacity (1.5s ease-out, alternate, opacity 1 -> 0.25).
+   Note: the marketing site's skeleton is position:absolute over a sized box; ours is a sized block itself
+   (same look, simpler to use). The logged-in app's skeletons are re-measured in lesson 20. */
+.skeleton {
+  display: block;
+  overflow: hidden;
+  border-radius: 6px; /* base / md */
+  background-color: var(--theme_background); /* default + weak */
+  animation-name: skeleton-pulse;
+  animation-duration: 1.5s;
+  animation-timing-function: ease-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+.skeleton--medium {
+  background-color: var(--theme_background-medium);
+}
+.skeleton--strong {
+  background-color: var(--theme_background-strong);
+}
+.skeleton--lg {
+  border-radius: 16px;
+}
+.skeleton--pill {
+  border-radius: 999px;
+}
+.skeleton--circle {
+  border-radius: 50%;
+}
+@keyframes skeleton-pulse {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation-play-state: paused !important;
+  }
+}
+
+/* Text for screen readers only (e.g. "Loading…" next to a skeleton). Standard pattern, not an Airtable value. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Lesson 9: Homepage hero ----------
+   airtable.com's first homepage block (.coreHeroImageCentered), scraped at 1440 and 1280:
+   centred h1 + subheading + two buttons, then a 16:9 looping muted video with a round pause/play button. */
+.hero {
+  position: relative;
+  padding: 40px 0;
+  background-color: #fff;
+  color: #333840; /* the block's --theme_text */
+}
+
+/* Airtable's page grid: 12 equal columns, 32px gaps, 32px side margins, never wider than 1536px */
+.hero__grid {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  column-gap: 32px;
+  max-width: 1536px;
+  margin: 0 32px;
+}
+
+/* the text uses columns 3-10 (8 of 12): 907px wide at 1440, 800px at 1280 */
+.hero__top,
+.hero__bottom {
+  grid-column: 3 / 11;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.hero__top {
+  grid-row: 1;
+  position: relative;
+  z-index: 1;
+}
+.hero__bottom {
+  grid-row: 2;
+}
+
+.hero__title {
+  margin: 0 0 32px;
+  font-size: 40px; /* 2.5rem / 1.2 from 1024px up */
+  line-height: 1.2;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-align: center;
+  color: #333840;
+}
+
+.hero__subheading {
+  width: 100%;
+  margin: 0 0 24px;
+  font-size: 16px;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  text-align: center;
+  color: rgba(4, 14, 32, 0.69); /* #040e20b0 */
+}
+.hero__subheading p {
+  margin: 0; /* browsers give <p> 16px above and below; Airtable's is 0 */
+}
+
+.hero__ctas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 16px;
+  width: 100%;
+}
+
+/* the video spans all 12 columns, 32px below the buttons */
+.hero__media {
+  grid-column: 1 / -1;
+  margin-top: 32px;
+}
+.hero__video-box {
+  position: relative;
+  max-width: 1114px;
+  aspect-ratio: 16 / 9; /* 1114 x 626.6 */
+  margin: 0 auto;
+  border-radius: 16px;
+  overflow: hidden; /* clips the video's corners to the 16px radius */
+}
+.hero__video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* round 40px pause/play button, 16px in from the video's bottom-right corner (Airtable's "dark" icon button) */
+.hero__video-toggle {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background-color: #181d26;
+  color: #fff;
+  line-height: 0;
+  outline: none;
+  cursor: pointer;
+  user-select: none;
+  transition-property: background-color, border-color, color, box-shadow;
+  transition-duration: 0.15s;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+@media (hover: hover) {
+  .hero__video-toggle:hover {
+    background-color: #040e20b0;
+  }
+}
+.hero__video-toggle:active {
+  background-color: #020d206e;
+}
+.hero__video-toggle:focus-visible {
+  box-shadow: 0 0 0 2px #0768f8; /* --color-border-focus ring */
+}
+.hero__video-toggle svg {
+  display: block;
+}
+
+/* wide screens: from 1600px Airtable centres the grid; from 1664px it widens the gaps and grows the type */
+@media (min-width: 1600px) {
+  .hero__grid {
+    margin: 0 auto;
+  }
+}
+@media (min-width: 1664px) {
+  .hero__grid {
+    column-gap: 48px;
+  }
+  .hero__title {
+    font-size: 48px; /* 3rem / 1.15 */
+    line-height: 1.15;
+  }
+  .hero__subheading {
+    font-size: 18px; /* 1.125rem */
+  }
+}
+
+/* ---------- Lesson 10a: "Trusted by" logo marquee ----------
+   airtable.com's block-marquee under the hero, scraped at 1440 and 1280.
+   15 logos (168x52 each, 16px padding each side = 200px per item) scroll left forever at ~25.4px a second.
+   The list is rendered twice; every item slides left by 15 items (1500% of its own width), then jumps back,
+   and because copy 2 is now exactly where copy 1 started, the jump is invisible.
+   Airtable keeps it moving on hover and with "reduce motion" on (checked with Playwright), so we do too. */
+.logo-marquee {
+  background-color: #fff;
+  color: #333840;
+}
+
+/* heading row: same 12-column page grid as the hero, 40px above and below */
+.logo-marquee__heading-row {
+  max-width: 1536px;
+  margin: 0 32px;
+  padding: 40px 0;
+}
+.logo-marquee__heading {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35; /* 18.9px */
+  font-weight: 400;
+  letter-spacing: 0.16px;
+  text-align: center;
+  color: #333840;
+  opacity: 0.7;
+}
+
+.logo-marquee__bar {
+  padding-bottom: 40px;
+}
+.logo-marquee__inner {
+  max-width: 1536px;
+  margin: 0 32px;
+}
+
+/* the edges fade out: the mask is see-through at 0% and 100%, solid from 5% to 95% */
+.logo-marquee__viewport {
+  width: 100%;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #fff 5%, #fff 95%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #fff 5%, #fff 95%, transparent 100%);
+}
+
+.logo-marquee__list {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  width: 100%;
+  margin: -32px 0; /* Airtable's: extra room above/below inside the clipped area, cancelled by the negative margin */
+  padding: 32px 0;
+  list-style: none;
+  overflow: hidden;
+}
+
+.logo-marquee__item {
+  position: relative;
+  flex: 1 0 auto;
+  padding: 0 16px;
+  will-change: transform; /* hint: put each item on its own GPU layer so sliding stays smooth */
+  animation: logo-marquee-scroll 118s linear infinite; /* 3000px per loop at 25.4px/s */
+}
+
+.logo-marquee__logo {
+  display: block;
+  width: 168px;
+  height: 52px;
+  object-fit: contain;
+}
+
+@keyframes logo-marquee-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-1500%); /* 15 items x 100% of one item's width */
+  }
+}
+
+@media (min-width: 1600px) {
+  .logo-marquee__heading-row,
+  .logo-marquee__inner {
+    margin: 0 auto;
+  }
+}
+@media (min-width: 1664px) {
+  /* from 1664px Airtable narrows the strip to grid columns 2-11 (at 1920: 1272px wide, starting at x = 324) */
+  .logo-marquee__inner {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    column-gap: 48px;
+  }
+  .logo-marquee__viewport {
+    grid-column: 2 / 12;
+  }
+  .logo-marquee__item {
+    padding: 0 24px;
+  }
+}
+
+/* ---------- Lesson 10b: "Sophisticated workflows" (tab-panels, scrollable variant) ----------
+   Scraped at 1440 x 900. A sticky 01-04 menu on the left, four 75vh cards on the right.
+   The menu highlights the card that crosses the middle of the screen; clicking an item jumps to its card. */
+.workflows {
+  background: #fff;
+}
+.workflows__head {
+  max-width: 1536px;
+  margin: 0 32px;
+}
+.workflows__title {
+  margin: 0 0 8px;
+  font-size: 32px; /* 2rem */
+  line-height: 1.3; /* 41.6px */
+  font-weight: 400;
+  color: #181d26;
+}
+
+.workflows__grid {
+  max-width: 1536px;
+  margin: 0 32px;
+  padding: 48px 0 64px;
+}
+.workflows__layout {
+  display: flex;
+  gap: 32px; /* menu | cards */
+}
+
+/* ---- the sticky menu ---- */
+.workflows__menu {
+  position: sticky;
+  top: calc(var(--mainNavHeight) + 16px); /* 95px: sticks 16px under the top menu */
+  z-index: 2;
+  align-self: flex-start; /* without this a flex child stretches to full height and can't stick */
+  flex-shrink: 0;
+  max-width: 312px;
+  height: fit-content;
+  background-color: #fff;
+}
+.workflows__menu-nav {
+  display: flex;
+  flex-direction: column;
+}
+.workflows__menu-item {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  margin: 0;
+  padding: 16px 0;
+  border: 0;
+  border-bottom: 1px solid #f8fafc;
+  background: transparent;
+  font: inherit;
+  font-size: 18px; /* 1.125rem */
+  line-height: 1.35; /* 24.3px */
+  font-weight: 400;
+  letter-spacing: 0.18px;
+  text-align: left;
+  white-space: nowrap;
+  color: #41454d;
+  cursor: pointer;
+  transition: transform 0.3s;
+}
+.workflows__menu-item:hover,
+.workflows__menu-item:focus,
+.workflows__menu-item.is-active {
+  color: #181d26;
+}
+/* 8px rounded square in the card's own colour (set inline), visible only on the active item */
+.workflows__indicator {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.workflows__menu-item.is-active .workflows__indicator {
+  opacity: 1;
+}
+.workflows__menu-text {
+  flex: 1 1 0%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- the card column ---- */
+.workflows__cards {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+}
+
+/* shared by all four cards */
+.wf-card {
+  position: relative;
+  height: 75vh; /* 675px on a 900px-tall window */
+  max-height: 800px;
+  border: 1px solid #e0e2e6;
+  border-radius: 24px;
+  overflow: hidden;
+  scroll-margin-top: calc(var(--mainNavHeight) + 16px); /* where scrollIntoView() stops: just under the top menu */
+}
+.wf-card__title {
+  margin: 0 0 16px;
+  font-size: 24px;
+  line-height: 1.625; /* 39px */
+  font-weight: 400;
+}
+.wf-card__body {
+  font-size: 16px;
+  line-height: 1.625; /* 26px */
+  letter-spacing: 0.005em;
+  opacity: 0.7;
+}
+.wf-card__body p {
+  margin: 0;
+}
+
+/* text on the left, button on the right (cards 1 and 2) */
+.wf-card__heading {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0 48px;
+}
+.wf-card__text {
+  flex: 1 0 50%;
+}
+.wf-card__buttons {
+  flex: 1 0 auto;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ---- card 1: AI app building (red, four screens that fan out) ---- */
+.wf-card--app {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background-color: #912e1f;
+}
+.wf-card--app .wf-card__heading {
+  margin-top: 48px;
+}
+.wf-card--app .wf-card__title {
+  letter-spacing: 0.005em;
+  color: #fff;
+}
+.wf-card--app .wf-card__body {
+  color: #fff;
+}
+.wf-card--app .wf-card__buttons {
+  align-items: flex-start;
+}
+.wf-fan {
+  position: relative;
+  flex-grow: 1;
+  min-height: 0;
+  display: flex;
+  justify-content: center; /* the stacked screens start in the middle... */
+  align-items: flex-end; /* ...sitting on the card's bottom edge */
+}
+.wf-fan__item {
+  position: absolute; /* all four on top of each other; z-index (inline) puts screen 4 in front */
+  height: 90%;
+  max-height: 520px;
+  opacity: 0.1;
+  transform: none;
+  transition:
+    transform 0.75s ease-out,
+    opacity 0.75s ease-out;
+}
+.wf-fan__item img {
+  display: block;
+  width: auto; /* width follows the image's own shape: 466px tall -> 338px wide */
+  height: 100%;
+}
+/* when the card scrolls into view, each screen slides sideways by its own --x (set inline) and fades in */
+.wf-fan.is-open .wf-fan__item {
+  opacity: 1;
+  transform: translateX(var(--x));
+}
+
+/* ---- card 2: AI agents (white, video on top) ---- */
+.wf-card--agents {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  background-color: #fff;
+}
+.wf-card__media {
+  position: relative;
+  flex: 1 1 0px;
+  min-height: 0;
+  overflow: hidden;
+}
+.wf-card__video {
+  display: block;
+  width: 100%;
+  min-height: 100%;
+  object-fit: cover;
+}
+.wf-card--agents .wf-card__heading {
+  margin: 40px 0;
+}
+.wf-card--agents .wf-card__title {
+  line-height: 1.625;
+  color: #181d26;
+}
+.wf-card--agents .wf-card__body {
+  color: rgba(4, 14, 32, 0.7); /* Airtable stacks this on top of the 0.7 opacity, so it's lighter than card 1's */
+}
+.wf-card--agents .wf-card__buttons {
+  align-items: flex-end; /* button sits at the bottom of the text block */
+}
+
+/* cards 3 and 4 use the 12-column grid inside the card */
+.wf-card--omni,
+.wf-card--enterprise {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  column-gap: 32px;
+  padding: 40px;
+}
+.wf-card__left {
+  grid-column: 1 / 6; /* columns 1-5 */
+}
+.wf-card__left > img {
+  display: block; /* the 48px enterprise icon: no gap under it */
+}
+
+/* ---- card 3: Meet Omni (blue picture background) ---- */
+.wf-card--omni {
+  color: #254fad;
+  background-image: url('/workflows/omni-background.png');
+  background-position: 50% center;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+.wf-card__icon-box {
+  padding-bottom: 40px;
+}
+.wf-card__icon-box img {
+  display: block;
+}
+.wf-card__content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.wf-card--omni .wf-card__title,
+.wf-card--omni .wf-card__body {
+  color: #254fad;
+}
+.wf-card--omni .wf-card__body p {
+  margin-bottom: 16px;
+}
+
+/* ---- card 4: Enterprise capabilities (cream, ticked list on the right) ---- */
+.wf-card--enterprise {
+  height: auto; /* grows with its list (767px) */
+  max-height: none;
+  color: #333840;
+  background-color: #faf5e8;
+}
+.wf-card--enterprise .wf-card__title {
+  padding-top: 40px;
+  color: #214224;
+}
+.wf-card__list {
+  grid-column: 7 / 13; /* columns 7-12 */
+  padding-bottom: 28px; /* Airtable's list ends with an empty paragraph (12px padding + 16px margin): same gap */
+  font-size: 20px;
+  line-height: 1.625;
+  letter-spacing: 0.1px;
+}
+.wf-card__list p {
+  margin: 0 0 16px;
+}
+.wf-card__list p:not(:first-child) {
+  padding-top: 12px;
+}
+.wf-card__list strong {
+  font-size: 16px;
+  font-weight: 600;
+  color: #214224;
+}
+.wf-card__list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 20px;
+  line-height: 1.35;
+  color: #41454d;
+}
+.wf-card__list li {
+  position: relative;
+  margin: 0 0 16px;
+  padding-left: 32px; /* room for the tick */
+  font-size: 14px;
+  line-height: 1.625; /* 22.75px */
+}
+.wf-card__list li::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 24px;
+  height: 24px;
+  background: url('/workflows/check.svg') center / contain no-repeat;
+}
+
+@media (min-width: 1600px) {
+  .workflows__head,
+  .workflows__grid {
+    margin: 0 auto;
+  }
+}
+@media (min-width: 1664px) {
+  /* Airtable widens the gaps inside cards 3 and 4 (so the Omni text column is 469px, not 478px) */
+  .wf-card--omni,
+  .wf-card--enterprise {
+    column-gap: 48px;
+  }
+  /* ...and the enterprise list's text size grows to 24px, so each group heading's line is 39px tall */
+  .wf-card__list {
+    font-size: 24px;
+    letter-spacing: 0.005em;
+  }
+  /* page buttons (not the top-menu ones) tighten their letter-spacing from 0.16px to 0.08px */
+  .at-btn:not(.at-btn--nav) {
+    letter-spacing: 0.005em;
+  }
+}
+
+/* ---------- Lesson 11a: "The path to 10x" (card-grid, bento layout) ----------
+   Scraped at 1440. Heading row with a button on the right, then four 427px cards on the 12-column grid
+   (8 + 4 on the first row, 6 + 6 on the second). Hover or keyboard focus fades the picture out (0.6s) and
+   fades in a big prompt + an "Explore AI Plays" pill in the card's colours (swapped). */
+.ai-plays {
+  background-color: #fff;
+  color: #333840;
+}
+.ai-plays__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center; /* the button is centred against the two text lines */
+  gap: 8px;
+  max-width: 1536px;
+  margin: 0 32px;
+}
+.ai-plays__text {
+  flex: 1 1 0%;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.ai-plays__title {
+  margin: 0 0 8px;
+  font-size: 32px;
+  line-height: 1.3; /* 41.6px */
+  font-weight: 400;
+  color: #181d26;
+}
+.ai-plays__subtitle {
+  margin: 0 0 20px;
+  font-size: 16px;
+  line-height: 1.5; /* 24px */
+  color: #333840;
+}
+.ai-plays__cta {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+/* Airtable nests two 64px paddings here (wrapper + section grid), so 128px above and below the cards */
+.ai-plays__body {
+  padding: 64px 0;
+}
+.ai-plays__grid {
+  max-width: 1536px;
+  margin: 0 32px;
+  padding: 64px 0;
+}
+.ai-plays__cards {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 32px;
+}
+
+.ai-play {
+  position: relative;
+  display: block;
+  height: 427px;
+  padding-top: 24px;
+  border-radius: 32px;
+  overflow: hidden;
+  text-decoration: none;
+  cursor: pointer;
+  /* color and background-color are set inline: every card has its own pair */
+}
+.ai-play--span-8 {
+  grid-column: span 8;
+}
+.ai-play--span-6 {
+  grid-column: span 6;
+}
+.ai-play--span-4 {
+  grid-column: span 4;
+}
+
+/* the picture covers the whole card, pinned to its top-left corner */
+.ai-play__image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
+  opacity: 1;
+  transition: 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* the hidden layer: prompt in the middle, pill at the bottom */
+.ai-play__content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  height: 100%;
+  min-height: 183px;
+  padding: 48px;
+}
+.ai-play__prompt {
+  flex: 1 1 0%;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  font-size: 32px;
+  line-height: 1.25; /* 40px */
+  font-weight: 500;
+  letter-spacing: 0.005em;
+  text-align: center;
+  opacity: 0;
+  transition: 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.ai-play__pill {
+  padding: 12px 24px;
+  border-radius: 32px;
+  font-size: 20px;
+  line-height: 30px;
+  font-weight: 500;
+  text-align: center;
+  opacity: 0;
+  transition: 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* :focus-within = the card itself (a link) has keyboard focus, so keyboard users see the same thing */
+.ai-play:hover .ai-play__image,
+.ai-play:focus-within .ai-play__image {
+  opacity: 0;
+}
+.ai-play:hover .ai-play__prompt,
+.ai-play:hover .ai-play__pill,
+.ai-play:focus-within .ai-play__prompt,
+.ai-play:focus-within .ai-play__pill {
+  opacity: 1;
+}
+
+@media (min-width: 1600px) {
+  .ai-plays__head,
+  .ai-plays__grid {
+    margin: 0 auto;
+  }
+}
+@media (min-width: 1664px) {
+  .ai-plays__grid {
+    padding: 96px 0;
+  }
+}
+
+/* ---------- Lesson 11b: "Resources to inspire" (card-grid) ----------
+   Scraped at 1440 and 1920. A title, then three equal cards (picture on top, text below). Airtable nests two
+   grid wrappers here, so the side margins are 64px; the cards' own grid stops at 1344px and centres. */
+.resources {
+  background-color: #fff;
+  color: #333840;
+}
+.resources__wrap {
+  max-width: 1536px;
+  margin: 0 64px;
+}
+.resources__grid {
+  display: flex;
+  flex-direction: column;
+  gap: 40px; /* title to cards */
+  max-width: 1344px;
+  margin: 0 auto;
+  padding: 64px 0;
+}
+.resources__title {
+  margin: 0;
+  font-size: 32px;
+  line-height: 1.3; /* 41.6px */
+  font-weight: 400;
+  letter-spacing: 0.005em; /* 0.16px */
+  color: #181d26;
+}
+.resources__cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 48px;
+}
+.resource-card-link {
+  display: block;
+  letter-spacing: 0.1px;
+  color: inherit;
+  text-decoration: none;
+}
+.resource-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 200px;
+  overflow: hidden;
+  border: 1px solid #e0e2e6;
+  border-radius: 16px;
+  background-color: #f8fafc;
+  /* Airtable lifts the card 2.5px with JavaScript in about 200ms (sampled: -0.5, -1.4, -2.2, -2.5px every 50ms);
+     a CSS transition gives the same movement */
+  transition: transform 0.2s ease-out;
+}
+.resource-card__image {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  overflow: hidden;
+}
+.resource-card__image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.resource-card__content {
+  flex: 1 1 0%;
+  padding: 24px;
+}
+.resource-card__title {
+  width: fit-content;
+  margin: 0 0 8px;
+  font-size: 18px;
+  line-height: 1.2; /* 21.6px */
+  font-weight: 500;
+  letter-spacing: normal;
+  color: #181d26;
+  transition: color 0.25s ease-in;
+}
+.resource-card__description {
+  margin: 16px 0 0; /* collapses with the title's 8px: 16px between them */
+  font-size: 14px;
+  line-height: 1.35; /* 18.9px */
+  letter-spacing: 0.01em; /* 0.14px */
+  color: rgba(4, 14, 32, 0.69);
+}
+.resource-card-link:hover .resource-card,
+.resource-card-link:focus-visible .resource-card {
+  transform: translateY(-2.5px);
+}
+.resource-card-link:hover .resource-card__title,
+.resource-card-link:focus-visible .resource-card__title {
+  color: rgba(4, 14, 32, 0.69);
+}
+@media (prefers-reduced-motion: reduce) {
+  .resource-card {
+    transition: none;
+  }
+}
+
+/* ---------- Lesson 11b: customer quote (eBay) ----------
+   A 440px grey pane with a muted looping video behind the text; quote + attribution on the left,
+   a white button pinned to the bottom right. */
+.quote__wrap {
+  max-width: 1536px;
+  margin: 0 24px;
+  padding: 50px 2px 2px; /* 48px above, plus the 2px Airtable's slider leaves around the pane (padding, so it can't collapse) */
+}
+.quote__pane {
+  position: relative;
+  border-radius: 24px;
+  background-color: #ccc;
+  color: #fff;
+}
+.quote__video {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  border-radius: 20px;
+  background-color: rgba(1, 20, 53, 0.12);
+  mix-blend-mode: multiply;
+}
+.quote__inner {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: flex-end; /* the button sits on the bottom line */
+  justify-content: flex-end;
+  padding: 64px;
+}
+.quote__text {
+  flex: 1 1 auto;
+}
+.quote__body {
+  margin: 0;
+  font-size: 40px;
+  line-height: 1.3; /* 52px */
+  font-weight: 400;
+}
+.quote__attribution {
+  margin-top: 96px;
+}
+.quote__logo {
+  /* inline like Airtable's, so it sits on a 30px text line: 8px of space under it before the name */
+  display: inline-block;
+  width: 88px;
+  height: 50px;
+}
+.quote__person {
+  font-size: 20px;
+  line-height: 1.35; /* 27px */
+  letter-spacing: 0.005em; /* 0.1px */
+}
+.quote__person p {
+  margin: 0;
+}
+.quote__cta {
+  flex-shrink: 0;
+  margin-left: 64px;
+}
+.quote__cta .at-btn {
+  letter-spacing: 0.005em; /* this button uses Airtable's "SmMd" text: 0.08px */
+}
+
+/* ---------- Lesson 11b: "Start building with Airtable" callout ----------
+   A bordered box: heading + line of text, then the button (Airtable caps it at 200px wide). */
+.callout {
+  padding: 48px 0;
+  background-color: #fff;
+}
+.callout__wrap {
+  max-width: 1536px;
+  margin: 0 32px;
+}
+.callout__box {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 40px;
+  border: 1px solid #e0e2e6;
+  border-radius: 16px;
+}
+.callout__title {
+  margin: 0;
+  font-size: 32px;
+  line-height: 1.25; /* 40px */
+  font-weight: 400;
+  color: #333840;
+}
+/* the text line lives inside the h2 on Airtable, so screen readers read it as part of the heading too */
+.callout__text {
+  display: block;
+  margin-top: 16px;
+  font-size: 16px; /* line-height 1.25 comes from the h2: 20px */
+}
+.callout__buttons {
+  display: flex;
+  gap: 16px;
+  justify-content: flex-start;
+}
+.callout__buttons .at-btn {
+  width: 100%;
+  max-width: 200px;
+}
+
+@media (min-width: 1600px) {
+  .resources__wrap,
+  .quote__wrap,
+  .callout__wrap {
+    margin: 0 auto;
+  }
+}
+@media (min-width: 1664px) {
+  .resources__title {
+    line-height: 1.25; /* 40px */
+    letter-spacing: normal;
+  }
+  .resource-card__title {
+    line-height: 1.15; /* 20.7px */
+  }
+  .resource-card__description {
+    letter-spacing: 0.005em; /* 0.07px */
+  }
+  .quote__body {
+    line-height: 1.25; /* 50px */
+  }
+  .quote__person {
+    font-size: 24px;
+    line-height: 1.3; /* 31.2px */
+  }
+  .quote__cta .at-btn {
+    line-height: 1.3; /* 20.8px: the button is 54.8px tall */
+  }
+  .callout__title {
+    line-height: 1.2; /* 38.4px */
+  }
 }
