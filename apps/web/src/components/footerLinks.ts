@@ -3,6 +3,7 @@
 
 export const FOOTER_HREFS: Record<string, string> = {
   'Airtable Platform': '/platform',
+    'AI Plays': '/ai-plays',
 };
 
 export type FooterColumnData = {

@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { Button } from './Button';
 
@@ -28,7 +29,7 @@ export function AiPlaysSection() {
           <p className="ai-plays__subtitle">Use cases and templates to activate AI in your workflows</p>
         </div>
         <div className="ai-plays__cta">
-          <Button href="#">See AI plays</Button>
+          <Button href="/ai-plays">See AI plays</Button>
         </div>
       </div>
 
@@ -39,7 +40,7 @@ export function AiPlaysSection() {
               const cardColours: CSSProperties = { color: play.color, backgroundColor: play.background };
               const pillColours: CSSProperties = { color: play.background, backgroundColor: play.color }; // swapped
               return (
-                <a key={play.image} href="#" className={`ai-play ai-play--span-${play.span}`} style={cardColours}>
+                <Link key={play.image} href="/ai-plays" className={`ai-play ai-play--span-${play.span}`} style={cardColours}>
                   <img className="ai-play__image" src={play.image} alt="" />
                   <div className="ai-play__content">
                     <p className="ai-play__prompt">{play.prompt}</p>
@@ -47,7 +48,7 @@ export function AiPlaysSection() {
                       Explore AI Plays
                     </div>
                   </div>
-                </a>
+                </Link>
               );
             })}
           </div>

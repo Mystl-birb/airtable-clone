@@ -53,10 +53,10 @@ export function SiteHeader({ season = false }: { season?: boolean }) {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [openMenu]);
 
-  // 13a: a click on any link inside an open menu closes it. Needed because the header is in the layout,
-  // so it stays on screen (with its state) when Next swaps the page below it.
-  // One listener on the drawer catches clicks from every link inside it (the click "bubbles" up).
-  function closeOnLinkClick(e: MouseEvent<HTMLDivElement>) {
+  // 13a/13b: a click on any link in the header (menu rows, logo, Sign up, Log in...) closes an open menu.
+  // Needed because the header is in the layout, so it stays on screen (with its state) when Next swaps the page
+  // below it. One listener on the whole <nav> catches clicks from every link inside it (the click "bubbles" up).
+  function closeOnLinkClick(e: MouseEvent<HTMLElement>) {
     if ((e.target as HTMLElement).closest('a')) setOpenMenu(null);
   }
 
@@ -66,7 +66,7 @@ export function SiteHeader({ season = false }: { season?: boolean }) {
     <>
       <span ref={sentinelRef} className="site-header-sentinel" aria-hidden="true" />
       <header ref={headerRef} className={season ? 'site-header is-season' : 'site-header'}>
-        <nav className={collapsed ? 'site-nav is-stuck' : 'site-nav'} aria-label="Main">
+        <nav className={collapsed ? 'site-nav is-stuck' : 'site-nav'} aria-label="Main" onClick={closeOnLinkClick}>
           <div ref={mainRef} className="site-nav__main">
             <Link href="/" className="site-brand">
               <span className="visually-hidden">Airtable home or view your bases</span>
@@ -82,7 +82,7 @@ export function SiteHeader({ season = false }: { season?: boolean }) {
               {NAV_MENUS.map((menu) => {
                 const isOpen = openMenu === menu.label;
                 return (
-                  <div key={menu.label} className={isOpen ? 'site-nav__drawer is-active' : 'site-nav__drawer'} onClick={closeOnLinkClick}>
+                  <div key={menu.label} className={isOpen ? 'site-nav__drawer is-active' : 'site-nav__drawer'}>
                     <button
                       ref={(el) => {
                         toggleRefs.current[menu.label] = el;

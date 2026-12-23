@@ -171,7 +171,7 @@ export const NAV_MENUS: NavMenu[] = [
               seeAll: 'See all templates',
             },
           },
-          { kind: 'link', title: 'AI Plays' },
+          { kind: 'link', title: 'AI Plays', href: '/ai-plays' },
           { kind: 'link', title: 'Blog' },
           { kind: 'link', title: 'Customer Stories' },
           { kind: 'link', title: 'Videos' },
