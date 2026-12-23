@@ -4024,3 +4024,42 @@ a.breadcrumb__link:focus {
 .pw-meter__hint {
   margin-top: 4px;
 }
+
+/* Dev login box under the sign-up form: OUR OWN developer tool, not on airtable.com, so these values are our
+   design (built from the page's own input/button styles). Only shown by `next dev`. */
+.dev-login {
+  margin: 32px 0 48px;
+  padding: 16px;
+  border: 1px dashed rgb(196, 199, 205);
+  border-radius: 6px;
+}
+.dev-login__title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--auth-muted);
+}
+.dev-login__form {
+  display: flex;
+  gap: 8px;
+}
+.dev-login__form .auth-input {
+  flex: 1;
+}
+.dev-login__button {
+  flex: none;
+  width: auto;
+  padding: 1px 16px;
+  font-size: 15px;
+}
+.dev-login__button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.dev-login__error {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: rgb(197, 31, 31);
+}

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { DevLogin } from '../../../components/DevLogin';
 import { SignupEmailStep } from '../../../components/SignupEmailStep';
 import { SignupProfileStep } from '../../../components/SignupProfileStep';
 import { looksLikeEmail } from '../../../lib/email';
@@ -24,6 +25,8 @@ export default async function SignupPage({
           <img src="/auth/logo.svg" width={40} height={34} alt="Airtable" />
         </div>
         {looksLikeEmail(typed) ? <SignupProfileStep key={typed} email={typed} /> : <SignupEmailStep />}
+        {/* Developer shortcut: `next dev` sets NODE_ENV to 'development'; a production build drops this line */}
+        {process.env.NODE_ENV === 'development' && <DevLogin />}
       </div>
     </main>
   );

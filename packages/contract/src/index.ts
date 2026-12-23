@@ -16,4 +16,18 @@ export const contract = c.router({
       summary: 'Is the API up and can it reach the database?',
     },
   },
+  auth: {
+    // Local development only: log in as any email, no password (the user is created on first use).
+    // The API answers 404 unless DEV_LOGIN=true is in apps/api/.env, so it can never work on Railway.
+    devLogin: {
+      method: 'POST',
+      path: '/auth/dev-login',
+      body: z.object({ email: z.string().trim().toLowerCase().email() }),
+      responses: {
+        200: z.object({ id: z.string(), email: z.string(), name: z.string() }),
+        404: z.object({ message: z.string() }),
+      },
+      summary: 'Dev login: start a session for any email (sets the session cookie)',
+    },
+  },
 });
