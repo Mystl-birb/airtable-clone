@@ -3,6 +3,10 @@ import { z } from 'zod';
 
 const c = initContract();
 
+// The user as the API sends it back: never the password hash.
+const AuthUser = z.object({ id: z.string(), email: z.string(), name: z.string() });
+const Message = z.object({ message: z.string() });
+
 // Every API route lives here: the API implements it, the web app calls it, both type-checked.
 // Paths have no /api: NestJS adds that (setGlobalPrefix) and the web client uses baseUrl '/api'.
 export const contract = c.router({
@@ -17,6 +21,26 @@ export const contract = c.router({
     },
   },
   auth: {
+    // Create an account with a password and log in (sets the session cookie).
+    // The web form checks the same schema before sending, so the messages below are what the user sees.
+    // The 8-character minimum is our own rule: airtable.com's server rules can't be seen without making an account.
+    signup: {
+      method: 'POST',
+      path: '/auth/signup',
+      body: z.object({
+        email: z.string().trim().toLowerCase().email('Enter a valid email address'),
+        name: z.string().trim().min(1, 'Enter your full name').max(200, 'Your name is too long'),
+        password: z
+          .string()
+          .min(8, 'Use at least 8 characters for your password')
+          .max(3000, 'Your password is too long'), // 3000 = airtable.com's maxlength
+      }),
+      responses: {
+        201: AuthUser,
+        409: Message, // email already taken
+      },
+      summary: 'Sign up with email + password (sets the session cookie)',
+    },
     // Local development only: log in as any email, no password (the user is created on first use).
     // The API answers 404 unless DEV_LOGIN=true is in apps/api/.env, so it can never work on Railway.
     devLogin: {
@@ -24,8 +48,8 @@ export const contract = c.router({
       path: '/auth/dev-login',
       body: z.object({ email: z.string().trim().toLowerCase().email() }),
       responses: {
-        200: z.object({ id: z.string(), email: z.string(), name: z.string() }),
-        404: z.object({ message: z.string() }),
+        200: AuthUser,
+        404: Message,
       },
       summary: 'Dev login: start a session for any email (sets the session cookie)',
     },

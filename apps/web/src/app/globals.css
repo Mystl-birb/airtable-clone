@@ -3967,6 +3967,23 @@ a.breadcrumb__link:focus {
   color: rgb(13, 82, 172);
 }
 
+/* Sign-up error (lesson 14b), e.g. "email already taken". OUR OWN design: airtable.com's form is a full-page POST, and
+   its server errors can't be seen without creating a real account. Sits under the Sign up button, same font as the
+   form; the red is the brand red already in our tokens (--color-brand-red). */
+.auth-error {
+  margin: 16px 0 0;
+  font-size: 15px;
+  line-height: 1.25;
+  color: var(--color-brand-red);
+}
+.auth-error a {
+  color: var(--auth-blue);
+  text-decoration: none;
+}
+.auth-error a:hover {
+  color: rgb(13, 82, 172); /* same hover as "Not you?" */
+}
+
 /* Password strength: four 4px dots stuck to the right edge of the window, filled from the bottom
    (1 orange = very weak, 2 yellow = weak, 3 green = good, 4 green = great). Hovering shows a dark tooltip. */
 .pw-meter {

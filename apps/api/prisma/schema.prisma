@@ -15,6 +15,7 @@ model User {
   name      String
   avatarUrl String?
   googleId  String?  @unique
+    passwordHash String?  // scrypt hash, never the password itself. Empty for dev-login / Google users (lesson 14b)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   sessions  Session[]
