@@ -1,4 +1,4 @@
-import { randomBytes, scrypt } from 'node:crypto';
+import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 
 const KEY_LENGTH = 64; // bytes of hash
 
@@ -16,4 +16,14 @@ export async function hashPassword(password: string) {
   const salt = randomBytes(16);
   const hash = await scryptAsync(password, salt, KEY_LENGTH);
   return `scrypt$${salt.toString('base64')}$${hash.toString('base64')}`;
+}
+
+// Check a typed password against a stored "scrypt$salt$hash": hash the attempt with the SAME salt and compare.
+export async function verifyPassword(password: string, stored: string) {
+  const [algorithm, salt, hash] = stored.split('$');
+  if (algorithm !== 'scrypt' || !salt || !hash) return false;
+  const expected = Buffer.from(hash, 'base64');
+  const actual = await scryptAsync(password, Buffer.from(salt, 'base64'), expected.length);
+  // timingSafeEqual takes the same time however many bytes match, so the response time gives nothing away
+  return timingSafeEqual(actual, expected);
 }

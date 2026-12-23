@@ -24,6 +24,31 @@ export const contract = c.router({
     // Create an account with a password and log in (sets the session cookie).
     // The web form checks the same schema before sending, so the messages below are what the user sees.
     // The 8-character minimum is our own rule: airtable.com's server rules can't be seen without making an account.
+       // Step 1 of /login: does this email have an account? (airtable.com: POST /auth/getLoginTypeForEmail)
+    // No account → the page sends you to sign-up, like airtable.com does.
+    loginLookup: {
+      method: 'POST',
+      path: '/auth/login-lookup',
+      body: z.object({ email: z.string().trim().toLowerCase().email() }),
+      responses: {
+        200: z.object({ hasAccount: z.boolean() }),
+      },
+      summary: 'Login step 1: is there an account for this email?',
+    },
+    // Step 2 of /login: email + password → session cookie.
+    login: {
+      method: 'POST',
+      path: '/auth/login',
+      body: z.object({
+        email: z.string().trim().toLowerCase().email('Enter a valid email address'),
+        password: z.string().min(1, 'Enter your password').max(3000, 'Your password is too long'),
+      }),
+      responses: {
+        200: AuthUser,
+        401: Message, // wrong email or password (one message for both, on purpose)
+      },
+      summary: 'Log in with email + password (sets the session cookie)',
+    },
     signup: {
       method: 'POST',
       path: '/auth/signup',
