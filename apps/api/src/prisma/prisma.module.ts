@@ -1,10 +1,10 @@
-import { Module } from '@nestjs/common';
-import { PrismaModule } from './prisma/prisma.module';
-import { HealthController } from './health/health.controller';
+import { Global, Module } from '@nestjs/common';
+import { PrismaService } from './prisma.service';
 
-// The root module: lists every module and controller of the app
+// @Global: every other module can use PrismaService without importing this module again
+@Global()
 @Module({
-  imports: [PrismaModule],
-  controllers: [HealthController],
+  providers: [PrismaService],
+  exports: [PrismaService],
 })
-export class AppModule {}
+export class PrismaModule {}
