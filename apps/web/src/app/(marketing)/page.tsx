@@ -1,6 +1,6 @@
-import { HealthStatus } from './HealthStatus';
-import { Button } from '../components/Button';
-import { Skeleton } from '../components/Skeleton';
+import { HealthStatus } from '../HealthStatus';
+import { Button } from '../../components/Button';
+import { Skeleton } from '../../components/Skeleton';
 
 // The homepage (/). Until lesson 7 it is a demo of the shared components.
 export default function HomePage() {
