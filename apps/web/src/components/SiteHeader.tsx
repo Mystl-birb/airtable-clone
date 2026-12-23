@@ -1,14 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { AirtableMark, AirtableWordmark } from './AirtableLogo';
 import { Button } from './Button';
 import { NavMenuPanel } from './NavMenuPanel';
 import { NAV_MENUS } from './navMenus';
 
 // airtable.com's top menu. Sticks to the top; the wordmark collapses after 16px of scroll or when a menu opens.
-export function SiteHeader() {
+export function SiteHeader({ season = false }: { season?: boolean }) {
   const sentinelRef = useRef<HTMLSpanElement>(null);
   const headerRef = useRef<HTMLElement>(null); // 8a
   const mainRef = useRef<HTMLDivElement>(null); // 8a: the logo + items block (its width = panel width)
@@ -53,21 +53,28 @@ export function SiteHeader() {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [openMenu]);
 
+  // 13a: a click on any link inside an open menu closes it. Needed because the header is in the layout,
+  // so it stays on screen (with its state) when Next swaps the page below it.
+  // One listener on the drawer catches clicks from every link inside it (the click "bubbles" up).
+  function closeOnLinkClick(e: MouseEvent<HTMLDivElement>) {
+    if ((e.target as HTMLElement).closest('a')) setOpenMenu(null);
+  }
+
   const collapsed = stuck || openMenu !== null; // 8a: an open menu also collapses the wordmark
 
   return (
     <>
       <span ref={sentinelRef} className="site-header-sentinel" aria-hidden="true" />
-      <header ref={headerRef} className="site-header">
+      <header ref={headerRef} className={season ? 'site-header is-season' : 'site-header'}>
         <nav className={collapsed ? 'site-nav is-stuck' : 'site-nav'} aria-label="Main">
           <div ref={mainRef} className="site-nav__main">
             <Link href="/" className="site-brand">
               <span className="visually-hidden">Airtable home or view your bases</span>
               <span className="site-brand__mark">
-                <AirtableMark />
+                <AirtableMark season={season} />
               </span>
               <span className="site-brand__wordmark">
-                <AirtableWordmark />
+                <AirtableWordmark season={season} />
               </span>
             </Link>
 
@@ -75,7 +82,7 @@ export function SiteHeader() {
               {NAV_MENUS.map((menu) => {
                 const isOpen = openMenu === menu.label;
                 return (
-                  <div key={menu.label} className={isOpen ? 'site-nav__drawer is-active' : 'site-nav__drawer'}>
+                  <div key={menu.label} className={isOpen ? 'site-nav__drawer is-active' : 'site-nav__drawer'} onClick={closeOnLinkClick}>
                     <button
                       ref={(el) => {
                         toggleRefs.current[menu.label] = el;
