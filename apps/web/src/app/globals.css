@@ -323,6 +323,26 @@ body {
   box-shadow: #99a0ae29 0px 0px 0px 4px, #fff 0px 0px 0px 2px;
 }
 
+/* Inverse (lesson 10b): white fill on a dark/colour card, e.g. "Learn more" on the red "AI app building" card */
+.at-btn--inverse {
+  color: #181d26;
+  background: #fff;
+  border-color: #fff;
+  box-shadow: none;
+}
+.at-btn--inverse:hover {
+  background: rgba(242, 244, 247, 0.92);
+  border-color: rgba(242, 244, 247, 0.92);
+}
+.at-btn--inverse:active {
+  background: rgba(225, 228, 234, 0.86);
+  border-color: rgba(225, 228, 234, 0.86);
+}
+.at-btn--inverse:focus {
+  background: #fff;
+  box-shadow: rgba(255, 255, 255, 0.16) 0px 0px 0px 4px, #fff 0px 0px 0px 2px;
+}
+
 /* Disabled (both): Airtable greys the button out */
 .at-btn:disabled,
 .at-btn[data-disabled='true'] {
@@ -1407,5 +1427,332 @@ body {
   }
   .logo-marquee__item {
     padding: 0 24px;
+  }
+}
+
+/* ---------- Lesson 10b: "Sophisticated workflows" (tab-panels, scrollable variant) ----------
+   Scraped at 1440 x 900. A sticky 01-04 menu on the left, four 75vh cards on the right.
+   The menu highlights the card that crosses the middle of the screen; clicking an item jumps to its card. */
+.workflows {
+  background: #fff;
+}
+.workflows__head {
+  max-width: 1536px;
+  margin: 0 32px;
+}
+.workflows__title {
+  margin: 0 0 8px;
+  font-size: 32px; /* 2rem */
+  line-height: 1.3; /* 41.6px */
+  font-weight: 400;
+  color: #181d26;
+}
+
+.workflows__grid {
+  max-width: 1536px;
+  margin: 0 32px;
+  padding: 48px 0 64px;
+}
+.workflows__layout {
+  display: flex;
+  gap: 32px; /* menu | cards */
+}
+
+/* ---- the sticky menu ---- */
+.workflows__menu {
+  position: sticky;
+  top: calc(var(--mainNavHeight) + 16px); /* 95px: sticks 16px under the top menu */
+  z-index: 2;
+  align-self: flex-start; /* without this a flex child stretches to full height and can't stick */
+  flex-shrink: 0;
+  max-width: 312px;
+  height: fit-content;
+  background-color: #fff;
+}
+.workflows__menu-nav {
+  display: flex;
+  flex-direction: column;
+}
+.workflows__menu-item {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  margin: 0;
+  padding: 16px 0;
+  border: 0;
+  border-bottom: 1px solid #f8fafc;
+  background: transparent;
+  font: inherit;
+  font-size: 18px; /* 1.125rem */
+  line-height: 1.35; /* 24.3px */
+  font-weight: 400;
+  letter-spacing: 0.18px;
+  text-align: left;
+  white-space: nowrap;
+  color: #41454d;
+  cursor: pointer;
+  transition: transform 0.3s;
+}
+.workflows__menu-item:hover,
+.workflows__menu-item:focus,
+.workflows__menu-item.is-active {
+  color: #181d26;
+}
+/* 8px rounded square in the card's own colour (set inline), visible only on the active item */
+.workflows__indicator {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.workflows__menu-item.is-active .workflows__indicator {
+  opacity: 1;
+}
+.workflows__menu-text {
+  flex: 1 1 0%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- the card column ---- */
+.workflows__cards {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+}
+
+/* shared by all four cards */
+.wf-card {
+  position: relative;
+  height: 75vh; /* 675px on a 900px-tall window */
+  max-height: 800px;
+  border: 1px solid #e0e2e6;
+  border-radius: 24px;
+  overflow: hidden;
+  scroll-margin-top: calc(var(--mainNavHeight) + 16px); /* where scrollIntoView() stops: just under the top menu */
+}
+.wf-card__title {
+  margin: 0 0 16px;
+  font-size: 24px;
+  line-height: 1.625; /* 39px */
+  font-weight: 400;
+}
+.wf-card__body {
+  font-size: 16px;
+  line-height: 1.625; /* 26px */
+  letter-spacing: 0.005em;
+  opacity: 0.7;
+}
+.wf-card__body p {
+  margin: 0;
+}
+
+/* text on the left, button on the right (cards 1 and 2) */
+.wf-card__heading {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0 48px;
+}
+.wf-card__text {
+  flex: 1 0 50%;
+}
+.wf-card__buttons {
+  flex: 1 0 auto;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ---- card 1: AI app building (red, four screens that fan out) ---- */
+.wf-card--app {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background-color: #912e1f;
+}
+.wf-card--app .wf-card__heading {
+  margin-top: 48px;
+}
+.wf-card--app .wf-card__title {
+  letter-spacing: 0.005em;
+  color: #fff;
+}
+.wf-card--app .wf-card__body {
+  color: #fff;
+}
+.wf-card--app .wf-card__buttons {
+  align-items: flex-start;
+}
+.wf-fan {
+  position: relative;
+  flex-grow: 1;
+  min-height: 0;
+  display: flex;
+  justify-content: center; /* the stacked screens start in the middle... */
+  align-items: flex-end; /* ...sitting on the card's bottom edge */
+}
+.wf-fan__item {
+  position: absolute; /* all four on top of each other; z-index (inline) puts screen 4 in front */
+  height: 90%;
+  max-height: 520px;
+  opacity: 0.1;
+  transform: none;
+  transition:
+    transform 0.75s ease-out,
+    opacity 0.75s ease-out;
+}
+.wf-fan__item img {
+  display: block;
+  width: auto; /* width follows the image's own shape: 466px tall -> 338px wide */
+  height: 100%;
+}
+/* when the card scrolls into view, each screen slides sideways by its own --x (set inline) and fades in */
+.wf-fan.is-open .wf-fan__item {
+  opacity: 1;
+  transform: translateX(var(--x));
+}
+
+/* ---- card 2: AI agents (white, video on top) ---- */
+.wf-card--agents {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  background-color: #fff;
+}
+.wf-card__media {
+  position: relative;
+  flex: 1 1 0px;
+  min-height: 0;
+  overflow: hidden;
+}
+.wf-card__video {
+  display: block;
+  width: 100%;
+  min-height: 100%;
+  object-fit: cover;
+}
+.wf-card--agents .wf-card__heading {
+  margin: 40px 0;
+}
+.wf-card--agents .wf-card__title {
+  line-height: 1.625;
+  color: #181d26;
+}
+.wf-card--agents .wf-card__body {
+  color: rgba(4, 14, 32, 0.7); /* Airtable stacks this on top of the 0.7 opacity, so it's lighter than card 1's */
+}
+.wf-card--agents .wf-card__buttons {
+  align-items: flex-end; /* button sits at the bottom of the text block */
+}
+
+/* cards 3 and 4 use the 12-column grid inside the card */
+.wf-card--omni,
+.wf-card--enterprise {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  column-gap: 32px;
+  padding: 40px;
+}
+.wf-card__left {
+  grid-column: 1 / 6; /* columns 1-5 */
+}
+.wf-card__left > img {
+  display: block; /* the 48px enterprise icon: no gap under it */
+}
+
+/* ---- card 3: Meet Omni (blue picture background) ---- */
+.wf-card--omni {
+  color: #254fad;
+  background-image: url('/workflows/omni-background.png');
+  background-position: 50% center;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+.wf-card__icon-box {
+  padding-bottom: 40px;
+}
+.wf-card__icon-box img {
+  display: block;
+}
+.wf-card__content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.wf-card--omni .wf-card__title,
+.wf-card--omni .wf-card__body {
+  color: #254fad;
+}
+.wf-card--omni .wf-card__body p {
+  margin-bottom: 16px;
+}
+
+/* ---- card 4: Enterprise capabilities (cream, ticked list on the right) ---- */
+.wf-card--enterprise {
+  height: auto; /* grows with its list (767px) */
+  max-height: none;
+  color: #333840;
+  background-color: #faf5e8;
+}
+.wf-card--enterprise .wf-card__title {
+  padding-top: 40px;
+  color: #214224;
+}
+.wf-card__list {
+  grid-column: 7 / 13; /* columns 7-12 */
+  padding-bottom: 28px; /* Airtable's list ends with an empty paragraph (12px padding + 16px margin): same gap */
+  font-size: 20px;
+  line-height: 1.625;
+  letter-spacing: 0.1px;
+}
+.wf-card__list p {
+  margin: 0 0 16px;
+}
+.wf-card__list p:not(:first-child) {
+  padding-top: 12px;
+}
+.wf-card__list strong {
+  font-size: 16px;
+  font-weight: 600;
+  color: #214224;
+}
+.wf-card__list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 20px;
+  line-height: 1.35;
+  color: #41454d;
+}
+.wf-card__list li {
+  position: relative;
+  margin: 0 0 16px;
+  padding-left: 32px; /* room for the tick */
+  font-size: 14px;
+  line-height: 1.625; /* 22.75px */
+}
+.wf-card__list li::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 24px;
+  height: 24px;
+  background: url('/workflows/check.svg') center / contain no-repeat;
+}
+
+@media (min-width: 1600px) {
+  .workflows__head,
+  .workflows__grid {
+    margin: 0 auto;
   }
 }

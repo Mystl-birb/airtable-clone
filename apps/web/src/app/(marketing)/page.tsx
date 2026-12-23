@@ -1,12 +1,14 @@
 import { HomeHero } from '../../components/HomeHero';
 import { LogoMarquee } from '../../components/LogoMarquee';
+import { WorkflowsSection } from '../../components/WorkflowsSection';
 
-// The homepage (/). Lessons 10b-12 add the rest of the sections and the footer.
+// The homepage (/). Lesson 11 adds the card grids, quote and callout; lesson 12 the footer.
 export default function HomePage() {
   return (
     <main>
       <HomeHero />
       <LogoMarquee />
+      <WorkflowsSection />
     </main>
   );
 }
