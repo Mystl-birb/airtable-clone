@@ -15,6 +15,21 @@ model User {
   name      String
   avatarUrl String?
   googleId  String?  @unique
+    passwordHash String?  // scrypt hash, never the password itself. Empty for dev-login / Google users (lesson 14b)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  sessions  Session[]
+}
+
+// One row per logged-in browser. The cookie holds a random token; only its SHA-256 hash is stored here,
+// so someone who reads the database still can't log in as anyone (lesson 14, dev login).
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }

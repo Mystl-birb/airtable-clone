@@ -3724,3 +3724,359 @@ a.breadcrumb__link:focus {
     letter-spacing: 0.01em;
   }
 }
+
+/* ---------- Lesson 14a: sign-up page (/signup) ----------
+   airtable.com/signup, scraped at 1440 in real Chrome (headless gets a bot check). It's Airtable's app, not the
+   marketing site: system font, no header/footer, one 512px column centred in the window. Two steps:
+   1 "Welcome to Airtable" (work email + sign-in buttons), 2 "Create your profile" (full name + password). */
+.auth-page {
+  --font-auth: -apple-system, system-ui, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen-Sans, Ubuntu, Cantarell,
+    'Helvetica Neue', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';
+  --auth-text: rgb(29, 31, 37);
+  --auth-muted: rgb(97, 102, 112);
+  --auth-blue: rgb(22, 110, 225);
+  --auth-shadow: rgba(0, 0, 0, 0.32) 0 0 1px 0, rgba(0, 0, 0, 0.08) 0 0 2px 0, rgba(0, 0, 0, 0.08) 0 1px 3px 0;
+  --auth-shadow-hover: rgba(0, 0, 0, 0.32) 0 0 1px 0, rgba(0, 0, 0, 0.11) 0 0 3px 0, rgba(0, 0, 0, 0.12) 0 1px 4px 0;
+  position: relative; /* the password dots are placed against this box (Airtable: against <body>) */
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: 100vh;
+  font-family: var(--font-auth);
+  font-size: 12.8px;
+  line-height: 16px;
+  color: var(--auth-text);
+  background-color: #fff;
+}
+.auth-column {
+  width: 100%;
+  max-width: 512px;
+  margin: auto; /* auto on all sides of a flex item = centred both ways (top-aligned once it's taller than the window) */
+}
+.auth-logo {
+  margin-bottom: 48px; /* the logo is an inline image, so its line box makes this block 36.7px tall like Airtable's */
+}
+.auth-title {
+  margin: 0;
+  padding-bottom: 48px;
+  font-size: 31px;
+  font-weight: 500;
+  line-height: 40px;
+  color: var(--auth-text);
+}
+
+/* Fields */
+.auth-form {
+  display: flex;
+  flex-direction: column;
+}
+.auth-label {
+  display: inline-block;
+  margin-bottom: 8px;
+}
+.auth-label__text {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.25; /* 18.75px */
+}
+.auth-input {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  outline: 0;
+  appearance: none;
+  background-color: #fff;
+  box-shadow: var(--auth-shadow);
+  font-family: inherit;
+  font-size: 15px;
+  color: var(--auth-text);
+}
+.auth-input::placeholder {
+  color: rgb(145, 149, 156);
+}
+.auth-input:focus {
+  box-shadow: var(--auth-blue) 0 0 0 1px inset, var(--auth-blue) 0 0 0 1px; /* a 2px blue ring, half inside, half out */
+}
+
+/* Buttons: blue "Continue" / "Sign up" and white sign-in-with buttons. Airtable's buttons compute to Arial. */
+.auth-submit,
+.auth-provider {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: var(--auth-shadow);
+  font-family: Arial, sans-serif;
+  text-align: center;
+  cursor: pointer;
+}
+.auth-submit {
+  margin-top: 24px;
+  padding: 0 16px 2px; /* Airtable: padding 1px 16px, yet its label sits 1px above centre; this puts it at the same spot */
+  background-color: var(--auth-blue);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 28px;
+  color: #fff;
+}
+.auth-submit:disabled {
+  opacity: 0.5;
+  pointer-events: none; /* Airtable's "noevents": no hover, no click */
+}
+.auth-submit__label {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.auth-submit:hover,
+.auth-provider:hover {
+  box-shadow: var(--auth-shadow-hover);
+}
+.auth-submit:focus-visible,
+.auth-provider:focus-visible {
+  outline: 2px solid var(--auth-blue);
+  outline-offset: 2px;
+}
+.auth-or {
+  display: flex;
+  align-items: center;
+  padding: 24px 0;
+}
+.auth-or__text {
+  margin: 0 auto;
+  font-size: 13px;
+  line-height: 1.25; /* 16.25px */
+  color: var(--auth-muted);
+}
+.auth-providers {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.auth-provider {
+  padding: 1px 12px;
+  background-color: #fff;
+  font-size: 13px;
+  line-height: 22px;
+  color: var(--auth-text);
+}
+.auth-provider__inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.auth-provider__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+}
+.auth-provider__icon img {
+  display: block;
+  flex: none; /* Apple's icon is a 16x56 picture centred in a 16x16 box, like Airtable's */
+}
+.auth-provider__text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5; /* 22.5px */
+}
+.auth-provider__text strong {
+  font-weight: 600;
+}
+
+/* Small print under the buttons: 64px above, 48px below */
+.auth-legal {
+  margin: 64px 0 48px;
+  font-size: 13px;
+  line-height: 1.5; /* 19.5px */
+  color: var(--auth-muted);
+}
+.auth-legal__link {
+  padding-bottom: 2.24px;
+  border-bottom: 2px solid rgba(0, 0, 0, 0.1);
+  font-weight: 500;
+  color: var(--auth-text);
+  text-decoration: none;
+  opacity: 0.75;
+}
+.auth-legal__cookie {
+  margin: 16px 0 0;
+}
+.auth-legal__here {
+  display: inline-block;
+  margin: 0;
+  padding: 0;
+  border: 2px solid transparent;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  color: rgb(7, 104, 248);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Step 2: "Create your profile". Fields here use a 1.5 line-height and regular-weight labels; the name field sits
+   in a 2px padded box (label included), the password field only pads the input. Copied as is. */
+.auth-profile {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.5; /* 19.2px */
+}
+.auth-profile .auth-label__text {
+  font-weight: 400;
+}
+.auth-profile__field {
+  margin-bottom: 16px;
+}
+.auth-profile__box {
+  padding: 2px;
+}
+.auth-profile .auth-submit {
+  height: 36px;
+}
+.auth-signing-as {
+  padding-top: 128px;
+  font-size: 15px;
+  line-height: 1.25; /* 18.75px */
+  color: var(--auth-muted);
+}
+.auth-signing-as strong {
+  font-weight: 500;
+}
+.auth-not-you {
+  color: var(--auth-blue);
+  text-decoration: none;
+  cursor: pointer;
+}
+.auth-not-you:hover {
+  color: rgb(13, 82, 172);
+}
+
+/* Sign-up error (lesson 14b), e.g. "email already taken". OUR OWN design: airtable.com's form is a full-page POST, and
+   its server errors can't be seen without creating a real account. Sits under the Sign up button, same font as the
+   form; the red is the brand red already in our tokens (--color-brand-red). */
+.auth-error {
+  margin: 16px 0 0;
+  font-size: 15px;
+  line-height: 1.25;
+  color: var(--color-brand-red);
+}
+.auth-error a {
+  color: var(--auth-blue);
+  text-decoration: none;
+}
+.auth-error a:hover {
+  color: rgb(13, 82, 172); /* same hover as "Not you?" */
+}
+
+/* Password strength: four 4px dots stuck to the right edge of the window, filled from the bottom
+   (1 orange = very weak, 2 yellow = weak, 3 green = good, 4 green = great). Hovering shows a dark tooltip. */
+.pw-meter {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+}
+.pw-meter__dots {
+  padding: 8px;
+}
+.pw-meter__dot {
+  width: 4px;
+  height: 4px;
+  margin-bottom: 2px;
+  border-radius: 50%;
+  background-color: rgba(0, 0, 0, 0.1);
+}
+.pw-meter__dot--orange {
+  background-color: rgb(213, 68, 1);
+}
+.pw-meter__dot--yellow {
+  background-color: rgb(255, 186, 5);
+}
+.pw-meter__dot--green {
+  background-color: rgb(4, 138, 14);
+}
+.pw-meter__tip {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 24px; /* where Airtable's tooltip lands at 1440: 8px under the dots, right edge 24px in from the window */
+  z-index: 5;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 250px;
+  padding: 4px 8px;
+  border-radius: 3px;
+  background-color: rgb(49, 53, 62);
+  font-size: 12.8px;
+  line-height: 16px;
+  color: #fff;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 120ms, visibility 120ms;
+}
+.pw-meter:hover .pw-meter__tip {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 200ms; /* Airtable waits 200ms before showing it */
+}
+.pw-meter__tip strong {
+  font-weight: 500;
+}
+.pw-meter__hint {
+  margin-top: 4px;
+}
+
+/* Dev login box under the sign-up form: OUR OWN developer tool, not on airtable.com, so these values are our
+   design (built from the page's own input/button styles). Only shown by `next dev`. */
+.dev-login {
+  margin: 32px 0 48px;
+  padding: 16px;
+  border: 1px dashed rgb(196, 199, 205);
+  border-radius: 6px;
+}
+.dev-login__title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--auth-muted);
+}
+.dev-login__form {
+  display: flex;
+  gap: 8px;
+}
+.dev-login__form .auth-input {
+  flex: 1;
+}
+.dev-login__button {
+  flex: none;
+  width: auto;
+  padding: 1px 16px;
+  font-size: 15px;
+}
+.dev-login__button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.dev-login__error {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: rgb(197, 31, 31);
+}
