@@ -139,5 +139,21 @@ export const contract = c.router({
       },
       summary: 'Create a new empty base',
     },
+    // ⋯ menu → Rename. PATCH = change part of one thing; :id in the path says which base.
+    // 255 is our own limit (airtable.com's is not visible).
+    rename: {
+      method: 'PATCH',
+      path: '/bases/:id',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({
+        name: z.string().trim().min(1, 'Enter a name').max(255, 'That name is too long'),
+      }),
+      responses: {
+        200: BaseSummary,
+        401: Message,
+        404: Message, // no such base, or it belongs to someone else (same answer on purpose)
+      },
+      summary: 'Rename a base',
+    },
   },
 });

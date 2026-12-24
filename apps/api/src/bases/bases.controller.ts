@@ -12,7 +12,7 @@ function toBaseColor(value: string): BaseColor {
   return (BASE_COLORS as readonly string[]).includes(value) ? (value as BaseColor) : 'grayDusty';
 }
 
-// Database row (+ its workspace) → the shape the contract promises. Used by list and create.
+// Database row (+ its workspace) → the shape the contract promises. Used by list, create and rename.
 function toSummary(base: Base & { workspace: { id: string; name: string } }): BaseSummary {
   return {
     id: base.id,
@@ -72,6 +72,26 @@ export class BasesController {
         include: WITH_WORKSPACE,
       });
       return { status: 201, body: toSummary(base) };
+    });
+  }
+
+  // PATCH /api/bases/:id { name }: rename one of the user's bases
+  @TsRestHandler(contract.bases.rename)
+  rename(@Req() req: Request) {
+    return tsRestHandler(contract.bases.rename, async ({ params, body }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+
+      // The owner check is part of the WHERE: another user's base id matches 0 rows, so nobody can rename
+      // a base they don't own, and they can't even tell whether that id exists (both give 404).
+      const { count } = await this.prisma.base.updateMany({
+        where: { id: params.id, workspace: { ownerId: user.id } },
+        data: { name: body.name.trim() }, // zod already trimmed it; trimming again costs nothing
+      });
+      if (count === 0) return { status: 404, body: { message: 'Base not found' } };
+
+      const base = await this.prisma.base.findUniqueOrThrow({ where: { id: params.id }, include: WITH_WORKSPACE });
+      return { status: 200, body: toSummary(base) };
     });
   }
 }

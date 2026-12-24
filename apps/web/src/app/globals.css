@@ -5464,3 +5464,76 @@ a.breadcrumb__link:focus {
   margin: 0 24px 24px;
   color: rgb(220, 4, 59); /* our own: Airtable's error state for this dialog was not seen */
 }
+
+/* ===== Lesson 22: base "More actions" (⋯) menu + rename =====
+   Measured on airtable.com (grid card + list row). The menu is a fixed box 8px under the ⋯ button, left edges lined
+   up: role=menu, 240px, padding 12, radius 6, --elev-high. Items 34px: padding 8, radius 3, 13px/18px, 16px icon
+   then 12px gap. Hover and keyboard focus = rgba(0,0,0,.05); keyboard focus adds a 2px blue outline drawn inside
+   (outline-offset -2px, Airtable's focus-visible-outline-inner). Divider before Delete: 1px, margin 8px, .05.
+   z-index was not read: same as the account menu. */
+.base-menu {
+  position: fixed; /* top/left come from the ⋯ button's position (inline style) */
+  z-index: 10000;
+  width: 240px;
+  margin: 0;
+  padding: 12px;
+  list-style: none;
+  border-radius: 6px;
+  background-color: #fff;
+  box-shadow: var(--elev-high);
+}
+.base-menu__item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 8px;
+  border-radius: 3px;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: left;
+}
+.base-menu__item:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.base-menu__item:focus {
+  outline: none;
+}
+.base-menu__item:focus-visible {
+  outline: 2px solid var(--app-blue);
+  outline-offset: -2px;
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.base-menu__item .app-icon {
+  margin-right: 12px;
+}
+.base-menu__divider {
+  height: 1px;
+  margin: 8px;
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+/* Rename: the name turns into this input (all text selected). 13px/18px, padding 4, 2px solid blue border,
+   radius 6 → 30px tall. No focus outline (Airtable: outline none). Card: fills the name row (221.6px at 1440).
+   List: keeps the input's own default width (159.3px on airtable.com), the title stops stretching. */
+.base-rename {
+  min-width: 0;
+  padding: 4px;
+  border: 2px solid var(--app-blue);
+  border-radius: 6px;
+  background-color: #fff;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--app-text);
+}
+.base-rename:focus {
+  outline: none;
+}
+.base-card__name-row .base-rename {
+  flex: 1 1 auto;
+}
+.base-row__title.is-editing {
+  flex: 0 1 auto;
+  height: 30px;
+  overflow: visible;
+}
