@@ -12,18 +12,28 @@ function toBaseColor(value: string): BaseColor {
   return (BASE_COLORS as readonly string[]).includes(value) ? (value as BaseColor) : 'grayDusty';
 }
 
-// Database row (+ its workspace) → the shape the contract promises. Used by list, create and rename.
-function toSummary(base: Base & { workspace: { id: string; name: string } }): BaseSummary {
+// What every base query loads next to the base: its workspace name, and THIS user's star
+// (the StarredBase rows filtered to one user: 0 rows = not starred, 1 row = starred).
+function summaryInclude(userId: string) {
+  return {
+    workspace: { select: { id: true, name: true } },
+    starredBy: { where: { userId }, select: { createdAt: true } },
+  } as const;
+}
+
+type BaseWithExtras = Base & { workspace: { id: string; name: string }; starredBy: { createdAt: Date }[] };
+
+// Database row (+ extras) → the shape the contract promises. Used by every route.
+function toSummary(base: BaseWithExtras): BaseSummary {
   return {
     id: base.id,
     name: base.name,
     color: toBaseColor(base.color),
     lastOpenedAt: base.lastOpenedAt.toISOString(),
+    starredAt: base.starredBy[0]?.createdAt.toISOString() ?? null,
     workspace: base.workspace,
   };
 }
-
-const WITH_WORKSPACE = { workspace: { select: { id: true, name: true } } } as const;
 
 // /api/bases/* routes
 @Controller()
@@ -43,7 +53,7 @@ export class BasesController {
       const bases = await this.prisma.base.findMany({
         where: { workspace: { ownerId: user.id } }, // filter through the relation: only this user's workspaces
         orderBy: { lastOpenedAt: 'desc' },
-        include: WITH_WORKSPACE, // one query, JOINs the workspace name
+        include: summaryInclude(user.id), // one query: JOINs the workspace name and this user's star
       });
       return { status: 200, body: bases.map(toSummary) };
     });
@@ -69,7 +79,7 @@ export class BasesController {
           workspaceId: workspace.id,
           // lastOpenedAt defaults to now(), so the new base is first on Home
         },
-        include: WITH_WORKSPACE,
+        include: summaryInclude(user.id),
       });
       return { status: 201, body: toSummary(base) };
     });
@@ -90,7 +100,38 @@ export class BasesController {
       });
       if (count === 0) return { status: 404, body: { message: 'Base not found' } };
 
-      const base = await this.prisma.base.findUniqueOrThrow({ where: { id: params.id }, include: WITH_WORKSPACE });
+      const base = await this.prisma.base.findUniqueOrThrow({ where: { id: params.id }, include: summaryInclude(user.id) });
+      return { status: 200, body: toSummary(base) };
+    });
+  }
+
+  // PUT /api/bases/:id/star { starred }: add or remove this user's star
+  @TsRestHandler(contract.bases.star)
+  star(@Req() req: Request) {
+    return tsRestHandler(contract.bases.star, async ({ params, body }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+
+      // Only bases in your own workspaces (same 404 rule as rename)
+      const owned = await this.prisma.base.findFirst({
+        where: { id: params.id, workspace: { ownerId: user.id } },
+        select: { id: true },
+      });
+      if (!owned) return { status: 404, body: { message: 'Base not found' } };
+
+      if (body.starred) {
+        // upsert = insert, or do nothing if the row is already there: starring twice still gives one star
+        await this.prisma.starredBase.upsert({
+          where: { userId_baseId: { userId: user.id, baseId: params.id } }, // the @@id([userId, baseId]) key
+          create: { userId: user.id, baseId: params.id },
+          update: {},
+        });
+      } else {
+        // deleteMany doesn't fail when there is nothing to delete: unstarring twice is fine too
+        await this.prisma.starredBase.deleteMany({ where: { userId: user.id, baseId: params.id } });
+      }
+
+      const base = await this.prisma.base.findUniqueOrThrow({ where: { id: params.id }, include: summaryInclude(user.id) });
       return { status: 200, body: toSummary(base) };
     });
   }

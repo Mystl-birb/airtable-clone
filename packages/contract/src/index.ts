@@ -14,12 +14,15 @@ export const BASE_COLORS = [
 ] as const;
 export type BaseColor = (typeof BASE_COLORS)[number];
 
+
 // One base as the Home page needs it. Dates travel as ISO strings (JSON has no Date type).
+// starredAt: when the logged-in user starred it, or null = not starred (the sidebar sorts by it).
 const BaseSummary = z.object({
   id: z.string(),
   name: z.string(),
   color: z.enum(BASE_COLORS),
   lastOpenedAt: z.string(),
+  starredAt: z.string().nullable(),
   workspace: z.object({ id: z.string(), name: z.string() }),
 });
 export type BaseSummary = z.infer<typeof BaseSummary>;
@@ -154,6 +157,19 @@ export const contract = c.router({
         404: Message, // no such base, or it belongs to someone else (same answer on purpose)
       },
       summary: 'Rename a base',
+    },
+    // ☆ on a card / row. PUT = "make it so": sending { starred: true } twice still means one star.
+    star: {
+      method: 'PUT',
+      path: '/bases/:id/star',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({ starred: z.boolean() }),
+      responses: {
+        200: BaseSummary,
+        401: Message,
+        404: Message,
+      },
+      summary: 'Star or unstar a base (for the logged-in user)',
     },
   },
 });

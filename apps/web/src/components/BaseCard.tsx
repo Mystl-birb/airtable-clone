@@ -5,10 +5,11 @@ import { AppIcon } from './AppIcon';
 import { BaseIcon } from './BaseIcon';
 import { BaseMoreButton } from './BaseMoreButton';
 import { BaseNameInput } from './BaseNameInput';
+import { BaseStarButton } from './BaseStarButton';
 
 // One base in the grid view. Hover look (bigger shadow, ☆ and ⋯ appear, "Open data") is all CSS.
 // The name link covers the whole card (CSS ::after); it goes nowhere until the base page (lesson 28).
-// While renaming, the link + buttons are swapped for the input (Airtable hides ☆ and ⋯ too). ☆ is lesson 23.
+// While renaming, the link + buttons are swapped for the input (Airtable hides ☆ and ⋯ too).
 // No 'use client' needed: HomeBases (a client component) imports this, so it already runs in the browser.
 export function BaseCard({ base, now }: { base: BaseSummary; now: number }) {
   const [editing, setEditing] = useState(false);
@@ -29,9 +30,7 @@ export function BaseCard({ base, now }: { base: BaseSummary; now: number }) {
                   <h3 className="base-name">{base.name}</h3>
                 </a>
                 <div className="base-card__actions">
-                  <button type="button" className="base-card__btn" aria-label="Click to add to starred">
-                    <AppIcon name="Star" size={16} />
-                  </button>
+                  <BaseStarButton base={base} className="base-card__btn" />
                   <BaseMoreButton className="base-card__btn" onRename={() => setEditing(true)} />
                 </div>
               </>
