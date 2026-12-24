@@ -145,8 +145,12 @@ export class BasesController {
       const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
       if (!user) return { status: 401, body: { message: 'Not logged in' } };
 
+      // airtable.com's empty Trash says "Nothing has been deleted in the past seven days.": only the last 7 days
+      // are listed (older rows stay in the database; restore still works on them by id).
+      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
       const bases = await this.prisma.base.findMany({
-        where: { deletedAt: { not: null }, workspace: { ownerId: user.id } },
+        // gte = "greater than or equal": deleted at or after that moment (and therefore not null)
+        where: { deletedAt: { gte: sevenDaysAgo }, workspace: { ownerId: user.id } },
         orderBy: { deletedAt: 'desc' },
         select: { id: true, name: true, deletedAt: true }, // select = only these columns (no JOINs needed here)
       });

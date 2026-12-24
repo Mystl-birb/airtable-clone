@@ -5893,3 +5893,41 @@ a.breadcrumb__link:focus {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+/* Restore states + empty trash, measured from the user's screenshots of airtable.com (1.5x, so ±1px):
+   - while restoring: the CircleDashed icon (Airtable's own sprite), 16px, grey rgb(97,102,112), centred in the 64px
+     box and level with the top of the title line (not the bottom like the text). It turns: speed NOT known (1s
+     linear is our choice); it stands still with reduced motion.
+   - done: "Restored", same 13px 500 as Restore, green rgb(49,97,27) (pixel colour), not clickable.
+   - nothing in the trash: "Nothing has been deleted in the past seven days." 13px/19.5px, the text colour at
+     opacity .75 (pixels 86,87,91), centred, its line ~87px below the top of the 512px box. */
+.trash-item__restore-box.is-busy {
+  align-self: flex-start;
+}
+.trash-item__spinner {
+  display: flex;
+  color: var(--app-muted);
+  animation: trash-spin 1s linear infinite;
+}
+@keyframes trash-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trash-item__spinner {
+    animation: none;
+  }
+}
+.trash-item__restored {
+  font-size: 13px;
+  line-height: 19.5px;
+  font-weight: 500;
+  color: rgb(49, 97, 27);
+}
+.trash-empty {
+  margin: 0;
+  padding-top: 87px;
+  text-align: center;
+  opacity: 0.75;
+}

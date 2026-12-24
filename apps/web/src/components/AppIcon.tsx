@@ -12,8 +12,8 @@ export type IconName =
   | 'Database' | 'Check' | 'X'
   // base ⋯ menu (lesson 22)
   | 'PencilSimple' | 'Copy' | 'ArrowRight' | 'PaintBrushHousehold'
-  // starred base (lesson 23)
-  | 'StarFill';
+  // starred base (lesson 23), Trash restore spinner (lesson 24b)
+  | 'StarFill' | 'CircleDashed';
 
 export function AppIcon({ name, size = 20, className = '' }: { name: IconName; size?: number; className?: string }) {
   return (

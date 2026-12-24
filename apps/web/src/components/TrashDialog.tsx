@@ -12,16 +12,15 @@ import { AppIcon } from './AppIcon';
 // The four help links go to airtable.com support pages: decorative here (pages we don't build)
 const HELP_LINKS = ['backups', 'base trash', 'workspace trash', 'record revision history'];
 
-// "Trash" from the account menu: every base the user deleted, newest first, each with Restore.
+// "Trash" from the account menu: every base the user deleted in the past 7 days, newest first, each with Restore.
 // Measured on airtable.com: the first link (backups) has focus when it opens; Esc closes it. Like our Create dialog,
-// the × and a click on the dim backdrop close it too. Restore takes the base out of the trash: the row leaves this
-// list and the base is back on Home (both lists refetch, see useTrash). Airtable's own result of Restore and its
-// empty trash were not captured.
+// the × and a click on the dim backdrop close it too. Restore (seen in the user's screenshots): a spinner while it
+// runs, then a green "Restored"; the row stays until the dialog closes, and the base is back on Home.
+// Nothing deleted: "Nothing has been deleted in the past seven days."
 export function TrashDialog({ user, onClose }: { user: CurrentUser; onClose: () => void }) {
   const titleId = useId();
   const firstLinkRef = useRef<HTMLAnchorElement>(null);
   const trash = useTrash();
-  const restore = useRestoreBase();
   const initial = (user.name || user.email).charAt(0).toUpperCase(); // same letter as the top-bar avatar
   const now = Date.now();
 
@@ -66,17 +65,13 @@ export function TrashDialog({ user, onClose }: { user: CurrentUser; onClose: () 
           <div className="trash-dialog__body">
             <div className="trash-dialog__scroll">
               {trash.isError && <p>{trash.error.message}</p>}
-              {trash.isSuccess && (
+              {trash.isSuccess && trash.data.length === 0 && (
+                <p className="trash-empty">Nothing has been deleted in the past seven days.</p>
+              )}
+              {trash.isSuccess && trash.data.length > 0 && (
                 <ul className="trash-list">
                   {trash.data.map((base) => (
-                    <TrashItem
-                      key={base.id}
-                      base={base}
-                      initial={initial}
-                      now={now}
-                      restoring={restore.isPending && restore.variables === base.id}
-                      onRestore={() => restore.mutate(base.id)}
-                    />
+                    <TrashItem key={base.id} base={base} initial={initial} now={now} />
                   ))}
                 </ul>
               )}
@@ -109,19 +104,10 @@ function fullDate(iso: string): string {
   });
 }
 
-function TrashItem({
-  base,
-  initial,
-  now,
-  restoring,
-  onRestore,
-}: {
-  base: TrashedBase;
-  initial: string;
-  now: number;
-  restoring: boolean;
-  onRestore: () => void;
-}) {
+// One row. It has its own useRestoreBase, so every row remembers its own state: Restore → spinner (isPending)
+// → "Restored" (isSuccess). A failed restore shows the Restore button again (isError = back to the start).
+function TrashItem({ base, initial, now }: { base: TrashedBase; initial: string; now: number }) {
+  const restore = useRestoreBase();
   const line = `You deleted a base: ${base.name}`;
   return (
     <li className="trash-item">
@@ -133,16 +119,25 @@ function TrashItem({
           <p className="trash-item__title" title={line}>
             {line}
           </p>
-          <div className="trash-item__restore-box">
-            <button
-              type="button"
-              className="trash-item__restore"
-              aria-label={`Restore base ${base.name}`}
-              disabled={restoring}
-              onClick={onRestore}
-            >
-              Restore
-            </button>
+          {/* role=status: screen readers hear "Restoring…" / "Restored" when the box changes */}
+          <div className={restore.isPending ? 'trash-item__restore-box is-busy' : 'trash-item__restore-box'} role="status">
+            {restore.isPending ? (
+              <span className="trash-item__spinner">
+                <AppIcon name="CircleDashed" size={16} />
+                <span className="visually-hidden">Restoring…</span>
+              </span>
+            ) : restore.isSuccess ? (
+              <span className="trash-item__restored">Restored</span>
+            ) : (
+              <button
+                type="button"
+                className="trash-item__restore"
+                aria-label={`Restore base ${base.name}`}
+                onClick={() => restore.mutate(base.id)}
+              >
+                Restore
+              </button>
+            )}
           </div>
         </div>
         <p className="trash-item__when" title={fullDate(base.deletedAt)}>
