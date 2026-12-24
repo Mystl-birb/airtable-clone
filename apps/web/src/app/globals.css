@@ -5751,3 +5751,145 @@ a.breadcrumb__link:focus {
 .base-row:has([aria-expanded='true']) .base-row__btn {
   opacity: 0.75;
 }
+
+/* ===== Lesson 24b: Trash dialog (account menu → Trash) =====
+   Measured on airtable.com (scratchpad del3/, 1440x900). Same backdrop / centring layer / bounceIn as the Create
+   dialog (.create-dialog__backdrop + __layer + create-dialog-bounce-in). Box 768 wide, radius 6, --elev-high, text
+   13px/19.5px. Header padding 20px 48px 20px 24px + 1px bottom border rgba(0,0,0,.05): H2 "Trash" 21px/26.25px 500,
+   then the help text 4px under it, rgb(97,102,112), with 4 blue underlined links (hover = the grey text colour,
+   Airtable's .link:hover; decorative here). × 28px circle (padding 6), 20px from the top, 16px from the right;
+   its hover was NOT captured (the Create dialog's grey is used). Body padding 24 around a 512px box that always
+   shows its scrollbar (overflow-y: scroll). List padding 0 8; each item padding 16px 0: a 24px avatar circle
+   (initial 12px/24px, 8px under the title line, 8px gap), the line "You deleted a base: {name}" 14.4px/21.6px 500
+   (ellipsis) with Restore at the right (13px 500 blue, centred in a 64px box, hover opacity .85 = .link-quiet),
+   and "17 seconds ago" at opacity .75 under it. Empty trash: NOT seen yet (the box stays empty). */
+.trash-dialog {
+  position: relative;
+  width: 768px;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: auto;
+  border-radius: 6px;
+  background-color: #fff;
+  box-shadow: var(--elev-high);
+  font-size: 13px;
+  line-height: 19.5px;
+  pointer-events: auto;
+  animation: create-dialog-bounce-in 240ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .trash-dialog {
+    animation: none;
+  }
+}
+.trash-dialog__head {
+  position: relative;
+  padding: 20px 48px 20px 24px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+}
+.trash-dialog__title {
+  margin: 0;
+  font-size: 21px;
+  line-height: 26.25px;
+  font-weight: 500;
+}
+.trash-dialog__intro {
+  margin: 4px 0 0;
+  color: var(--app-muted);
+}
+.trash-dialog__intro a {
+  color: var(--app-blue);
+  text-decoration: underline;
+}
+.trash-dialog__intro a:hover {
+  color: var(--app-muted);
+}
+.trash-dialog__close {
+  position: absolute;
+  top: 20px;
+  right: 16px;
+  display: flex;
+  padding: 6px;
+  border-radius: 50%;
+}
+.trash-dialog__close:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.trash-dialog__body {
+  padding: 24px;
+}
+.trash-dialog__scroll {
+  height: 512px;
+  overflow-x: auto;
+  overflow-y: scroll;
+}
+.trash-list {
+  margin: 0;
+  padding: 0 8px;
+  list-style: none;
+}
+.trash-item {
+  display: flex;
+  padding: 16px 0;
+}
+.trash-item__avatar {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 8px 16px 0 0; /* 8px gap + the 8px margin of Airtable's avatar wrapper */
+  border-radius: 50%;
+  background-color: var(--app-blue);
+  font-size: 12px;
+  line-height: 24px;
+  text-align: center;
+  color: #fff;
+}
+.trash-item__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.trash-item__line {
+  display: flex;
+  align-items: flex-end;
+}
+.trash-item__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 14.4px;
+  line-height: 21.6px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.trash-item__restore-box {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  width: 64px;
+}
+.trash-item__restore {
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 19.5px;
+  font-weight: 500;
+  color: var(--app-blue);
+  cursor: pointer;
+}
+.trash-item__restore:hover {
+  opacity: 0.85;
+}
+.trash-item__restore:disabled {
+  cursor: default;
+}
+.trash-item__when {
+  margin: 0;
+  overflow: hidden;
+  opacity: 0.75;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

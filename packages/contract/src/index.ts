@@ -27,6 +27,9 @@ const BaseSummary = z.object({
 });
 export type BaseSummary = z.infer<typeof BaseSummary>;
 
+// One base in the Trash dialog: just what the list shows ("You deleted a base: {name}", "17 seconds ago").
+const TrashedBase = z.object({ id: z.string(), name: z.string(), deletedAt: z.string() });
+export type TrashedBase = z.infer<typeof TrashedBase>;
 // Every API route lives here: the API implements it, the web app calls it, both type-checked.
 // Paths have no /api: NestJS adds that (setGlobalPrefix) and the web client uses baseUrl '/api'.
 export const contract = c.router({
@@ -170,6 +173,17 @@ export const contract = c.router({
         404: Message,
       },
       summary: 'Star or unstar a base (for the logged-in user)',
+    },
+    // Account menu → Trash: the user's deleted bases, most recently deleted first.
+    // /bases/trash doesn't clash with /bases/:id: there is no GET /bases/:id.
+    trash: {
+      method: 'GET',
+      path: '/bases/trash',
+      responses: {
+        200: z.array(TrashedBase),
+        401: Message,
+      },
+      summary: "The logged-in user's deleted bases (Trash)",
     },
     // ⋯ menu → Delete. A "soft" delete: the row stays, deletedAt is set, and the base leaves Home.
     // The toast's UNDO (and the Trash in lesson 24b) bring it back with restore. DELETE needs no body.
