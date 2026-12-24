@@ -5546,9 +5546,24 @@ a.breadcrumb__link:focus {
    from the list view. */
 .base-star-on {
   color: rgb(255, 186, 5);
+  /* Airtable's filled star has a thin grey edge (user's screenshot: one grey pixel ~rgb(200,202,205) around the
+     yellow at 1.5x). Its CSS has no stroke rule, so the values are matched from pixels: a centred outline in the
+     text colour at .35, 0.67px wide (in the icon's 16-unit viewBox, so it scales with the icon). */
+  stroke: rgb(29, 31, 37);
+  stroke-opacity: 0.35;
+  stroke-width: 0.67px;
 }
 .base-card .base-card__btn.is-starred {
   opacity: 1;
+}
+/* At rest (no hover, no focus inside, no open menu) the hidden ⋯ takes no room, so a starred card's ★ sits in the
+   ⋯ slot, 16px from the card's right edge, like airtable.com (user's screenshot). The ⋯ stays in the tab order:
+   focusing the ★ or the ⋯ makes the card :focus-within, which puts it back in the row. */
+.base-card:not(:hover):not(:focus-within):not(:has([aria-expanded='true'])) .base-card__btn:not(.is-starred) {
+  position: absolute;
+  top: 0;
+  right: 0; /* tucked under the actions box's right edge, so it can't stick out of the card */
+  pointer-events: none;
 }
 .base-row .base-row__btn.is-starred {
   opacity: 1;
@@ -5930,4 +5945,250 @@ a.breadcrumb__link:focus {
   padding-top: 87px;
   text-align: center;
   opacity: 0.75;
+}
+
+/* ===== Lesson 25: Home search (top-bar pill → search box) =====
+   Measured on airtable.com (scratchpad search/, 1440x900). The pill gets a 2px blue ring when focused by keyboard
+   (after Esc closes the box). Click or Ctrl+K opens a floating box: 10px from the top, centred, 640 wide, radius 6,
+   --elev-high, no dimmed backdrop, a visually hidden H1 "Search". Head: padding 12px 16px 12px 32px, 1px bottom
+   border rgba(0,0,0,.1), a 32px MagnifyingGlass and the input (17px/18px, 48px tall, padding 8, 8px gap,
+   placeholder "Search..." grey). Body (max 560px, scrolls): "Recently opened" (13px/19.5 grey, margin-top 4,
+   padding 16px 24px 12px) or, once typing, a "Show all types ⌄" filter in the same place (opacity .75, decorative).
+   Results: listbox padding-left 12, rows 64px (padding 12px 16px 12px 12px, radius 3): 40px base icon (radius 10,
+   17px letters), 8px gap, name 13px/19.5 500 + "• Base" grey 4px after it, workspace 11px/16.5 grey; at the right
+   "Last opened …" 11px/16.5 grey at opacity .5 (16px gap, max a third of the row). The highlighted row
+   (↑/↓, first one when it opens) = rgba(0,0,0,.05) + an inset 1px rgb(145,149,156) ring; the mouse does not move
+   the highlight. Hover shows a 12px star button (padding 4, opacity .5) after "Base". The list area reserves the
+   scrollbar's width on the right (15.3px on Windows) and has 12px under the last row. No match: "No matching
+   results" 13px/19.5, padding 16px 24px. Foot: 1px top border, padding 16px 24px, "Press CTRL K any time to search"
+   rgb(145,149,156) with two keycaps (11px/16px capitals, padding 0 2, radius 3, white, opacity .75, 1px apart,
+   6px around the pair).
+   OURS (not on airtable.com, which filters in the browser): skeleton rows while the first server answer for a
+   search is on its way (tutor requirement). */
+.app-search:focus {
+  outline: none;
+}
+.app-search:focus-visible {
+  outline: 2px solid var(--app-blue);
+}
+.search-dialog {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  z-index: 1000; /* Airtable: 11; ours must clear our own top bar (z 20) and stay under menus */
+  width: 640px;
+  max-width: 100%;
+  overflow: hidden auto;
+  transform: translateX(-50%);
+  border-radius: 6px;
+  background-color: #fff;
+  box-shadow: var(--elev-high);
+  font-size: 13px;
+  line-height: 18px;
+  word-break: break-word;
+}
+.search-dialog__head {
+  display: flex;
+  align-items: center;
+  padding: 12px 16px 12px 32px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+}
+.search-dialog__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 48px;
+  margin-left: 8px;
+  padding: 8px;
+  border: none;
+  border-radius: 2px;
+  background: transparent;
+  font-family: inherit;
+  font-size: 17px;
+  line-height: 18px;
+  color: var(--app-text);
+}
+.search-dialog__input:focus {
+  outline: none;
+}
+.search-dialog__input::placeholder {
+  color: var(--app-muted);
+}
+.search-dialog__body {
+  display: flex;
+  flex-direction: column;
+  max-height: 560px;
+  overflow: auto;
+  border-radius: 0 0 6px 6px;
+}
+.search-dialog__heading {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 4px 0 0;
+  padding: 16px 24px 12px;
+  font-size: 13px;
+  line-height: 19.5px;
+  font-weight: 400;
+  color: var(--app-muted);
+}
+.search-dialog__filter {
+  display: flex;
+  align-items: center;
+  border-radius: 3px;
+  opacity: 0.75;
+  font-size: 13px;
+  line-height: 19.5px;
+  color: var(--app-muted);
+}
+.search-dialog__filter span {
+  margin-right: 4px;
+  color: var(--app-text);
+}
+.search-results {
+  padding-left: 12px;
+}
+.search-results__scroll {
+  padding-bottom: 12px;
+  overflow: auto;
+  scrollbar-gutter: stable; /* Airtable's rows stop 15.3px before the edge: the scrollbar's place */
+}
+.search-option {
+  display: flex;
+  align-items: center;
+  height: 64px;
+  padding: 12px 16px 12px 12px;
+  border-radius: 3px;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.search-option.is-active {
+  background-color: rgba(0, 0, 0, 0.05);
+  box-shadow: rgb(145, 149, 156) 0 0 0 1px inset;
+}
+.search-option__main {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+}
+.base-icon--search {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  font-size: 17px;
+  line-height: 18px;
+}
+.search-option__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  margin-left: 8px;
+}
+.search-option__line {
+  display: flex;
+  align-items: center;
+}
+.search-option__name {
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 19.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.search-option__type {
+  flex: none;
+  margin-left: 4px;
+  font-size: 13px;
+  line-height: 19.5px;
+  color: var(--app-muted);
+}
+.search-option__star {
+  flex: none;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  margin-left: 8px;
+  padding: 4px;
+  border-radius: 3px;
+  opacity: 0.5;
+}
+.search-option:hover .search-option__star {
+  display: flex;
+}
+.search-option__workspace,
+.search-option__opened {
+  margin: 0;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 16.5px;
+  color: var(--app-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.search-option__opened {
+  flex: none;
+  max-width: 33.3333%;
+  margin-left: 16px;
+  opacity: 0.5;
+  text-align: right;
+}
+.search-skeleton {
+  display: flex;
+  align-items: center;
+  height: 64px;
+  padding: 12px 16px 12px 12px;
+}
+.search-skeleton__icon {
+  flex: none;
+  border-radius: 10px;
+}
+.search-skeleton__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  margin-left: 8px;
+}
+.search-dialog__empty {
+  margin: 0;
+  padding: 16px 24px;
+  font-size: 13px;
+  line-height: 19.5px;
+}
+.search-dialog__foot {
+  display: flex;
+  align-items: center;
+  padding: 16px 24px;
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+  font-size: 13px;
+  line-height: 19.5px;
+  color: rgb(145, 149, 156);
+}
+.search-dialog__foot p {
+  margin: 0; /* the text is a <p> inside the flex row, so the spaces around the keycaps survive */
+}
+.search-dialog__keys {
+  display: inline-block;
+  margin: 0 6px;
+}
+.search-dialog__keys kbd {
+  display: inline-block;
+  min-width: 14px;
+  height: 16px;
+  margin: 0 1px;
+  padding: 0 2px;
+  border-radius: 3px;
+  background-color: #fff;
+  opacity: 0.75;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+  text-transform: uppercase;
 }

@@ -35,6 +35,14 @@ function toSummary(base: BaseWithExtras): BaseSummary {
   };
 }
 
+// "untit ba" → "untit:* & ba:*" (a to_tsquery string): every typed word must be the START of a word in the name
+// (":*" = prefix match, "&" = AND). Only letters and digits are kept, so characters that mean something to
+// to_tsquery (& | ! ( ) : * ') can never break the query. Lowercase like the 'simple' config. Max 10 words.
+function toPrefixQuery(q: string): string {
+  const words = q.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(0, 10);
+  return words.map((w) => `${w}:*`).join(' & ');
+}
+
 // /api/bases/* routes. A base in the trash has deletedAt set (lesson 24): every route except restore
 // only sees bases with deletedAt: null, so a trashed base is gone from Home, can't be renamed or starred.
 @Controller()
@@ -159,6 +167,40 @@ export class BasesController {
         // deletedAt is typed Date | null, but the WHERE above only lets rows with a date through, so `!` is safe
         body: bases.map((b) => ({ id: b.id, name: b.name, deletedAt: b.deletedAt!.toISOString() })),
       };
+    });
+  }
+
+    // GET /api/bases/search?q=untit: the top-bar search (lesson 25), Postgres full-text search.
+  // Base."searchVector" is a generated tsvector column with a GIN index (migration 20261224160000).
+  @TsRestHandler(contract.bases.search)
+  search(@Req() req: Request) {
+    return tsRestHandler(contract.bases.search, async ({ query }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+
+      const tsQuery = toPrefixQuery(query.q);
+      if (!tsQuery) return { status: 200, body: [] }; // only punctuation typed: nothing can match
+
+      // Prisma's query builder has no full-text operators, so this one query is raw SQL. $queryRaw with a
+      // tagged template sends ${...} as PARAMETERS ($1, $2), never pasted into the SQL text: no SQL injection.
+      // Step 1: which bases match, best first (ts_rank), ties broken by "opened most recently".
+      const hits = await this.prisma.$queryRaw<{ id: string }[]>`
+        SELECT b."id"
+        FROM "Base" b
+        JOIN "Workspace" w ON w."id" = b."workspaceId"
+        WHERE w."ownerId" = ${user.id}
+          AND b."deletedAt" IS NULL
+          AND b."searchVector" @@ to_tsquery('simple', ${tsQuery})
+        ORDER BY ts_rank(b."searchVector", to_tsquery('simple', ${tsQuery})) DESC, b."lastOpenedAt" DESC
+        LIMIT 20`;
+      if (hits.length === 0) return { status: 200, body: [] };
+
+      // Step 2: load those bases the normal way (workspace name + this user's star), then put them back in
+      // the rank order: findMany with "id IN (...)" returns rows in any order.
+      const ids = hits.map((h) => h.id);
+      const bases = await this.prisma.base.findMany({ where: { id: { in: ids } }, include: summaryInclude(user.id) });
+      bases.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+      return { status: 200, body: bases.map(toSummary) };
     });
   }
   // DELETE /api/bases/:id: move a base to the trash ("soft delete": set deletedAt, keep the row)

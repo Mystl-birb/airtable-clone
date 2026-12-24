@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { CurrentUser } from '@/lib/session';
 import { AppIcon } from './AppIcon';
 import { AccountMenu } from './AccountMenu';
+import { TopBarSearch } from './TopBarSearch';
 
 type Props = { user: CurrentUser; collapsed: boolean; onToggleSidebar: () => void };
 
@@ -26,11 +27,7 @@ export function AppTopBar({ user, collapsed, onToggleSidebar }: Props) {
           </Link>
         </div>
 
-        <button type="button" className="app-search">
-          <AppIcon name="MagnifyingGlass" size={16} />
-          <span className="app-search__text">Search...</span>
-          <span className="app-search__keys">ctrl K</span>
-        </button>
+        <TopBarSearch />
 
         <div className="app-topbar__right">
           <button type="button" className="app-topbar__pill">

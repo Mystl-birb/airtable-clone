@@ -49,7 +49,7 @@ Every colour, size and hover state is measured from airtable.com with Playwright
 - [x] 22. Rename a base
 - [x] 23. Star a base
 - [x] 24. Delete a base
-- [ ] 25. Home search (live results dropdown, full-text search)
+- [x] 25. Home search (live results dropdown, full-text search)
 
 ### Phase 3: inside a base
 
