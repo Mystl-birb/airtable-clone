@@ -9,7 +9,7 @@ export type IconName =
   | 'User' | 'Users' | 'Translate' | 'Palette' | 'EnvelopeSimple' | 'UpsellStar' | 'Link' | 'Wrench'
   | 'Trash' | 'SignOut' | 'AirtablePlusFill'
   // base cards + filter menu (lesson 20)
-  | 'Database' | 'Check';
+  | 'Database' | 'Check'| 'X';
 
 export function AppIcon({ name, size = 20, className = '' }: { name: IconName; size?: number; className?: string }) {
   return (
