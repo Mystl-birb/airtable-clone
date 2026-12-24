@@ -5,17 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { browserApi } from '../lib/api';
 import { looksLikeEmail } from '../lib/email';
+import { AuthProviders } from './AuthProviders';
 
-type Provider = { name: string; icon?: string; iconHeight?: number };
-
-// Decorative until lesson 16 (Google). Same buttons as /signup, but airtable.com/login says "Apple ID".
-const PROVIDERS: Provider[] = [
-  { name: 'Single Sign On' },
-  { name: 'Google', icon: '/auth/google.svg' },
-  { name: 'Apple ID', icon: '/auth/apple.svg', iconHeight: 56 },
-  { name: 'ChatGPT', icon: '/auth/chatgpt.svg' },
-  { name: 'Claude', icon: '/auth/claude.svg' },
-];
 
 // Login step 1: email, then Continue. Continue asks the API whether the email has an account:
 // yes → /login?email=… (password step), no → sign-up step 2, exactly like airtable.com.
@@ -82,22 +73,7 @@ export function LoginEmailStep() {
         <p>or</p>
       </div>
 
-      <div className="login-providers">
-        {PROVIDERS.map((provider) => (
-          <button key={provider.name} type="button" className="auth-provider">
-            <span className="auth-provider__inner">
-              {provider.icon && (
-                <span className="auth-provider__icon">
-                  <img src={provider.icon} width={16} height={provider.iconHeight ?? 16} alt="" />
-                </span>
-              )}
-              <p className="auth-provider__text">
-                Continue with <strong>{provider.name}</strong>
-              </p>
-            </span>
-          </button>
-        ))}
-      </div>
+    <AuthProviders className="login-providers" appleName="Apple ID" />
     </>
   );
 }
