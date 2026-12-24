@@ -127,5 +127,17 @@ export const contract = c.router({
       },
       summary: "The logged-in user's bases (Home page)",
     },
+    // "Build an app on your own": a new empty base called "Untitled Base" (airtable.com's default name),
+    // in the user's first workspace. Same path as list, different method: REST style.
+    create: {
+      method: 'POST',
+      path: '/bases',
+      body: z.object({}),
+      responses: {
+        201: BaseSummary,
+        401: Message,
+      },
+      summary: 'Create a new empty base',
+    },
   },
 });

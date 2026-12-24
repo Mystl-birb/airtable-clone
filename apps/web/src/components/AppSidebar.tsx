@@ -1,15 +1,23 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { AppIcon } from './AppIcon';
+import { CreateBaseDialog } from './CreateBaseDialog';
 
 // The 300px sidebar. Collapsed (by the burger in the top bar) it becomes a 47px rail of icons; hovering the
-// rail slides the full panel back over the page. All of that is CSS. The only state here: are Starred /
-// Workspaces folded open? Starred, Shared, Workspaces and the extras link nowhere yet (decorative).
+// rail slides the full panel back over the page. All of that is CSS. State here: are Starred / Workspaces folded
+// open, and is the Create dialog open? Starred, Shared, Workspaces and the extras link nowhere yet (decorative).
 export function AppSidebar() {
   const [starredOpen, setStarredOpen] = useState(true);
   const [workspacesOpen, setWorkspacesOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const createButtonRef = useRef<HTMLButtonElement>(null);
+
+  function closeCreate() {
+    setCreateOpen(false);
+    createButtonRef.current?.focus(); // keyboard users land back where they were
+  }
 
   return (
     <aside className="app-sidebar">
@@ -91,7 +99,7 @@ export function AppSidebar() {
                   </button>
                 </div>
               </div>
-              {/* the workspace list comes with bases (lesson 20); folding only turns the chevron for now */}
+              {/* the workspace list comes later; folding only turns the chevron for now */}
             </li>
           </ul>
 
@@ -102,11 +110,25 @@ export function AppSidebar() {
               <li><button type="button" className="app-nav__extra"><AppIcon name="BookOpen" size={16} /><span>Templates and apps</span></button></li>
               <li><a className="app-nav__extra" href="#"><AppIcon name="ShoppingBagOpen" size={16} /><span>Marketplace</span></a></li>
               <li><button type="button" className="app-nav__extra"><AppIcon name="UploadSimple" size={16} /><span>Import</span></button></li>
-              <li><button type="button" className="app-create"><AppIcon name="Plus" size={16} /><span>Create</span></button></li>
+              <li>
+                <button
+                  ref={createButtonRef}
+                  type="button"
+                  className="app-create"
+                  aria-haspopup="dialog"
+                  aria-expanded={createOpen}
+                  onClick={() => setCreateOpen(true)}
+                >
+                  <AppIcon name="Plus" size={16} />
+                  <span>Create</span>
+                </button>
+              </li>
             </ul>
           </div>
         </nav>
       </div>
+
+      {createOpen && <CreateBaseDialog onClose={closeCreate} />}
     </aside>
   );
 }
