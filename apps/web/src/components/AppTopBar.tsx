@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import type { CurrentUser } from '@/lib/session';
 import { AppIcon } from './AppIcon';
+import { AccountMenu } from './AccountMenu';
 
 type Props = { user: CurrentUser; collapsed: boolean; onToggleSidebar: () => void };
 
-// 56px bar: burger + logo | search (centred) | What's new, Help, bell, avatar.
-// Search is lesson 25, the account menu (with Log out) lesson 19: decorative for now.
+// 56px bar: burger + logo | search (centred) | What's new, Help, bell, avatar menu.
+// Search is lesson 25; What's new, Help and the bell are decorative.
 export function AppTopBar({ user, collapsed, onToggleSidebar }: Props) {
-  const initial = (user.name || user.email).charAt(0).toUpperCase();
   return (
     <header className="app-topbar">
       <nav className="app-topbar__nav">
@@ -46,9 +46,7 @@ export function AppTopBar({ user, collapsed, onToggleSidebar }: Props) {
               <AppIcon name="Bell" size={16} />
             </span>
           </button>
-          <button type="button" className="app-avatar" aria-label="Account">
-            <span className="app-avatar__icon">{initial}</span>
-          </button>
+          <AccountMenu user={user} />
         </div>
       </nav>
     </header>

@@ -1,54 +1,45 @@
-import Link from 'next/link';
-import type { CurrentUser } from '@/lib/session';
-import { AppIcon } from './AppIcon';
-import { AccountMenu } from './AccountMenu';
+import { Fragment } from 'react';
 
-type Props = { user: CurrentUser; collapsed: boolean; onToggleSidebar: () => void };
+type Provider = { name: string; icon?: string; iconHeight?: number; href?: string };
 
-// 56px bar: burger + logo | search (centred) | What's new, Help, bell, avatar menu.
-// Search is lesson 25; What's new, Help and the bell are decorative.
-export function AppTopBar({ user, collapsed, onToggleSidebar }: Props) {
+// The "Continue with …" buttons on /signup and /login. Only Google works (lesson 16): like airtable.com
+// (<form action="/auth/googleLogin" method="get">) it's a tiny GET form, so a click is a plain page
+// navigation to our API, which redirects on to Google. No JavaScript, no fetch. The rest are decorative.
+// No hooks, so this works inside client components and server components alike.
+export function AuthProviders({ className, appleName }: { className: string; appleName: string }) {
+  const providers: Provider[] = [
+    { name: 'Single Sign On' },
+    { name: 'Google', icon: '/auth/google.svg', href: '/api/auth/google' },
+    { name: appleName, icon: '/auth/apple.svg', iconHeight: 56 }, // "Apple" on /signup, "Apple ID" on /login
+    { name: 'ChatGPT', icon: '/auth/chatgpt.svg' },
+    { name: 'Claude', icon: '/auth/claude.svg' },
+  ];
+
   return (
-    <header className="app-topbar">
-      <nav className="app-topbar__nav">
-        <div className="app-topbar__left">
-          <button
-            type="button"
-            className="app-topbar__burger"
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            onClick={onToggleSidebar}
-          >
-            <AppIcon name="List" />
-          </button>
-          <Link className="app-topbar__logo" href="/" aria-label="Airtable home">
-            {/* eslint-disable-next-line @next/next/no-img-element -- a small SVG, nothing for next/image to do */}
-            <img src="/app/logo.svg" alt="" />
-          </Link>
-        </div>
-
-        <button type="button" className="app-search">
-          <AppIcon name="MagnifyingGlass" size={16} />
-          <span className="app-search__text">Search...</span>
-          <span className="app-search__keys">ctrl K</span>
-        </button>
-
-        <div className="app-topbar__right">
-          <button type="button" className="app-topbar__pill">
-            <AppIcon name="Gift" size={16} />
-            <span>What&apos;s new</span>
-          </button>
-          <button type="button" className="app-topbar__pill app-topbar__pill--help">
-            <AppIcon name="Question" size={16} />
-            <span>Help</span>
-          </button>
-          <button type="button" className="app-bell" aria-label="No unseen notifications">
-            <span className="app-bell__circle">
-              <AppIcon name="Bell" size={16} />
+    <div className={className}>
+      {providers.map((provider) => {
+        const button = (
+          <button type={provider.href ? 'submit' : 'button'} className="auth-provider">
+            <span className="auth-provider__inner">
+              {provider.icon && (
+                <span className="auth-provider__icon">
+                  <img src={provider.icon} width={16} height={provider.iconHeight ?? 16} alt="" />
+                </span>
+              )}
+              <p className="auth-provider__text">
+                Continue with <strong>{provider.name}</strong>
+              </p>
             </span>
           </button>
-          <AccountMenu user={user} />
-        </div>
-      </nav>
-    </header>
+        );
+        return provider.href ? (
+          <form key={provider.name} action={provider.href} method="get">
+            {button}
+          </form>
+        ) : (
+          <Fragment key={provider.name}>{button}</Fragment>
+        );
+      })}
+    </div>
   );
 }
