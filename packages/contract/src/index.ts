@@ -255,6 +255,20 @@ export const contract = c.router({
       },
       summary: 'Restore a base from the trash',
     },
+    // Opening the base page (lesson 28) sets lastOpenedAt to now: Home then says "Opened just now" and sorts it
+    // first. POST because it is an action with a side effect (a GET must never change data).
+    open: {
+      method: 'POST',
+      path: '/bases/:id/open',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({}),
+      responses: {
+        200: BaseSummary,
+        401: Message,
+        404: Message,
+      },
+      summary: 'Mark a base as opened just now',
+    },
     // The base page (lesson 28): one base + its tables. 404 if it is someone else's or in the trash.
     get: {
       method: 'GET',

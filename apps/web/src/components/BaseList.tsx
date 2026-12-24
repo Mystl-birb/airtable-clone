@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Link from 'next/link';
 import type { BaseSummary } from '@airtable/contract';
 import { timeAgo } from '@/lib/timeAgo';
 import { BaseIcon } from './BaseIcon';
@@ -54,9 +55,9 @@ function BaseRow({ base, now, onDelete }: { base: BaseSummary; now: number; onDe
                 <BaseNameInput base={base} onDone={() => setEditing(false)} />
               ) : (
                 <>
-                  <a className="base-row__link" href="#">
+                  <Link className="base-row__link" href={`/base/${base.id}`}>
                     <h3 className="base-name">{base.name}</h3>
-                  </a>
+                  </Link>
                   <span className="base-row__open">Open data</span>
                   {/* starred: the box joins the row's flow so the star can stay visible (airtable.com) */}
                   <div className={starred ? 'base-row__actions is-starred' : 'base-row__actions'}>

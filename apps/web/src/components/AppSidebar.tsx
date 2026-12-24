@@ -78,11 +78,11 @@ export function AppSidebar() {
                 starred.length > 0 ? (
                   <div className="app-starred-list" role="region" aria-label="Starred">
                     {starred.map((base) => (
-                      // the base page comes in lesson 28; until then the link goes nowhere
-                      <a key={base.id} className="app-nav__link" href="#" aria-label={base.name}>
+                      
+                      <Link key={base.id} className="app-nav__link" href={`/base/${base.id}`} aria-label={base.name}>
                         <BaseIcon name={base.name} color={base.color} nav />
                         <span className="app-starred-item__name">{base.name}</span>
-                      </a>
+                      </Link>
                     ))}
                   </div>
                 ) : (

@@ -6192,3 +6192,446 @@ a.breadcrumb__link:focus {
   text-align: center;
   text-transform: uppercase;
 }
+
+/* ---------- Lesson 28: base page header (/base/{id}) ----------
+   Measured on airtable.com at 1440 (headed, the user logged in and opened their own Untitled Base; scratchpad base/ +
+   base2/). The page = a 56px rail on the left + a column with the 56px top bar (lesson 29 adds the table bar under it).
+   .base-app also has the class .app (colours, shadows, font, button reset); only the direction changes here.
+   Skipped: the "Trial: N days left" pill (promo), the onboarding popover, Omni's animated hover menu.
+   NOT measured (ours): the loading skeletons, the not-found message, the tooltip under "Base history" (Airtable's
+   tooltip look and its 8px gap are from the rail), hover looks inside the settings popover, the name input's look
+   when it does not have focus (captured only while focused). */
+.base-app {
+  flex-direction: row;
+}
+.base-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  background-color: #fff;
+}
+
+/* Rail: 56 wide (border included), padding 16 8, top group (mark + Omni, gap 16) and bottom group (gap 12),
+   pushed apart with space-between. */
+.base-rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 56px;
+  height: 100%;
+  padding: 16px 8px;
+  border-right: 1px solid var(--app-border);
+  background-color: #fff;
+}
+.base-rail__top {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.base-rail__bottom {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+}
+
+/* "Back to home": the 24x20.4 mark in rgb(29,31,37). Hover: the mark scales to .7 while a white circle with a 12px
+   left arrow fades in over it (both .085s ease-in, Airtable's "animate"). Keyboard focus shows the same. */
+.base-rail__home {
+  position: relative;
+  display: flex;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--app-text);
+}
+.base-rail__mark {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.085s ease-in;
+}
+.base-rail__back {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background-color: #fff;
+  opacity: 0;
+  transition: opacity 0.085s ease-in;
+}
+.base-rail__home:hover .base-rail__mark,
+.base-rail__home:focus-visible .base-rail__mark {
+  transform: scale(0.7);
+}
+.base-rail__home:hover .base-rail__back,
+.base-rail__home:focus-visible .base-rail__back {
+  opacity: 1;
+}
+.base-rail__omni {
+  display: flex;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+}
+.base-rail__omni img {
+  display: block;
+}
+/* Canvas, Help, AI credits, bell: 28px circles with a 16px icon */
+.base-rail__btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--app-text);
+}
+.base-rail__btn:hover {
+  background-color: rgb(229, 233, 240);
+}
+.base-rail__btn--canvas:hover {
+  background-color: rgba(0, 0, 0, 0.05); /* Canvas is a different Airtable button: its hover is lighter */
+}
+.base-rail__avatar {
+  margin-left: 0; /* .app-avatar has 8px for the Home top bar; Airtable cancels it here (ml1 inside mln1) */
+}
+.base-rail a:focus-visible,
+.base-rail button:focus-visible {
+  outline: 2px solid var(--app-blue);
+}
+
+/* Tooltips (rail + Base history). Airtable's tooltip style is not in its saved CSS, so this is matched from the
+   "Back to home" screenshot: an 82x24 box in rgb(49,53,62) (the signup tooltip's colour), 8px right of the link,
+   vertically centred, no arrow; white text 66px wide with an 8px cap height = 11px (padding 4 8, line-height 16).
+   Radius 3 and the 200ms delay are copied from the signup tooltip (lesson 14). */
+.has-tip {
+  position: relative;
+}
+.rail-tip {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 8px);
+  z-index: 10;
+  padding: 4px 8px;
+  border-radius: 3px;
+  background-color: rgb(49, 53, 62);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 400;
+  color: #fff;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition: opacity 120ms, visibility 120ms;
+}
+.rail-tip--below {
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+.has-tip:hover .rail-tip,
+.has-tip:focus-visible .rail-tip {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 200ms;
+}
+
+/* Top bar: 56px + a 1px bottom border, 3 equal grid columns with an 8px gap (456px each at 1440) */
+.base-topbar {
+  position: relative;
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 8px;
+  box-sizing: content-box;
+  height: 56px;
+  border-bottom: 1px solid var(--app-border);
+  background-color: #fff;
+}
+.base-topbar__left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-left: 16px;
+  overflow: hidden;
+}
+/* 32px square in the base colour (.base-color--*), radius 6, the mark in white at .95 */
+.base-topbar__icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--app-border);
+  border-radius: 6px;
+  color: hsla(0, 0%, 100%, 0.95);
+}
+/* The name: 17px/24px Inter Display 675, -0.16px letter spacing, cut with … when too long. No hover change. */
+.base-topbar__name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border-radius: 3px;
+  color: var(--app-text);
+}
+.base-topbar__title {
+  overflow: hidden;
+  font-family: 'Inter Display', var(--font-app);
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 675;
+  letter-spacing: -0.16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.base-topbar__name .app-icon {
+  margin-left: 4px;
+}
+.base-topbar__name:focus-visible {
+  outline: 2px solid var(--app-blue); /* seen after Esc closes the settings popover */
+}
+
+/* Tabs: centred, gap 16, labels 13px/19.5px 500 with 16px above and below. The current tab is dark and has a 2px
+   line in the base colour at the bottom (top 55); the others are grey, dark on hover, line 0px tall (top 57). */
+.base-topbar__tabs {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 16px;
+  margin: 0;
+  padding: 0 8px;
+  list-style: none;
+}
+.base-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  border-radius: 3px;
+  color: var(--app-muted);
+  text-decoration: none;
+}
+.base-tab:hover,
+.base-tab.is-active {
+  color: var(--app-text);
+}
+.base-tab:focus-visible {
+  outline: 2px solid var(--app-blue);
+}
+.base-tab__label {
+  padding: 16px 0;
+  font-size: 13px;
+  line-height: 19.5px;
+  font-weight: 500;
+}
+.base-tab__line {
+  position: absolute;
+  top: 57px;
+  right: 0;
+  left: 0;
+  height: 0;
+  transition: all 0.085s ease-in;
+}
+.base-tab.is-active .base-tab__line {
+  top: 55px;
+  height: 2px;
+}
+
+/* Right: Base history (28 circle) · Launch · Copy link · Share, gap 8, 16px from the edge */
+.base-topbar__right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-right: 16px;
+}
+.base-topbar__history {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+}
+.base-topbar__history:hover {
+  background-color: rgb(229, 233, 240);
+}
+/* White buttons with the low shadow; hover = the stronger low shadow */
+.base-topbar__launch,
+.base-topbar__copy {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  border-radius: 6px;
+  background-color: #fff;
+  box-shadow: var(--elev-low);
+}
+.base-topbar__launch {
+  padding: 0 8px;
+  font-size: 13px;
+  line-height: 22px;
+}
+.base-topbar__launch .app-icon {
+  margin-right: 4px;
+}
+.base-topbar__launch span {
+  transform: translateY(-0.5px); /* Airtable nudges the label up half a pixel */
+}
+.base-topbar__copy {
+  width: 28px;
+}
+/* Share: the base colour (.base-color--*), white 13px/19.5px 500 */
+.base-topbar__share {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 6px;
+  box-shadow: var(--elev-low);
+  font-size: 13px;
+  line-height: 19.5px;
+  font-weight: 500;
+  color: #fff;
+}
+.base-topbar__launch:hover,
+.base-topbar__copy:hover,
+.base-topbar__share:hover {
+  box-shadow: var(--elev-low-hover);
+}
+.base-topbar__right button:focus-visible {
+  outline: 2px solid var(--app-blue);
+}
+
+/* "Base settings" (click the name): fixed at 62,64, 400 wide, padding 16, radius 6, shadow 0 4px 16px .25, z 5 */
+.base-settings {
+  position: fixed;
+  top: 64px;
+  left: 62px;
+  z-index: 5;
+  width: 400px;
+  max-height: calc(100vh - 80px); /* ours: Airtable's overflow-y auto needs a limit to ever scroll */
+  overflow-y: auto;
+  padding: 16px;
+  border-radius: 6px;
+  background-color: #fff;
+  box-shadow: rgba(0, 0, 0, 0.25) 0 4px 16px 0;
+}
+.base-settings__head {
+  display: flex;
+  align-items: center;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--app-border);
+}
+/* Name input: 44px, padding 8, radius 3, grey, 21px text; while focused a 2px inset light-blue ring */
+.base-settings__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;
+  padding: 8px;
+  border: 0;
+  border-radius: 3px;
+  background-color: rgb(242, 244, 248);
+  font: inherit;
+  font-size: 21px;
+  line-height: 18px;
+  color: var(--app-text);
+  text-overflow: ellipsis;
+  outline: none;
+}
+.base-settings__name:focus {
+  box-shadow: rgb(160, 198, 255) 0 0 0 2px inset;
+}
+.base-settings__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-left: 8px;
+}
+.base-settings__btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+/* Sections: Appearance (folded, bottom border) and Base guide (open) */
+.base-settings__section {
+  margin-top: 16px;
+  padding: 4px;
+}
+.base-settings__section--appearance {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--app-border);
+}
+.base-settings__toggle {
+  display: inline-flex;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+}
+.base-settings__toggle .app-icon {
+  transition: transform 0.085s ease-in;
+}
+.base-settings__toggle[aria-expanded='false'] .app-icon {
+  transform: rotate(-90deg); /* folded = the chevron points right */
+}
+.base-settings__heading {
+  margin-left: 4px;
+  font-size: 17px;
+  line-height: 18px;
+  font-weight: 500;
+}
+/* The guide text sits 16px under the heading and 8px further left than it (Airtable: mt2 + mtn1 mln1) */
+.base-settings__guide-box {
+  width: calc(100% + 8px);
+  margin: 8px 0 0 -8px;
+}
+.base-settings__guide {
+  display: block;
+  width: 100%;
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 20.8px;
+  color: var(--app-muted);
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+.base-settings button:focus-visible {
+  outline: 2px solid var(--app-blue);
+}
+
+/* Not found / could not load (our own design: airtable.com's not measured) */
+.base-missing {
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--app-muted);
+}
+.base-missing p {
+  margin: 0 0 12px;
+}
+.base-missing a {
+  color: var(--app-blue);
+}
