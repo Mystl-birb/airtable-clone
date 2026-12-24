@@ -1,7 +1,8 @@
 import { AppIcon, type IconName } from '@/components/AppIcon';
 import { HomeBases } from '@/components/HomeBases';
+import { CreateBlankBaseButton } from '@/components/CreateBlankBaseButton';
 
-// The four "Start" cards at the top of airtable.com's Home. Decorative for now (lesson 21 builds Create).
+// The four "Start" cards at the top of airtable.com's Home. Only "Build an app on your own" works (lesson 21).
 const START_CARDS: { icon: IconName; tone: string; title: string; text: string }[] = [
   { icon: 'Omni', tone: 'omni', title: 'Start with Omni', text: 'Use AI to build a custom app tailored to your workflow' },
   { icon: 'GridFour', tone: 'templates', title: 'Start with templates', text: 'Select a template to get started and customize as you go.' },
@@ -23,7 +24,11 @@ export default function HomePage() {
                 <AppIcon name={card.icon} size={20} className={`home-card__icon--${card.tone}`} />
                 <h2 className="home-card__title">
                   {/* the button's ::after stretches over the whole card, so the card is one big click target */}
-                  <button type="button" className="home-card__link">{card.title}</button>
+                  {card.tone === 'app' ? (
+                    <CreateBlankBaseButton>{card.title}</CreateBlankBaseButton>
+                  ) : (
+                    <button type="button" className="home-card__link">{card.title}</button>
+                  )}
                 </h2>
               </div>
               <p className="home-card__text">{card.text}</p>

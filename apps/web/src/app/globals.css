@@ -4702,6 +4702,14 @@ a.breadcrumb__link:focus {
   line-height: 22px;
   color: #fff;
 }
+/* User requests (2026-12-24): icon 1px higher, label 0.5px higher (Airtable's own label shift) */
+.app-create > * {
+  position: relative;
+  top: -1px;
+}
+.app-create > span {
+  top: -0.5px;
+}
 
 /* Main area: light grey, scrolls on its own. Content padding 32px 48px, max 1920px wide. */
 .app-main {
@@ -5295,4 +5303,164 @@ a.breadcrumb__link:focus {
 }
 .filter-menu__item .app-icon {
   margin-left: 8px;
+}
+
+/* ===== Lesson 21: "How do you want to start?" (Create) dialog =====
+   Measured on airtable.com after the user clicked Create. Backdrop rgba(0,0,0,.25); the dialog is centred in a
+   32px-padded fixed layer, 752px wide, radius 12, --elev-low-hover, bounceIn 240ms (off with reduced motion).
+   Esc and a click on the backdrop close it; the first option has focus when it opens. */
+.create-dialog__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background-color: rgba(0, 0, 0, 0.25);
+}
+.create-dialog__layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1001;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  pointer-events: none; /* clicks around the dialog fall through to the backdrop */
+}
+.create-dialog {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 752px;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+  background-color: #fff;
+  box-shadow: var(--elev-low-hover);
+  pointer-events: auto;
+  animation: create-dialog-bounce-in 240ms;
+}
+/* Airtable's bounceIn keyframes */
+@keyframes create-dialog-bounce-in {
+  0%,
+  50%,
+  100% {
+    animation-timing-function: cubic-bezier(0.215, 0.61, 0.355, 1);
+  }
+  0% {
+    opacity: 0.9;
+    transform: scale3d(0.98, 0.98, 0.98);
+  }
+  70% {
+    opacity: 1;
+    transform: scale3d(1.03, 1.03, 1.03);
+  }
+  100% {
+    transform: scale3d(1, 1, 1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .create-dialog {
+    animation: none;
+  }
+}
+.create-dialog__head {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 20px 0;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+}
+.create-dialog__title {
+  margin: 0 48px 0 24px;
+  font-size: 23px;
+  line-height: 28.75px;
+  font-weight: 600;
+}
+.create-dialog__body {
+  flex: 1 1 auto;
+  display: flex;
+  overflow: auto;
+  padding: 24px;
+}
+.create-option {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  border-radius: 6px;
+  box-shadow: var(--elev-low);
+  text-align: left;
+  cursor: pointer;
+}
+.create-option + .create-option {
+  margin-left: 24px;
+}
+.create-option:hover {
+  box-shadow: var(--elev-low-hover);
+}
+.create-option:focus {
+  outline: none;
+}
+.create-option:focus-visible {
+  outline: 2px solid var(--app-blue);
+}
+.create-option__img {
+  display: block;
+  width: 100%;
+  height: 200px;
+  border-radius: 6px 6px 0 0;
+}
+.create-option__text {
+  padding: 16px;
+}
+.create-option__title-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.create-option__title {
+  margin: 0;
+  font-size: 21px;
+  line-height: 26.25px;
+  font-weight: 600;
+}
+.create-option__pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: 9999px;
+  background-color: rgb(207, 245, 209);
+  color: rgb(0, 100, 0);
+  font-size: 11px;
+  line-height: 18px;
+}
+.create-option__desc {
+  font-size: 15px;
+  line-height: 22.5px;
+  color: var(--app-muted);
+}
+.create-dialog__close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: 24px 16px 0 0;
+  border-radius: 50%;
+}
+.create-dialog__close:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.create-dialog__close .app-icon {
+  opacity: 0.75;
+}
+.create-dialog__error {
+  margin: 0 24px 24px;
+  color: rgb(220, 4, 59); /* our own: Airtable's error state for this dialog was not seen */
 }
