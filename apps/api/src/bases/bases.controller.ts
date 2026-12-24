@@ -243,6 +243,25 @@ export class BasesController {
     });
   }
 
+
+  // POST /api/bases/:id/open: the base page calls this once when it opens (lesson 28) → "Opened just now" on Home
+  @TsRestHandler(contract.bases.open)
+  open(@Req() req: Request) {
+    return tsRestHandler(contract.bases.open, async ({ params }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+
+      // Same owner-in-the-WHERE trick as rename: someone else's base matches 0 rows → 404
+      const { count } = await this.prisma.base.updateMany({
+        where: { id: params.id, deletedAt: null, workspace: { ownerId: user.id } },
+        data: { lastOpenedAt: new Date() },
+      });
+      if (count === 0) return { status: 404, body: { message: 'Base not found' } };
+
+      const base = await this.prisma.base.findUniqueOrThrow({ where: { id: params.id }, include: summaryInclude(user.id) });
+      return { status: 200, body: toSummary(base) };
+    });
+  }
   // GET /api/bases/:id: the base page (lesson 28) = the base + its tables in tab order.
   // KEEP THIS THE LAST ROUTE IN THE CLASS: Nest registers routes in the order the methods are written, and
   // Express takes the first match. Above trash and search, GET /bases/trash would match /bases/:id with

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Link from 'next/link';
 import type { BaseSummary } from '@airtable/contract';
 import { timeAgo } from '@/lib/timeAgo';
 import { AppIcon } from './AppIcon';
@@ -35,9 +36,9 @@ export function BaseCard({
               <BaseNameInput base={base} onDone={() => setEditing(false)} />
             ) : (
               <>
-                <a className="base-card__link" href="#">
+                <Link className="base-card__link" href={`/base/${base.id}`}>
                   <h3 className="base-name">{base.name}</h3>
-                </a>
+                </Link>
                 <div className="base-card__actions">
                   <BaseStarButton base={base} className="base-card__btn" />
                   <BaseMoreButton

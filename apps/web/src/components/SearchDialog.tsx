@@ -11,6 +11,7 @@ import { useStarBase } from '@/lib/useStarBase';
 import { AppIcon } from './AppIcon';
 import { BaseIcon } from './BaseIcon';
 import { Skeleton } from './Skeleton';
+import { useRouter } from 'next/navigation';
 
 // The top-bar search box (airtable.com's "quick switcher"), measured on airtable.com:
 // - a floating box at the top of the window, no dimmed backdrop; the input has focus.
@@ -24,6 +25,7 @@ export function SearchDialog({ onClose }: { onClose: (refocusTrigger: boolean) =
   const titleId = useId();
   const listId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
   const [text, setText] = useState('');
   const [active, setActive] = useState(0);
 
@@ -72,8 +74,9 @@ export function SearchDialog({ onClose }: { onClose: (refocusTrigger: boolean) =
 
   function choose(base: BaseSummary | undefined) {
     if (!base) return;
-    // Lesson 28 will go to the base page here (router.push). Until then choosing closes the box.
-    onClose(true);
+    // Enter or a click opens the base page (lesson 28). No focus back to the pill: we are leaving the page.
+    router.push(`/base/${base.id}`);
+    onClose(false);
   }
 
   function onInputKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
