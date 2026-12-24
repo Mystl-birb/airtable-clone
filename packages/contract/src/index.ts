@@ -21,10 +21,7 @@ export const contract = c.router({
     },
   },
   auth: {
-    // Create an account with a password and log in (sets the session cookie).
-    // The web form checks the same schema before sending, so the messages below are what the user sees.
-    // The 8-character minimum is our own rule: airtable.com's server rules can't be seen without making an account.
-       // Step 1 of /login: does this email have an account? (airtable.com: POST /auth/getLoginTypeForEmail)
+    // Step 1 of /login: does this email have an account? (airtable.com: POST /auth/getLoginTypeForEmail)
     // No account → the page sends you to sign-up, like airtable.com does.
     loginLookup: {
       method: 'POST',
@@ -49,6 +46,9 @@ export const contract = c.router({
       },
       summary: 'Log in with email + password (sets the session cookie)',
     },
+    // Create an account with a password and log in (sets the session cookie).
+    // The web form checks the same schema before sending, so the messages below are what the user sees.
+    // The 8-character minimum is our own rule: airtable.com's server rules can't be seen without making an account.
     signup: {
       method: 'POST',
       path: '/auth/signup',
@@ -77,6 +77,26 @@ export const contract = c.router({
         404: Message,
       },
       summary: 'Dev login: start a session for any email (sets the session cookie)',
+    },
+    // Who is logged in? Reads the session cookie. The web app's server calls this before showing Home.
+    me: {
+      method: 'GET',
+      path: '/auth/me',
+      responses: {
+        200: AuthUser.extend({ avatarUrl: z.string().nullable() }), // Google users have a picture
+        401: Message, // no cookie, unknown token or expired session
+      },
+      summary: 'The logged-in user (from the session cookie)',
+    },
+    // Log out: delete this session and clear the cookie. The button comes in lesson 19 (account menu).
+    logout: {
+      method: 'POST',
+      path: '/auth/logout',
+      body: z.object({}),
+      responses: {
+        200: Message,
+      },
+      summary: 'Log out (deletes the session, clears the cookie)',
     },
   },
 });

@@ -1,0 +1,112 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { AppIcon } from './AppIcon';
+
+// The 300px sidebar. Collapsed (by the burger in the top bar) it becomes a 47px rail of icons; hovering the
+// rail slides the full panel back over the page. All of that is CSS. The only state here: are Starred /
+// Workspaces folded open? Starred, Shared, Workspaces and the extras link nowhere yet (decorative).
+export function AppSidebar() {
+  const [starredOpen, setStarredOpen] = useState(true);
+  const [workspacesOpen, setWorkspacesOpen] = useState(false);
+
+  return (
+    <aside className="app-sidebar">
+      {/* the rail is only a picture for mouse users; screen readers use the panel */}
+      <div className="app-rail" aria-hidden="true">
+        <span className="app-rail__icon"><AppIcon name="House" /></span>
+        <span className="app-rail__icon"><AppIcon name="Star" /></span>
+        <span className="app-rail__icon"><AppIcon name="Share" /></span>
+        <span className="app-rail__icon"><AppIcon name="UsersThree" /></span>
+        <div className="app-divider" />
+        <div className="app-rail__spacer" />
+        <div className="app-divider app-divider--bottom" />
+        <div className="app-rail__bottom">
+          <AppIcon name="BookOpen" size={16} />
+          <AppIcon name="ShoppingBagOpen" size={16} />
+          <AppIcon name="Globe" size={16} />
+          <span className="app-rail__plus"><AppIcon name="Plus" size={16} /></span>
+        </div>
+      </div>
+
+      <div className="app-sidebar__panel">
+        <nav className="app-nav" aria-label="Home page sidebar">
+          <ul className="app-nav__list">
+            <li>
+              <Link className="app-nav__link is-active" href="/" aria-current="page">
+                <AppIcon name="House" />
+                <span className="app-nav__label">Home</span>
+              </Link>
+            </li>
+            <li>
+              <div className="app-nav__row">
+                <a className="app-nav__rowlink" href="#">
+                  <AppIcon name="Star" />
+                  <span>Starred</span>
+                </a>
+                <div className="app-nav__actions">
+                  <button
+                    type="button"
+                    className="app-nav__iconbtn app-nav__iconbtn--chevron"
+                    aria-label={starredOpen ? 'Collapse starred items' : 'Expand starred items'}
+                    aria-expanded={starredOpen}
+                    onClick={() => setStarredOpen((o) => !o)}
+                  >
+                    <AppIcon name="ChevronDown" size={16} />
+                  </button>
+                </div>
+              </div>
+              {starredOpen && (
+                <div className="app-starred-empty">
+                  <span className="app-starred-empty__box"><AppIcon name="Star" size={16} /></span>
+                  <p>Your starred bases, interfaces, and workspaces will appear here</p>
+                </div>
+              )}
+            </li>
+            <li>
+              <a className="app-nav__link" href="#">
+                <AppIcon name="Share" />
+                <span className="app-nav__label">Shared</span>
+              </a>
+            </li>
+            <li>
+              <div className="app-nav__row app-nav__row--workspaces">
+                <a className="app-nav__rowlink" href="#">
+                  <AppIcon name="UsersThree" />
+                  <span>Workspaces</span>
+                </a>
+                <div className="app-nav__actions">
+                  <button type="button" className="app-nav__iconbtn" aria-label="Create a workspace">
+                    <AppIcon name="Plus" size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    className="app-nav__iconbtn app-nav__iconbtn--chevron"
+                    aria-label={workspacesOpen ? 'Collapse workspaces' : 'Expand workspaces'}
+                    aria-expanded={workspacesOpen}
+                    onClick={() => setWorkspacesOpen((o) => !o)}
+                  >
+                    <AppIcon name="ChevronDown" size={16} />
+                  </button>
+                </div>
+              </div>
+              {/* the workspace list comes with bases (lesson 20); folding only turns the chevron for now */}
+            </li>
+          </ul>
+
+          <div className="app-nav__footer">
+            <div className="app-divider" />
+            <ul className="app-nav__extras">
+              <li><a className="app-nav__extra" href="#"><AppIcon name="Books" size={16} /><span>Airtable Academy</span></a></li>
+              <li><button type="button" className="app-nav__extra"><AppIcon name="BookOpen" size={16} /><span>Templates and apps</span></button></li>
+              <li><a className="app-nav__extra" href="#"><AppIcon name="ShoppingBagOpen" size={16} /><span>Marketplace</span></a></li>
+              <li><button type="button" className="app-nav__extra"><AppIcon name="UploadSimple" size={16} /><span>Import</span></button></li>
+              <li><button type="button" className="app-create"><AppIcon name="Plus" size={16} /><span>Create</span></button></li>
+            </ul>
+          </div>
+        </nav>
+      </div>
+    </aside>
+  );
+}
