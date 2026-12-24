@@ -138,6 +138,29 @@ export class BasesController {
     });
   }
 
+    // GET /api/bases/trash: the Trash dialog's list (only bases WITH a deletedAt), newest deletion first
+  @TsRestHandler(contract.bases.trash)
+  trash(@Req() req: Request) {
+    return tsRestHandler(contract.bases.trash, async () => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+
+      // airtable.com's empty Trash says "Nothing has been deleted in the past seven days.": only the last 7 days
+      // are listed (older rows stay in the database; restore still works on them by id).
+      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      const bases = await this.prisma.base.findMany({
+        // gte = "greater than or equal": deleted at or after that moment (and therefore not null)
+        where: { deletedAt: { gte: sevenDaysAgo }, workspace: { ownerId: user.id } },
+        orderBy: { deletedAt: 'desc' },
+        select: { id: true, name: true, deletedAt: true }, // select = only these columns (no JOINs needed here)
+      });
+      return {
+        status: 200,
+        // deletedAt is typed Date | null, but the WHERE above only lets rows with a date through, so `!` is safe
+        body: bases.map((b) => ({ id: b.id, name: b.name, deletedAt: b.deletedAt!.toISOString() })),
+      };
+    });
+  }
   // DELETE /api/bases/:id: move a base to the trash ("soft delete": set deletedAt, keep the row)
   @TsRestHandler(contract.bases.remove)
   remove(@Req() req: Request) {

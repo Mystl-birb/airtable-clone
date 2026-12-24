@@ -6,6 +6,7 @@ import { useMutation } from '@tanstack/react-query';
 import { browserApi } from '@/lib/api';
 import type { CurrentUser } from '@/lib/session';
 import { AppIcon, type IconName } from './AppIcon';
+import { TrashDialog } from './TrashDialog';
 
 type Entry = {
   icon: IconName;
@@ -13,11 +14,11 @@ type Entry = {
   href?: string; // a link (Airtable uses <a> for these); without href it's a button
   chevron?: boolean; // opens a sub-panel on airtable.com (decorative here)
   pill?: 'business' | 'beta';
-  action?: 'logout';
+  action?: 'logout' | 'trash';
 };
 
 // The menu's five groups, in airtable.com's order. A divider is drawn between groups.
-// Working: Account (page in lesson 19b) and Log out. Trash comes with deleting (lesson 24). The rest: looks only.
+// Working: Account (page in lesson 19b), Trash (lesson 24b) and Log out. The rest: looks only.
 const GROUPS: Entry[][] = [
   [{ icon: 'Plus', label: 'Add another account' }],
   [
@@ -37,7 +38,7 @@ const GROUPS: Entry[][] = [
     { icon: 'Wrench', label: 'Builder hub', href: '#' },
   ],
   [
-    { icon: 'Trash', label: 'Trash' },
+    { icon: 'Trash', label: 'Trash', action: 'trash' },
     { icon: 'SignOut', label: 'Log out', action: 'logout' },
   ],
 ];
@@ -46,6 +47,7 @@ const GROUPS: Entry[][] = [
 // Esc closes and puts focus back on the avatar, a click anywhere outside closes, Tab walks the items.
 export function AccountMenu({ user }: { user: CurrentUser }) {
   const [open, setOpen] = useState(false);
+  const [trashOpen, setTrashOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const initial = (user.name || user.email).charAt(0).toUpperCase();
@@ -86,6 +88,20 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
     };
   }, [open]);
 
+  function runAction(action: Entry['action']) {
+    if (action === 'logout') logout.mutate();
+    if (action === 'trash') {
+      setOpen(false); // the menu closes, the Trash dialog opens (airtable.com)
+      setTrashOpen(true);
+    }
+  }
+
+  // Closing Trash puts the focus back on the avatar, where the user started (our choice: not measured)
+  function closeTrash() {
+    setTrashOpen(false);
+    buttonRef.current?.focus();
+  }
+
   function renderEntry(entry: Entry) {
     const inside = (
       <>
@@ -120,7 +136,7 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
         type="button"
         className="acct-menu__item"
         disabled={entry.action === 'logout' && logout.isPending}
-        onClick={entry.action === 'logout' ? () => logout.mutate() : undefined}
+        onClick={entry.action ? () => runAction(entry.action) : undefined}
       >
         {inside}
       </button>
@@ -159,6 +175,8 @@ export function AccountMenu({ user }: { user: CurrentUser }) {
           </ul>
         </div>
       )}
+
+      {trashOpen && <TrashDialog user={user} onClose={closeTrash} />}
     </>
   );
 }
