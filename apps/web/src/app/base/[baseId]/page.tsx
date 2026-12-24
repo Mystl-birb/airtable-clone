@@ -1,4 +1,7 @@
-// The area under the top bar. Empty for now: lesson 29 puts the table tabs here, lesson 32 the grid.
-export default function BasePage() {
-  return null;
+import { TableGate } from '@/components/TableGate';
+
+// /base/{baseId} without a table: TableGate sends it on to the first table (lesson 29)
+export default async function BasePage({ params }: { params: Promise<{ baseId: string }> }) {
+  const { baseId } = await params;
+  return <TableGate baseId={baseId} />;
 }

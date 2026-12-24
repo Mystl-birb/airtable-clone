@@ -16,10 +16,12 @@ const DEFAULT_FIELDS: { name: string; type: FieldType }[] = [
 // A "nested create" for prisma.base.create({ data: { ..., tables: { create: defaultTable() } } }):
 // Prisma inserts the base, the table, its 6 fields and 3 records in ONE transaction, so a base can never
 // exist half-made. Prisma.TableCreateWithoutBaseInput = "a table, minus baseId" (the base fills it in).
-export function defaultTable(): Prisma.TableCreateWithoutBaseInput {
+// Lesson 29: "+ Add or import" → Start from scratch makes the same table with another name and tab position,
+// so both are parameters now; the defaults keep the new-base call above unchanged.
+export function defaultTable(name = 'Table 1', position = 0): Prisma.TableCreateWithoutBaseInput {
   return {
-    name: 'Table 1',
-    position: 0,
+    name,
+    position,
     fields: {
       create: DEFAULT_FIELDS.map((field, i) => ({ ...field, isPrimary: i === 0, position: i })),
     },

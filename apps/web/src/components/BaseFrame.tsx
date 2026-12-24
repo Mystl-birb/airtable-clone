@@ -7,10 +7,11 @@ import { useBase } from '@/lib/useBase';
 import { useOpenBase } from '@/lib/useOpenBase';
 import { BaseRail } from './BaseRail';
 import { BaseTopBar } from './BaseTopBar';
+import { TableBar } from './TableBar';
 
-// The base page's frame: rail on the left, then a column with the top bar and the page under it
-// (lesson 29 adds the table tabs there). Class "app" too: it brings the logged-in app's colours, shadows,
-// font and button reset from globals.css (.app), so nothing is copied twice.
+// The base page's frame: rail on the left, then a column with the top bar, the table tabs (lesson 29) and the
+// page under them. Class "app" too: it brings the logged-in app's colours, shadows, font and button reset
+// from globals.css (.app), so nothing is copied twice.
 export function BaseFrame({ baseId, user, children }: { baseId: string; user: CurrentUser; children: React.ReactNode }) {
   const base = useBase(baseId);
 
@@ -39,6 +40,7 @@ export function BaseFrame({ baseId, user, children }: { baseId: string; user: Cu
         ) : (
           <>
             <BaseTopBar baseId={baseId} base={base.data} />
+            <TableBar baseId={baseId} base={base.data} />
             {children}
           </>
         )}

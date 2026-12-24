@@ -6635,3 +6635,523 @@ a.breadcrumb__link:focus {
 .base-missing a {
   color: var(--app-blue);
 }
+
+/* ---------- Lesson 29: table tabs (the bar under the base top bar) ----------
+   Measured on airtable.com (scratchpad base3/ + base4/). A 32px bar in the base colour's "light3" tint
+   (Airtable's .{colour}-light3 classes). Tabs sit flush on the rail's edge; the open tab is white with the low
+   shadow and a ⌄ menu; the others are grey text, darker with a grey wash on hover. Then "Search all tables" ⌄,
+   "+ Add or import", and Tools on the right (decorative). */
+.table-bar {
+  position: relative;
+  z-index: 1; /* the open tab's shadow draws over the grid below */
+  display: flex;
+  flex: none;
+  height: 32px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--app-text);
+}
+.table-bar--blueDusty { background-color: #f1f5ff; }
+.table-bar--cyanDusty { background-color: #e3fafd; }
+.table-bar--tealDusty { background-color: #e4fbfb; }
+.table-bar--greenDusty { background-color: #e6fce8; }
+.table-bar--yellowDusty { background-color: #fff6dd; }
+.table-bar--orangeDusty { background-color: #ffece3; }
+.table-bar--redDusty { background-color: #fff2fa; }
+.table-bar--pinkDusty { background-color: #fff1ff; }
+.table-bar--purpleDusty { background-color: #fcf3ff; }
+.table-bar--grayDusty { background-color: #f2f4f8; }
+/* Loading (ours): the neutral grey tint with one placeholder where the first tab will be */
+.table-bar--loading {
+  background-color: #f2f4f8;
+}
+.table-bar__skeleton {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+}
+.table-bar__left {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* The tabs scroll sideways when there are many (scrollbar hidden, like Airtable). The 4px padding + -4px margin
+   on top and both sides leave room for the open tab's shadow, which overflow would otherwise cut off
+   (Airtable's pt-half mtn-half pl-half mln-half). Ours: only the tabs scroll, the two buttons stay visible
+   (on airtable.com they scroll along). */
+.table-bar__nav {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: -4px -4px 0;
+  padding: 4px 4px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.table-bar__tabs {
+  display: flex;
+  margin-left: 1px; /* airtable.com has a 1x1 hidden "Skip table list" button first: the tabs start 1px in */
+}
+.table-tab {
+  position: relative;
+  display: flex;
+  flex: none;
+  border-radius: 3px 3px 0 0;
+  color: rgba(0, 0, 0, 0.65);
+}
+.table-tab:first-child {
+  border-top-left-radius: 0; /* the first tab touches the rail */
+}
+.table-tab:not(.is-active):hover {
+  background-color: rgba(0, 0, 0, 0.08);
+  color: rgba(0, 0, 0, 0.95);
+}
+.table-tab.is-active {
+  z-index: 1;
+  background-color: #fff;
+  box-shadow: var(--elev-low);
+  font-weight: 500;
+  color: var(--app-text);
+}
+/* A 1px x 12px line between two grey tabs, none next to the open tab (colour from pixels: about .1 black) */
+.table-tab:not(.is-active) + .table-tab:not(.is-active)::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: 0;
+  width: 1px;
+  height: 12px;
+  background-color: rgba(0, 0, 0, 0.1);
+}
+.table-tab__link {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: inherit;
+  color: inherit;
+  text-decoration: none;
+}
+.table-tab.is-active .table-tab__link {
+  padding-right: 32px; /* room for ⌄ */
+}
+.table-tab__name {
+  max-width: 256px; /* ours: Airtable cuts long names too, its limit was not read */
+  overflow: hidden;
+  white-space: pre;
+  text-overflow: ellipsis;
+}
+/* ⌄ on the open tab: 24px, 8px from the right edge, grey; dark while the tab (or ⌄) is hovered */
+.table-tab__options {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 3px;
+  color: var(--app-muted);
+}
+.table-tab:hover .table-tab__options {
+  color: var(--app-text);
+}
+
+/* "Search all tables" ⌄: 40x32, .65 black → .85 on hover. Its tooltip "All tables  CTRL J" goes below. */
+.table-bar__all {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 32px;
+  padding: 0 12px;
+  color: rgba(0, 0, 0, 0.65);
+}
+.table-bar__tip {
+  display: flex;
+  align-items: center;
+}
+/* The shortcut keys in the tooltip: small grey chips (look matched by eye from the hover screenshot) */
+.table-bar__keys {
+  display: flex;
+  gap: 4px;
+  margin-left: 8px;
+}
+.table-bar__keys kbd {
+  padding: 0 4px;
+  border-radius: 3px;
+  background-color: rgba(255, 255, 255, 0.15);
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 16px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.8);
+}
+/* "+ Add or import": padding 0 12, radius 3, 1px from ⌄; text 13px/16.25px 8px after the + */
+.table-bar__add {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 32px;
+  margin-left: 1px;
+  padding: 0 12px;
+  border-radius: 3px;
+  color: rgba(0, 0, 0, 0.65);
+}
+.table-bar__add-label {
+  margin-left: 8px;
+  line-height: 16.25px;
+  white-space: nowrap;
+}
+/* Tools (decorative): padding 0 12, margin 0 4 0 8, "Tools" 4px before its ⌄ */
+.table-bar__tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 32px;
+  margin: 0 4px 0 8px;
+  padding: 0 12px;
+  color: rgba(0, 0, 0, 0.65);
+}
+.table-bar__tools span {
+  padding-right: 4px;
+}
+.table-bar__all:hover,
+.table-bar__add:hover,
+.table-bar__tools:hover {
+  color: rgba(0, 0, 0, 0.85); /* Tools' hover was not measured: same as the other two (ours) */
+}
+.table-bar a:focus-visible,
+.table-bar button:focus-visible {
+  outline: 2px solid var(--app-blue);
+  outline-offset: -2px;
+}
+
+/* Table ⌄ menu: the base ⋯ menu (.base-menu, lesson 22) at 330px. Labels fill the row and cut with …;
+   a › at the end of submenu rows; the last table's "Delete table" at half opacity. */
+.table-menu {
+  width: 330px;
+}
+.table-menu__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.base-menu__item .table-menu__more {
+  margin: 0 0 0 8px;
+}
+.base-menu__item[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* "+ Add or import" menu: 280px, padding 8. Grey 11px section titles (margin 16 8 2, the first 8 8 2).
+   Its first item is focused on open and shows the grey hover background (no blue ring after a click). */
+.add-menu {
+  width: 280px;
+  padding: 8px;
+}
+.add-menu .base-menu__item:focus {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.add-menu__section {
+  margin: 16px 8px 2px;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 16.5px;
+  color: var(--app-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.add-menu__section--first {
+  margin-top: 8px;
+}
+.add-menu__mark {
+  color: var(--app-muted); /* the Airtable logo is grey here */
+}
+.add-menu__logo {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-right: 12px; /* Google / Microsoft / Salesforce logos: not captured yet (lesson 33) */
+}
+/* Plan pills: 18px tall, 11px text, fully round */
+.add-menu__pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: 9999px;
+  font-size: 11px;
+  line-height: 18px;
+}
+.add-menu__pill--beta {
+  background-color: rgb(255, 234, 182);
+  color: rgb(175, 96, 2);
+}
+.add-menu__pill--business {
+  background-color: rgb(196, 236, 255);
+  color: rgb(15, 104, 162);
+}
+.add-menu__pill .app-icon {
+  margin-right: 4px;
+}
+
+/* All tables (Search all tables ⌄ / Ctrl+J): 458px, a 1px border + the high shadow, radius 6.
+   Search row: 🔍 23px in, the input from 48px, 34px tall, 16px from the right, 8px from the top.
+   List: margin 0 16, padding 8 0; rows 34px, radius 3, grey when highlighted; ✓ column 32px; names 14.4px 500.
+   The highlighted row shows Hide (32x28) and a drag handle (32x32, half opacity, grab cursor). */
+.table-list {
+  position: fixed; /* top/left from the ⌄ button (inline style) */
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  width: 458px;
+  max-height: calc(100vh - 120px); /* ours: so a long list scrolls inside the popover */
+  border: 1px solid var(--app-border);
+  border-radius: 6px;
+  background-color: #fff;
+  box-shadow: var(--elev-high);
+}
+.table-list__search {
+  position: relative;
+  display: flex;
+  flex: none;
+  padding: 8px 16px 0 48px;
+}
+.table-list__glass {
+  position: absolute;
+  top: 17px;
+  left: 23px;
+}
+.table-list__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 34px;
+  padding: 4px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  font: inherit; /* the input's own font size was not read: 13px like the rest (ours) */
+  color: var(--app-text);
+}
+.table-list__input:focus {
+  outline: 2px solid var(--app-blue);
+}
+.table-list__options {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0 16px;
+  padding: 8px 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.table-list__option {
+  display: flex;
+  align-items: center;
+  border-radius: 3px;
+}
+.table-list__option[aria-selected='true'] {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.table-list__link {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+  padding: 8px 16px 8px 0;
+  font-size: 14.4px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--app-text);
+  text-decoration: none;
+}
+.table-list__option[aria-selected='true'] .table-list__link {
+  padding-right: 8px; /* Hide + drag take the rest */
+}
+.table-list__check {
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: 32px;
+  padding: 0 8px;
+}
+.table-list__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.table-list__hide {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 28px;
+  margin-right: -4px;
+  padding: 0 8px;
+  border-radius: 6px;
+}
+.table-list__drag {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 8px;
+  opacity: 0.5;
+  cursor: grab;
+}
+.table-list__divider {
+  flex: none;
+  height: 1px;
+  margin: 0 16px;
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.table-list__add {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin: 8px;
+  padding: 8px 16px; /* from pixels: + and › sit 24px inside the popover's edges */
+  border-radius: 3px;
+  text-align: left;
+}
+.table-list__add:hover {
+  background-color: rgba(0, 0, 0, 0.05); /* ours: not measured */
+}
+.table-list__add-label {
+  flex: 1 1 auto;
+  margin-left: 4px; /* from pixels */
+}
+.table-list button:focus-visible {
+  outline: 2px solid var(--app-blue);
+  outline-offset: -2px;
+}
+
+/* Table name popover (after Start from scratch, Rename table, or a double-click on a tab): 331px, padding 16,
+   radius 3, a 2px grey ring instead of a shadow. Input 38px with a 2px blue border, 14.4px text. */
+.table-name {
+  position: fixed; /* top/left from the tab (TableNamePopover) */
+  z-index: 10000;
+  width: 331px;
+  padding: 16px;
+  border-radius: 3px;
+  background-color: #fff;
+  box-shadow: rgba(0, 0, 0, 0.1) 0 0 0 2px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.table-name__input {
+  display: block;
+  width: 100%;
+  height: 38px;
+  margin: 0 0 16px;
+  padding: 8px;
+  border: 2px solid var(--app-blue);
+  border-radius: 6px;
+  background-color: #fff;
+  font: inherit;
+  font-size: 14.4px;
+  line-height: 18px;
+  color: var(--app-text);
+  outline: none;
+}
+.table-name__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.table-name__question {
+  opacity: 0.75;
+  cursor: default;
+}
+.table-name__help {
+  display: flex;
+  border-radius: 12px;
+  color: var(--app-text);
+  opacity: 0.75;
+}
+/* The "Record" dropdown (decorative): grey, 34px, radius 6, at .75 */
+.table-name__record {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  margin-bottom: 8px;
+  padding: 8px;
+  border-radius: 6px;
+  background-color: rgb(242, 244, 248);
+  opacity: 0.75;
+  cursor: pointer;
+}
+.table-name__record-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.table-name__record .app-icon {
+  margin-left: 4px;
+}
+/* Examples: 11px/18px light (300) at .75; the label takes 1/6 of the row (49.8px) */
+.table-name__examples {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 300;
+  opacity: 0.75;
+}
+.table-name__examples-label {
+  flex: 0 0 16.6667%;
+}
+.table-name__example {
+  display: inline-flex;
+  align-items: center;
+}
+.table-name__example + .table-name__example {
+  margin-left: 12px;
+}
+.table-name__example .app-icon {
+  margin: 0 4px 0 8px;
+}
+/* Cancel (plain) + Save (blue, white 500, low shadow): 28px, padding 0 8, radius 6, 12px under the examples */
+.table-name__buttons {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+.table-name__cancel,
+.table-name__save {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 22px;
+}
+.table-name__cancel {
+  margin-right: 8px;
+}
+.table-name__save {
+  background-color: var(--app-blue);
+  box-shadow: var(--elev-low);
+  font-weight: 500;
+  color: #fff;
+}
+.table-name button:focus-visible,
+.table-name a:focus-visible,
+.table-name__record:focus-visible {
+  outline: 2px solid var(--app-blue);
+  outline-offset: 1px;
+}

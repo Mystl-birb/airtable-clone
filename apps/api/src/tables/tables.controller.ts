@@ -5,6 +5,7 @@ import type { Field, Prisma } from '@prisma/client';
 import { FieldSummary, cleanCells, contract } from '@airtable/contract';
 import { PrismaService } from '../prisma/prisma.service';
 import { SESSION_COOKIE, SessionService } from '../auth/session.service';
+import { defaultTable } from './default-table';
 
 // jsonb can hold any JSON (a number, an array...). Cells must be an object, so anything else becomes {}.
 function toObject(value: Prisma.JsonValue): Record<string, unknown> {
@@ -82,6 +83,57 @@ export class TablesController {
           createdAt: r.createdAt.toISOString(),
         })),
       };
+    });
+  }
+
+  // POST /api/bases/:baseId/tables: "+ Add or import" → Start from scratch (lesson 29). The base must be the
+  // user's and not in the trash; the new table goes to the end of the tab bar with the first free "Table N" name
+  // (Table 1 + Table 2 → "Table 3"; if a table is already called "Table 3", it tries "Table 4"...).
+  @TsRestHandler(contract.tables.create)
+  create(@Req() req: Request) {
+    return tsRestHandler(contract.tables.create, async ({ params }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+
+      const base = await this.prisma.base.findFirst({
+        where: { id: params.baseId, deletedAt: null, workspace: { ownerId: user.id } },
+        select: { id: true, tables: { select: { name: true, position: true } } },
+      });
+      if (!base) return { status: 404, body: { message: 'Base not found' } };
+
+      const taken = new Set(base.tables.map((t) => t.name)); // a Set = Python's set: fast "is this in it?"
+      let n = base.tables.length + 1;
+      while (taken.has(`Table ${n}`)) n++;
+      const position = Math.max(-1, ...base.tables.map((t) => t.position)) + 1; // -1 so an empty base gets 0
+
+      // One nested create = one transaction: the table, its 6 fields and 3 records, or nothing at all
+      const table = await this.prisma.table.create({
+        data: { ...defaultTable(`Table ${n}`, position), base: { connect: { id: base.id } } },
+        select: { id: true, name: true },
+      });
+      return { status: 201, body: table };
+    });
+  }
+
+  // PATCH /api/tables/:id: rename. updateMany with the owner check in the WHERE: count 0 = not the user's
+  // table (or no such table), answered with the same 404 either way. The zod schema already trimmed the name.
+  @TsRestHandler(contract.tables.rename)
+  rename(@Req() req: Request) {
+    return tsRestHandler(contract.tables.rename, async ({ params, body }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+
+      const { count } = await this.prisma.table.updateMany({
+        where: this.ownedTable(params.id, user.id),
+        data: { name: body.name },
+      });
+      if (count === 0) return { status: 404, body: { message: 'Table not found' } };
+
+      const table = await this.prisma.table.findUniqueOrThrow({
+        where: { id: params.id },
+        select: { id: true, name: true },
+      });
+      return { status: 200, body: table };
     });
   }
 }
