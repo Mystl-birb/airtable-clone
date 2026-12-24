@@ -15,7 +15,10 @@ export type IconName =
   // starred base (lesson 23), Trash restore spinner (lesson 24b)
   | 'StarFill' | 'CircleDashed'
   // base page header (lesson 28). AirtableMark is 200x170 (not square): in a square icon box it is centred.
-  | 'ClockCounterClockwise' | 'SidebarPlay' | 'Coins' | 'AirtableMark' | 'ArrowLeftSmall';
+  | 'ClockCounterClockwise' | 'SidebarPlay' | 'Coins' | 'AirtableMark' | 'ArrowLeftSmall'
+  // table tabs: ⌄ menu, Add or import, all-tables list (lesson 29)
+  | 'ArrowCircleUp' | 'EyeSlash' | 'FadersHorizontal' | 'Gantt' | 'Info' | 'Lock' | 'FileCsv' | 'ChevronRight'
+  | 'DotsSixVertical';
 
 export function AppIcon({ name, size = 20, className = '' }: { name: IconName; size?: number; className?: string }) {
   return (

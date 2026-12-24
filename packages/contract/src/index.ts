@@ -282,7 +282,7 @@ export const contract = c.router({
       summary: 'One base with its tables',
     },
   },
-  tables: {
+    tables: {
     // One table + its fields (columns), in column order
     get: {
       method: 'GET',
@@ -306,6 +306,36 @@ export const contract = c.router({
         404: Message,
       },
       summary: "One table's records",
+    },
+    // "+ Add or import" → Start from scratch (lesson 29): a new table at the end of the tab bar, named "Table N"
+    // (the first unused number, like airtable.com), with the same 6 fields and 3 empty records as a new base.
+    // The path starts at the base because the table does not exist yet: it is created INSIDE that base.
+    create: {
+      method: 'POST',
+      path: '/bases/:baseId/tables',
+      pathParams: z.object({ baseId: z.string() }),
+      body: z.object({}),
+      responses: {
+        201: TableSummary,
+        401: Message,
+        404: Message, // no such base, someone else's, or in the trash
+      },
+      summary: 'Add a table to a base',
+    },
+    // Table ⌄ menu → Rename table, or double-click a tab. 255 = our own limit, like bases.rename.
+    rename: {
+      method: 'PATCH',
+      path: '/tables/:id',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({
+        name: z.string().trim().min(1, 'Enter a name').max(255, 'That name is too long'),
+      }),
+      responses: {
+        200: TableSummary,
+        401: Message,
+        404: Message,
+      },
+      summary: 'Rename a table',
     },
   },
 });
