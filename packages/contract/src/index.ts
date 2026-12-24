@@ -1,5 +1,9 @@
 import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
+import { FieldSummary } from './fields';
+
+// Field types, their options and cell values (lesson 27) live in fields.ts; everything there is public too.
+export * from './fields';
 
 const c = initContract();
 
@@ -31,32 +35,14 @@ export type BaseSummary = z.infer<typeof BaseSummary>;
 const TrashedBase = z.object({ id: z.string(), name: z.string(), deletedAt: z.string() });
 export type TrashedBase = z.infer<typeof TrashedBase>;
 
-// ---- Lesson 26: tables, fields, records ----
-
-// Airtable's field types, by the names its public API uses. A new base gets the first two rows' types
-// (singleLineText ... aiText, measured on airtable.com); number / checkbox / date come with the grid lessons.
-export const FIELD_TYPES = [
-  'singleLineText', 'multilineText', 'singleCollaborator', 'singleSelect', 'multipleAttachments', 'aiText',
-  'number', 'checkbox', 'date',
-] as const;
-export type FieldType = (typeof FIELD_TYPES)[number];
+// ---- Lesson 26: tables, fields, records (field schemas: fields.ts) ----
 
 // A table as a tab needs it (lesson 29): id + name, in tab order.
 const TableSummary = z.object({ id: z.string(), name: z.string() });
 export type TableSummary = z.infer<typeof TableSummary>;
 
-// One column. options = the settings only some types have (a select's choices...): any JSON object for now,
-// lesson 27 gives every type its own zod schema.
-const FieldSummary = z.object({
-  id: z.string(),
-  name: z.string(),
-  type: z.enum(FIELD_TYPES),
-  isPrimary: z.boolean(),
-  options: z.record(z.string(), z.unknown()),
-});
-export type FieldSummary = z.infer<typeof FieldSummary>;
-
-// One row. cells = { [fieldId]: value }, straight from the jsonb column; a missing key = an empty cell.
+// One row. cells = { [fieldId]: value }, cleaned by the API with cleanCells (fields.ts): every value matches its
+// field's type, and a missing key = an empty cell.
 const RecordRow = z.object({
   id: z.string(),
   cells: z.record(z.string(), z.unknown()),
