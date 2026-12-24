@@ -36,12 +36,12 @@ Every colour, size and hover state is measured from airtable.com with Playwright
 - [x] 14. Sign-up page
 - [x] 15. Login page
 - -----------------------------------------------------------------------------------Day 1 progress-----------------------------------------------------
-- [ ] 16. Google login + dev login
-- [ ] 17. Current user (me) + logout
+- [x] 16. Google login + dev login
+- [x] 17. Current user (me) + logout
 
 ### Phase 2: home (logged in)
 
-- [ ] 18. App shell
+- [x] 18. App shell
 - [ ] 19. Top bar + account menu
 - [ ] 20. Base model + base cards (with skeletons)
 - [ ] 21. Create a base
