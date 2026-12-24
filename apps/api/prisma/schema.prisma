@@ -60,6 +60,7 @@ model Base {
   updatedAt    DateTime      @updatedAt
   deletedAt    DateTime? // lesson 24: when it went to the trash; null = not deleted (on Home)
   starredBy    StarredBase[]
+  tables       Table[]
   // lesson 25: the full-text search words of "name". Postgres fills it itself (GENERATED ALWAYS ... STORED in the
   // migration). Prisma has no tsvector type: Unsupported = "the column exists, leave it out of the client".
   // The dbgenerated default only tells Prisma what the migration made, so `migrate dev` doesn't try to change it.
@@ -80,4 +81,48 @@ model StarredBase {
 
   @@id([userId, baseId]) // the pair is the key: one user can star a base only once
   @@index([baseId])
+}
+
+// One table inside a base ("Table 1", shown as a tab at the top of the base page, lesson 29).
+model Table {
+  id        String   @id @default(cuid())
+  baseId    String
+  base      Base     @relation(fields: [baseId], references: [id], onDelete: Cascade)
+  name      String
+  position  Int // tab order, 0 = first
+  createdAt DateTime @default(now())
+  fields    Field[]
+  records   Record[]
+
+  @@index([baseId])
+}
+
+// One column of a table. "type" is one of FIELD_TYPES in the contract (Airtable's own API names).
+// "options" = the settings only some types have (e.g. a single select's choices), as JSON.
+model Field {
+  id        String   @id @default(cuid())
+  tableId   String
+  table     Table    @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  name      String
+  type      String
+  options   Json     @default("{}")
+  isPrimary Boolean  @default(false) // the first column ("Name"): always shown, can't be hidden or deleted
+  position  Int // column order, 0 = first
+  createdAt DateTime @default(now())
+
+  @@index([tableId])
+}
+
+// One row. Its cell values live in ONE jsonb column keyed by field id: { "fldA": "Buy milk", "fldB": 3 }.
+// Adding a field = no ALTER TABLE, just a new key (that is how a spreadsheet-like app stays flexible).
+model Record {
+  id        String   @id @default(cuid())
+  tableId   String
+  table     Table    @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  cells     Json     @default("{}")
+  position  Int // row order, 0 = first (Airtable's row numbers 1, 2, 3 are just the order)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tableId, position])
 }

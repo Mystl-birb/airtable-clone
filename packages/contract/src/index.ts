@@ -30,6 +30,48 @@ export type BaseSummary = z.infer<typeof BaseSummary>;
 // One base in the Trash dialog: just what the list shows ("You deleted a base: {name}", "17 seconds ago").
 const TrashedBase = z.object({ id: z.string(), name: z.string(), deletedAt: z.string() });
 export type TrashedBase = z.infer<typeof TrashedBase>;
+
+// ---- Lesson 26: tables, fields, records ----
+
+// Airtable's field types, by the names its public API uses. A new base gets the first two rows' types
+// (singleLineText ... aiText, measured on airtable.com); number / checkbox / date come with the grid lessons.
+export const FIELD_TYPES = [
+  'singleLineText', 'multilineText', 'singleCollaborator', 'singleSelect', 'multipleAttachments', 'aiText',
+  'number', 'checkbox', 'date',
+] as const;
+export type FieldType = (typeof FIELD_TYPES)[number];
+
+// A table as a tab needs it (lesson 29): id + name, in tab order.
+const TableSummary = z.object({ id: z.string(), name: z.string() });
+export type TableSummary = z.infer<typeof TableSummary>;
+
+// One column. options = the settings only some types have (a select's choices...): any JSON object for now,
+// lesson 27 gives every type its own zod schema.
+const FieldSummary = z.object({
+  id: z.string(),
+  name: z.string(),
+  type: z.enum(FIELD_TYPES),
+  isPrimary: z.boolean(),
+  options: z.record(z.string(), z.unknown()),
+});
+export type FieldSummary = z.infer<typeof FieldSummary>;
+
+// One row. cells = { [fieldId]: value }, straight from the jsonb column; a missing key = an empty cell.
+const RecordRow = z.object({
+  id: z.string(),
+  cells: z.record(z.string(), z.unknown()),
+  createdAt: z.string(),
+});
+export type RecordRow = z.infer<typeof RecordRow>;
+
+// The base page (lesson 28): the base itself + its tables for the tab bar.
+const BaseDetail = BaseSummary.extend({ tables: z.array(TableSummary) });
+export type BaseDetail = z.infer<typeof BaseDetail>;
+
+// One table with its columns in order (the grid's header row).
+const TableDetail = TableSummary.extend({ baseId: z.string(), fields: z.array(FieldSummary) });
+export type TableDetail = z.infer<typeof TableDetail>;
+
 // Every API route lives here: the API implements it, the web app calls it, both type-checked.
 // Paths have no /api: NestJS adds that (setGlobalPrefix) and the web client uses baseUrl '/api'.
 export const contract = c.router({
@@ -175,7 +217,8 @@ export const contract = c.router({
       summary: 'Star or unstar a base (for the logged-in user)',
     },
     // Account menu → Trash: the user's deleted bases, most recently deleted first.
-    // /bases/trash doesn't clash with /bases/:id: there is no GET /bases/:id.
+    // /bases/trash and GET /bases/:id (lesson 26) look alike: the API must register trash and search BEFORE get,
+    // or Express would read "trash" as an :id (see the note on get in bases.controller.ts).
     trash: {
       method: 'GET',
       path: '/bases/trash',
@@ -225,6 +268,44 @@ export const contract = c.router({
         404: Message, // no such base, someone else's, or not in the trash
       },
       summary: 'Restore a base from the trash',
+    },
+    // The base page (lesson 28): one base + its tables. 404 if it is someone else's or in the trash.
+    get: {
+      method: 'GET',
+      path: '/bases/:id',
+      pathParams: z.object({ id: z.string() }),
+      responses: {
+        200: BaseDetail,
+        401: Message,
+        404: Message,
+      },
+      summary: 'One base with its tables',
+    },
+  },
+  tables: {
+    // One table + its fields (columns), in column order
+    get: {
+      method: 'GET',
+      path: '/tables/:id',
+      pathParams: z.object({ id: z.string() }),
+      responses: {
+        200: TableDetail,
+        401: Message,
+        404: Message,
+      },
+      summary: 'One table with its fields',
+    },
+    // Its records (rows), in row order. All of them for now; lesson 33 (virtualization) loads them in pages.
+    records: {
+      method: 'GET',
+      path: '/tables/:id/records',
+      pathParams: z.object({ id: z.string() }),
+      responses: {
+        200: z.array(RecordRow),
+        401: Message,
+        404: Message,
+      },
+      summary: "One table's records",
     },
   },
 });

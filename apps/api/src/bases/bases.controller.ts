@@ -6,6 +6,7 @@ import type { Base } from '@prisma/client';
 import { BASE_COLORS, contract, type BaseColor, type BaseSummary } from '@airtable/contract';
 import { PrismaService } from '../prisma/prisma.service';
 import { SESSION_COOKIE, SessionService } from '../auth/session.service';
+import { defaultTable } from '../tables/default-table';
 
 // The database stores the colour as plain text; anything unexpected falls back to grey instead of breaking the page
 function toBaseColor(value: string): BaseColor {
@@ -88,6 +89,7 @@ export class BasesController {
           color: BASE_COLORS[randomInt(BASE_COLORS.length)], // randomInt(10) = 0..9
           workspaceId: workspace.id,
           // lastOpenedAt defaults to now(), so the new base is first on Home
+          tables: { create: defaultTable() }, // lesson 26: "Table 1" with 6 fields and 3 empty records
         },
         include: summaryInclude(user.id),
       });
@@ -238,6 +240,29 @@ export class BasesController {
 
       const base = await this.prisma.base.findUniqueOrThrow({ where: { id: params.id }, include: summaryInclude(user.id) });
       return { status: 200, body: toSummary(base) };
+    });
+  }
+
+  // GET /api/bases/:id: the base page (lesson 28) = the base + its tables in tab order.
+  // KEEP THIS THE LAST ROUTE IN THE CLASS: Nest registers routes in the order the methods are written, and
+  // Express takes the first match. Above trash and search, GET /bases/trash would match /bases/:id with
+  // id = "trash" (→ 404 "Base not found").
+  @TsRestHandler(contract.bases.get)
+  get(@Req() req: Request) {
+    return tsRestHandler(contract.bases.get, async ({ params }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+
+      const base = await this.prisma.base.findFirst({
+        where: { id: params.id, deletedAt: null, workspace: { ownerId: user.id } },
+        include: {
+          ...summaryInclude(user.id),
+          tables: { orderBy: { position: 'asc' }, select: { id: true, name: true } },
+        },
+      });
+      if (!base) return { status: 404, body: { message: 'Base not found' } };
+
+      return { status: 200, body: { ...toSummary(base), tables: base.tables } };
     });
   }
 }
