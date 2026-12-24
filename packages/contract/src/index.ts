@@ -185,6 +185,21 @@ export const contract = c.router({
       },
       summary: "The logged-in user's deleted bases (Trash)",
     },
+
+    // Top-bar search (lesson 25): the user's bases whose name has words starting with what was typed,
+    // best match first. GET with a query string: /bases/search?q=untit. Like /bases/trash, no clash with /bases/:id.
+    search: {
+      method: 'GET',
+      path: '/bases/search',
+      query: z.object({
+        q: z.string().trim().min(1).max(200), // 200 = our own limit: nobody types a longer search
+      }),
+      responses: {
+        200: z.array(BaseSummary),
+        401: Message,
+      },
+      summary: "Full-text search over the logged-in user's base names",
+    },
     // ⋯ menu → Delete. A "soft" delete: the row stays, deletedAt is set, and the base leaves Home.
     // The toast's UNDO (and the Trash in lesson 24b) bring it back with restore. DELETE needs no body.
     remove: {
