@@ -2,28 +2,22 @@ import { Controller, Req } from '@nestjs/common';
 import { TsRestHandler, tsRestHandler } from '@ts-rest/nest';
 import type { Request } from 'express';
 import type { Field, Prisma } from '@prisma/client';
-import { FIELD_TYPES, contract, type FieldSummary, type FieldType } from '@airtable/contract';
+import { FieldSummary, cleanCells, contract } from '@airtable/contract';
 import { PrismaService } from '../prisma/prisma.service';
 import { SESSION_COOKIE, SessionService } from '../auth/session.service';
 
-// The type column is plain text in the database; an unknown value shows as a text field instead of breaking the page
-function toFieldType(value: string): FieldType {
-  return (FIELD_TYPES as readonly string[]).includes(value) ? (value as FieldType) : 'singleLineText';
-}
-
-// jsonb can hold any JSON (a number, an array...). The contract promises an object, so anything else becomes {}.
+// jsonb can hold any JSON (a number, an array...). Cells must be an object, so anything else becomes {}.
 function toObject(value: Prisma.JsonValue): Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? value : {};
 }
 
+// Database row → the contract's FieldSummary, checked by its zod schema (lesson 27): the type must be known and
+// the options must fit it (defaults fill in what's missing, so lesson 26's {} options are fine).
+// A row that still doesn't fit shows as a plain text field instead of breaking the whole table.
 function toFieldSummary(field: Field): FieldSummary {
-  return {
-    id: field.id,
-    name: field.name,
-    type: toFieldType(field.type),
-    isPrimary: field.isPrimary,
-    options: toObject(field.options),
-  };
+  const { id, name, isPrimary } = field;
+  const parsed = FieldSummary.safeParse({ id, name, isPrimary, type: field.type, options: field.options });
+  return parsed.success ? parsed.data : { id, name, isPrimary, type: 'singleLineText', options: {} };
 }
 
 // /api/tables/* routes. A table is visible only if its base is in one of the user's workspaces and not in the
@@ -67,8 +61,13 @@ export class TablesController {
       const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
       if (!user) return { status: 401, body: { message: 'Not logged in' } };
 
-      const table = await this.prisma.table.findFirst({ where: this.ownedTable(params.id, user.id), select: { id: true } });
+      // The fields come along: cleanCells needs them to check every cell against its column's type
+      const table = await this.prisma.table.findFirst({
+        where: this.ownedTable(params.id, user.id),
+        select: { id: true, fields: true },
+      });
       if (!table) return { status: 404, body: { message: 'Table not found' } };
+      const fields = table.fields.map(toFieldSummary);
 
       const records = await this.prisma.record.findMany({
         where: { tableId: table.id },
@@ -77,7 +76,11 @@ export class TablesController {
       });
       return {
         status: 200,
-        body: records.map((r) => ({ id: r.id, cells: toObject(r.cells), createdAt: r.createdAt.toISOString() })),
+        body: records.map((r) => ({
+          id: r.id,
+          cells: cleanCells(fields, toObject(r.cells)), // wrong-type or orphaned values never leave the API
+          createdAt: r.createdAt.toISOString(),
+        })),
       };
     });
   }

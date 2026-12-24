@@ -54,7 +54,7 @@ Every colour, size and hover state is measured from airtable.com with Playwright
 ### Phase 3: inside a base
 
 - [x] 26. Table / Field / Record models (jsonb)
-- [ ] 27. Field zod schemas
+- [x] 27. Field zod schemas
 - [ ] 28. Base header
 - [ ] 29. Table tabs
 - [ ] 30. View sidebar
