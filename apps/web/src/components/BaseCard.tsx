@@ -1,12 +1,18 @@
+import { useState } from 'react';
 import type { BaseSummary } from '@airtable/contract';
 import { timeAgo } from '@/lib/timeAgo';
 import { AppIcon } from './AppIcon';
 import { BaseIcon } from './BaseIcon';
+import { BaseMoreButton } from './BaseMoreButton';
+import { BaseNameInput } from './BaseNameInput';
 
 // One base in the grid view. Hover look (bigger shadow, ☆ and ⋯ appear, "Open data") is all CSS.
 // The name link covers the whole card (CSS ::after); it goes nowhere until the base page (lesson 28).
-// ☆ is lesson 23, ⋯ is lessons 22/24: decorative for now.
+// While renaming, the link + buttons are swapped for the input (Airtable hides ☆ and ⋯ too). ☆ is lesson 23.
+// No 'use client' needed: HomeBases (a client component) imports this, so it already runs in the browser.
 export function BaseCard({ base, now }: { base: BaseSummary; now: number }) {
+  const [editing, setEditing] = useState(false);
+
   return (
     <div className="base-card" role="region" aria-label={base.name}>
       <div className="base-card__inner">
@@ -15,17 +21,21 @@ export function BaseCard({ base, now }: { base: BaseSummary; now: number }) {
         </div>
         <div className="base-card__body">
           <div className="base-card__name-row">
-            <a className="base-card__link" href="#">
-              <h3 className="base-name">{base.name}</h3>
-            </a>
-            <div className="base-card__actions">
-              <button type="button" className="base-card__btn" aria-label="Click to add to starred">
-                <AppIcon name="Star" size={16} />
-              </button>
-              <button type="button" className="base-card__btn" aria-label="More actions" aria-haspopup="true" aria-expanded="false">
-                <AppIcon name="Overflow" size={16} />
-              </button>
-            </div>
+            {editing ? (
+              <BaseNameInput base={base} onDone={() => setEditing(false)} />
+            ) : (
+              <>
+                <a className="base-card__link" href="#">
+                  <h3 className="base-name">{base.name}</h3>
+                </a>
+                <div className="base-card__actions">
+                  <button type="button" className="base-card__btn" aria-label="Click to add to starred">
+                    <AppIcon name="Star" size={16} />
+                  </button>
+                  <BaseMoreButton className="base-card__btn" onRename={() => setEditing(true)} />
+                </div>
+              </>
+            )}
           </div>
           <div className="base-card__meta">
             <span className="base-card__opened">Opened {timeAgo(base.lastOpenedAt, now)}</span>

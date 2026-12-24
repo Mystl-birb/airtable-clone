@@ -44,8 +44,8 @@ Every colour, size and hover state is measured from airtable.com with Playwright
 - [x] 18. App shell
 - [x] 19. Top bar + account menu
 - [ ] 19b. Account + workspace settings pages (built later, together; `/account` link waits until then)
-- [ ] 20. Base model + base cards (with skeletons)
-- [ ] 21. Create a base
+- [x] 20. Base model + base cards (with skeletons)
+- [x] 21. Create a base
 - [ ] 22. Rename a base
 - [ ] 23. Star a base
 - [ ] 24. Delete a base

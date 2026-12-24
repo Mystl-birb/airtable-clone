@@ -8,8 +8,10 @@ export type IconName =
   // account menu (lesson 19)
   | 'User' | 'Users' | 'Translate' | 'Palette' | 'EnvelopeSimple' | 'UpsellStar' | 'Link' | 'Wrench'
   | 'Trash' | 'SignOut' | 'AirtablePlusFill'
-  // base cards + filter menu (lesson 20)
-  | 'Database' | 'Check'| 'X';
+  // base cards + filter menu (lesson 20), Create dialog (lesson 21)
+  | 'Database' | 'Check' | 'X'
+  // base ⋯ menu (lesson 22)
+  | 'PencilSimple' | 'Copy' | 'ArrowRight' | 'PaintBrushHousehold';
 
 export function AppIcon({ name, size = 20, className = '' }: { name: IconName; size?: number; className?: string }) {
   return (
