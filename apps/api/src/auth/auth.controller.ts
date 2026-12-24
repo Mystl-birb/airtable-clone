@@ -1,11 +1,11 @@
-import { Controller, Res } from '@nestjs/common';
+import { Controller, Req, Res } from '@nestjs/common';
 import { TsRestHandler, tsRestHandler } from '@ts-rest/nest';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { Prisma } from '@prisma/client';
 import { contract } from '@airtable/contract';
 import { PrismaService } from '../prisma/prisma.service';
 import { hashPassword, verifyPassword } from './password';
-import { SessionService } from './session.service';
+import { SESSION_COOKIE, SessionService } from './session.service';
 
 // /api/auth/* routes, as described in the contract.
 // passthrough: true = we only add a cookie to Nest's response; ts-rest still sends the body.
@@ -54,7 +54,7 @@ export class AuthController {
   login(@Res({ passthrough: true }) res: Response) {
     return tsRestHandler(contract.auth.login, async ({ body }) => {
       const user = await this.prisma.user.findUnique({ where: { email: body.email } });
-      // Dev-login (and later Google) users have no password, so they can't log in this way
+      // Dev-login and Google users have no password, so they can't log in this way
       const ok = user?.passwordHash ? await verifyPassword(body.password, user.passwordHash) : false;
       if (!user || !ok) {
         // One message for "no such user", "no password" and "wrong password": it doesn't say which
@@ -80,6 +80,28 @@ export class AuthController {
       });
       await this.sessions.start(user.id, res);
       return { status: 200, body: { id: user.id, email: user.email, name: user.name } };
+    });
+  }
+
+  // GET /api/auth/me: who owns this session cookie? req.cookies is filled by cookie-parser (main.ts).
+  @TsRestHandler(contract.auth.me)
+  me(@Req() req: Request) {
+    return tsRestHandler(contract.auth.me, async () => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+      return {
+        status: 200,
+        body: { id: user.id, email: user.email, name: user.name, avatarUrl: user.avatarUrl },
+      };
+    });
+  }
+
+  // POST /api/auth/logout: delete the session row and clear the cookie. Always 200, even when not logged in.
+  @TsRestHandler(contract.auth.logout)
+  logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    return tsRestHandler(contract.auth.logout, async () => {
+      await this.sessions.end(req.cookies?.[SESSION_COOKIE], res);
+      return { status: 200, body: { message: 'Logged out' } };
     });
   }
 }

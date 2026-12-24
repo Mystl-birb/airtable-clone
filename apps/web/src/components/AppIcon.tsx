@@ -1,0 +1,18 @@
+// One icon from the sprite public/app/icons.svg (icons cut from airtable.com's own sprite).
+// <use href="file#id"> draws a <symbol> from that file. The symbols have no colour of their own, so the
+// CSS .app-icon { fill: currentColor } makes every icon take the text colour of its parent.
+export type IconName =
+  | 'List' | 'House' | 'Star' | 'Share' | 'UsersThree' | 'ChevronDown' | 'Plus' | 'Books' | 'BookOpen'
+  | 'ShoppingBagOpen' | 'UploadSimple' | 'MagnifyingGlass' | 'Gift' | 'Question' | 'Bell' | 'Globe' | 'Omni'
+  | 'GridFour' | 'ArrowUp' | 'Table' | 'Overflow'
+  // account menu (lesson 19)
+  | 'User' | 'Users' | 'Translate' | 'Palette' | 'EnvelopeSimple' | 'UpsellStar' | 'Link' | 'Wrench'
+  | 'Trash' | 'SignOut' | 'AirtablePlusFill';
+
+export function AppIcon({ name, size = 20, className = '' }: { name: IconName; size?: number; className?: string }) {
+  return (
+    <svg className={`app-icon ${className}`.trim()} width={size} height={size} aria-hidden="true">
+      <use href={`/app/icons.svg#${name}`} />
+    </svg>
+  );
+}
