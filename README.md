@@ -42,7 +42,8 @@ Every colour, size and hover state is measured from airtable.com with Playwright
 ### Phase 2: home (logged in)
 
 - [x] 18. App shell
-- [ ] 19. Top bar + account menu
+- [x] 19. Top bar + account menu
+- [ ] 19b. Account + workspace settings pages (built later, together; `/account` link waits until then)
 - [ ] 20. Base model + base cards (with skeletons)
 - [ ] 21. Create a base
 - [ ] 22. Rename a base

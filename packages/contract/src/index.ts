@@ -7,6 +7,23 @@ const c = initContract();
 const AuthUser = z.object({ id: z.string(), email: z.string(), name: z.string() });
 const Message = z.object({ message: z.string() });
 
+// Airtable's 10 base colours (its "Dusty" set). The web app turns each into a CSS class (.base-color--redDusty).
+export const BASE_COLORS = [
+  'blueDusty', 'cyanDusty', 'tealDusty', 'greenDusty', 'yellowDusty',
+  'orangeDusty', 'redDusty', 'pinkDusty', 'purpleDusty', 'grayDusty',
+] as const;
+export type BaseColor = (typeof BASE_COLORS)[number];
+
+// One base as the Home page needs it. Dates travel as ISO strings (JSON has no Date type).
+const BaseSummary = z.object({
+  id: z.string(),
+  name: z.string(),
+  color: z.enum(BASE_COLORS),
+  lastOpenedAt: z.string(),
+  workspace: z.object({ id: z.string(), name: z.string() }),
+});
+export type BaseSummary = z.infer<typeof BaseSummary>;
+
 // Every API route lives here: the API implements it, the web app calls it, both type-checked.
 // Paths have no /api: NestJS adds that (setGlobalPrefix) and the web client uses baseUrl '/api'.
 export const contract = c.router({
@@ -88,7 +105,7 @@ export const contract = c.router({
       },
       summary: 'The logged-in user (from the session cookie)',
     },
-    // Log out: delete this session and clear the cookie. The button comes in lesson 19 (account menu).
+    // Log out: delete this session and clear the cookie (the account menu's "Log out", lesson 19).
     logout: {
       method: 'POST',
       path: '/auth/logout',
@@ -97,6 +114,18 @@ export const contract = c.router({
         200: Message,
       },
       summary: 'Log out (deletes the session, clears the cookie)',
+    },
+  },
+  bases: {
+    // Home page: every base in the logged-in user's workspaces, most recently opened first.
+    list: {
+      method: 'GET',
+      path: '/bases',
+      responses: {
+        200: z.array(BaseSummary),
+        401: Message,
+      },
+      summary: "The logged-in user's bases (Home page)",
     },
   },
 });

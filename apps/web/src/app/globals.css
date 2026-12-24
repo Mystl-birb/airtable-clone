@@ -4938,3 +4938,361 @@ a.breadcrumb__link:focus {
   background-color: rgb(255, 234, 182);
   color: rgb(175, 96, 2);
 }
+
+/* ===== Lesson 20: base cards, list view, "Opened ..." filter, loading skeleton =====
+   Measured on airtable.com Home with one base (headed sessions, the user logged in). */
+.home__filter-wrap {
+  position: relative; /* the filter menu hangs 8px under the button */
+}
+/* The bases area: padding 0 4px; min-height 500px matches 1440 (it stops shrinking there and the page scrolls)
+   and 1920 (it just fills the rest). Derived from both widths, not read from a rule. */
+.home__bases {
+  flex: 1 0 auto;
+  min-height: 500px;
+  padding: 0 4px;
+}
+/* Same column rule as the start cards: 3 columns at 1440, 5 at 1920 (any min in 246-278px fits both grids) */
+.base-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(256px, 1fr));
+  gap: 16px;
+  margin: 4px 0 24px;
+}
+
+/* --- card (grid view) --- */
+.base-card {
+  position: relative;
+  height: 92px;
+  border-radius: 6px;
+  background-color: #fff;
+  box-shadow: var(--elev-low);
+  cursor: pointer;
+}
+.base-card:hover {
+  box-shadow: var(--elev-medium);
+}
+.base-card__inner {
+  display: flex;
+  height: 100%;
+}
+.base-card__icon-box {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 92px;
+  border-radius: 6px 0 0 6px;
+}
+.base-card__body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  margin-right: 16px;
+}
+.base-card__name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+/* The name link's ::after covers the whole card, so a click anywhere opens the base (stretched link) */
+.base-card__link {
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.base-card__link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+}
+.base-name {
+  margin: 0;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 19.5px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.base-card__meta {
+  display: flex;
+  align-items: center;
+  margin-top: 4px;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 16.5px;
+  color: var(--app-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.base-card__meta .app-icon {
+  margin-right: 8px;
+}
+/* On hover "Opened 19 hours ago" is replaced by [database icon] "Open data" */
+.base-card__open,
+.base-card:hover .base-card__opened {
+  display: none;
+}
+.base-card:hover .base-card__open {
+  display: flex;
+  align-items: center;
+}
+/* star + "More actions": hidden until the card is hovered (or something in it has keyboard focus) */
+.base-card__actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  margin: 16px 16px 0 4px;
+  border-radius: 6px;
+}
+.base-card:hover .base-card__actions {
+  background-color: #fff;
+}
+.base-card__btn {
+  position: relative;
+  z-index: 2; /* above the stretched link */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background-color: #fff;
+  box-shadow: var(--elev-low);
+  opacity: 0;
+}
+.base-card__btn .app-icon {
+  transform: translateY(-0.5px);
+}
+.base-card__btn + .base-card__btn {
+  margin-left: 6px;
+}
+.base-card:hover .base-card__btn,
+.base-card:focus-within .base-card__btn {
+  opacity: 1;
+}
+.base-card__btn:hover {
+  box-shadow: var(--elev-low-hover);
+}
+
+/* --- base icon (coloured square with the first two letters) --- */
+.base-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  color: #fff;
+  font-size: 22px;
+  line-height: 18px;
+}
+.base-icon--small {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  font-size: 11px;
+}
+/* Airtable's 10 "Dusty" base colours (class names as on airtable.com) */
+.base-color--blueDusty { background-color: #3b66a3; }
+.base-color--cyanDusty { background-color: #107da3; }
+.base-color--tealDusty { background-color: #0d7f78; }
+.base-color--greenDusty { background-color: #407c4a; }
+.base-color--yellowDusty { background-color: #a26811; }
+.base-color--orangeDusty { background-color: #944d37; }
+.base-color--redDusty { background-color: #99455a; }
+.base-color--pinkDusty { background-color: #8c3f78; }
+.base-color--purpleDusty { background-color: #63498d; }
+.base-color--grayDusty { background-color: #535965; }
+
+/* --- loading skeleton: white 92px blocks, radius 3px, no shadow, Airtable's opacityPulse (lesson 6 keyframes).
+   Shown INSTEAD of .home__bases (Airtable: x 348, 8px under the toolbar, no scroll yet, so 337.3px blocks at 1440). --- */
+.base-grid--loading {
+  margin: 8px 0 0;
+}
+.base-skeleton {
+  border-radius: 3px;
+  background-color: #fff;
+}
+
+/* --- list view --- */
+.base-list__head {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 16px;
+}
+.base-list__cols {
+  display: grid;
+  grid-template-columns: 500px 1fr;
+  column-gap: 24px;
+}
+.base-list__cells {
+  display: grid;
+  grid-template-columns: 1fr 1fr 25px;
+  column-gap: 24px;
+}
+.base-list__head .base-list__cols {
+  opacity: 0.75;
+}
+.base-list__head .base-list__cells {
+  padding-right: 8px;
+}
+.base-list__colhead {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19.5px;
+  font-weight: 400;
+}
+.base-list__rule {
+  width: 100%;
+  height: 0;
+  margin: 6.5px 0;
+  border: 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+.base-list__rows {
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+.base-list__item {
+  display: flex;
+  align-items: center;
+  height: 48px;
+}
+.base-row {
+  position: relative;
+  width: 100%;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.base-row .base-list__cols {
+  padding: 8px;
+}
+.base-row__name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.base-row__title {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  height: 24px;
+  padding-left: 12px;
+  overflow: hidden;
+}
+.base-row__link {
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.base-row__open {
+  display: none;
+  margin-left: 12px;
+  opacity: 0.75;
+  white-space: nowrap;
+}
+.base-row:hover .base-row__open {
+  display: block;
+}
+.base-row__actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  margin-left: 4px;
+}
+.base-row__btn {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border-radius: 3px;
+  opacity: 0;
+}
+.base-row__btn--star {
+  margin-left: 8px;
+}
+.base-row:hover .base-row__btn,
+.base-row:focus-within .base-row__btn {
+  opacity: 0.75;
+}
+.base-row .base-row__btn:hover {
+  opacity: 1;
+}
+.base-row .base-list__cells {
+  align-items: center;
+  margin-left: -8px;
+  opacity: 0.75;
+}
+.base-row__cell {
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- "Opened ..." filter menu. Items measured (role=menu, 240px, padding 12, items 35.5px, active item
+   rgba(0,0,0,.05), check icon 8px after the label). The box's radius + shadow were not read: copied from the
+   account menu, which looks the same in the screenshot. --- */
+.filter-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 10;
+  width: 240px;
+  margin: 0;
+  padding: 12px;
+  list-style: none;
+  border-radius: 6px;
+  background-color: #fff;
+  box-shadow: var(--elev-high);
+}
+.filter-menu__item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 8px;
+  border-radius: 3px;
+  font-size: 13px;
+  line-height: 19.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.filter-menu__item.is-active {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.filter-menu__item:focus {
+  outline: none;
+}
+.filter-menu__item:focus-visible {
+  outline: 2px solid var(--app-blue);
+}
+.filter-menu__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.filter-menu__item .app-icon {
+  margin-left: 8px;
+}

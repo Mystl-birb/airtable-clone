@@ -1,4 +1,5 @@
 import { AppIcon, type IconName } from '@/components/AppIcon';
+import { HomeBases } from '@/components/HomeBases';
 
 // The four "Start" cards at the top of airtable.com's Home. Decorative for now (lesson 21 builds Create).
 const START_CARDS: { icon: IconName; tone: string; title: string; text: string }[] = [
@@ -8,6 +9,7 @@ const START_CARDS: { icon: IconName; tone: string; title: string; text: string }
   { icon: 'Table', tone: 'app', title: 'Build an app on your own', text: 'Start with a blank app and build your ideal workflow.' },
 ];
 
+// Server component: the static top half. HomeBases (client) fetches and shows the bases.
 export default function HomePage() {
   return (
     <div className="home">
@@ -30,21 +32,7 @@ export default function HomePage() {
         </div>
       </div>
 
-      {/* "Opened anytime" filter + list/grid toggle: decorative until the base cards (lesson 20) */}
-      <div className="home__toolbar">
-        <button type="button" className="home__filter" aria-haspopup="menu" aria-expanded="false">
-          <span>Opened anytime</span>
-          <AppIcon name="ChevronDown" size={16} />
-        </button>
-        <div className="home__views" role="tablist" aria-label="View">
-          <button type="button" role="tab" aria-selected="false" className="home__view" aria-label="View items in a list">
-            <AppIcon name="List" />
-          </button>
-          <button type="button" role="tab" aria-selected="true" className="home__view is-selected" aria-label="View items in a grid">
-            <AppIcon name="GridFour" />
-          </button>
-        </div>
-      </div>
+      <HomeBases />
     </div>
   );
 }

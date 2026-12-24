@@ -1,0 +1,82 @@
+'use client';
+
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { browserApi } from '@/lib/api';
+import { AppIcon } from './AppIcon';
+import { Skeleton } from './Skeleton';
+import { BaseFilterMenu, matchesFilter, type OpenedFilter } from './BaseFilterMenu';
+import { BaseCard } from './BaseCard';
+import { BaseList } from './BaseList';
+
+// The lower half of Home: toolbar ("Opened ..." filter + list/grid toggle) and the bases.
+// Data comes from GET /api/bases through TanStack Query; while it loads, 6 skeleton blocks pulse like airtable.com's.
+export function HomeBases() {
+  const [filter, setFilter] = useState<OpenedFilter>('anytime');
+  const [view, setView] = useState<'grid' | 'list'>('grid');
+
+  const bases = useQuery({
+    queryKey: ['bases'], // lessons 21-24 (create, rename, star, delete) refresh this same cache entry
+    queryFn: async () => {
+      const res = await browserApi.bases.list();
+      if (res.status !== 200) throw new Error('Could not load your bases.');
+      return res.body;
+    },
+  });
+
+  const now = Date.now();
+  const shown = (bases.data ?? []).filter((b) => matchesFilter(b.lastOpenedAt, filter, now));
+
+  return (
+    <>
+      <div className="home__toolbar">
+        <BaseFilterMenu value={filter} onChange={setFilter} />
+        <div className="home__views" role="tablist" aria-label="View">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'list'}
+            className={view === 'list' ? 'home__view is-selected' : 'home__view'}
+            aria-label="View items in a list"
+            onClick={() => setView('list')}
+          >
+            <AppIcon name="List" />
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === 'grid'}
+            className={view === 'grid' ? 'home__view is-selected' : 'home__view'}
+            aria-label="View items in a grid"
+            onClick={() => setView('grid')}
+          >
+            <AppIcon name="GridFour" />
+          </button>
+        </div>
+      </div>
+
+      {bases.isPending ? (
+        <div className="base-grid base-grid--loading" aria-busy="true">
+          {Array.from({ length: 6 }, (_, i) => (
+            <Skeleton key={i} height={92} className="base-skeleton" />
+          ))}
+          <span className="visually-hidden">Loading your bases…</span>
+        </div>
+      ) : bases.isError ? (
+        <p className="home__bases">{bases.error.message}</p>
+      ) : (
+        <div className="home__bases">
+          {view === 'grid' ? (
+            <div className="base-grid">
+              {shown.map((base) => (
+                <BaseCard key={base.id} base={base} now={now} />
+              ))}
+            </div>
+          ) : (
+            <BaseList bases={shown} now={now} />
+          )}
+        </div>
+      )}
+    </>
+  );
+}
