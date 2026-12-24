@@ -1,4 +1,4 @@
-# Airtable clone
+﻿# Airtable clone
 
 A learning clone of [airtable.com](https://www.airtable.com): the logged-out marketing pages, sign-up / login,
 the home page with bases, and the grid view inside a base, built to look and behave like the real site.
@@ -47,7 +47,7 @@ Every colour, size and hover state is measured from airtable.com with Playwright
 - [x] 20. Base model + base cards (with skeletons)
 - [x] 21. Create a base
 - [x] 22. Rename a base
-- [ ] 23. Star a base
+- [x] 23. Star a base
 - [ ] 24. Delete a base
 - [ ] 25. Home search (live results dropdown, full-text search)
 

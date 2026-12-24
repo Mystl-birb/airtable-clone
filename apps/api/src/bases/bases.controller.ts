@@ -35,7 +35,8 @@ function toSummary(base: BaseWithExtras): BaseSummary {
   };
 }
 
-// /api/bases/* routes
+// /api/bases/* routes. A base in the trash has deletedAt set (lesson 24): every route except restore
+// only sees bases with deletedAt: null, so a trashed base is gone from Home, can't be renamed or starred.
 @Controller()
 export class BasesController {
   constructor(
@@ -51,7 +52,8 @@ export class BasesController {
       if (!user) return { status: 401, body: { message: 'Not logged in' } };
 
       const bases = await this.prisma.base.findMany({
-        where: { workspace: { ownerId: user.id } }, // filter through the relation: only this user's workspaces
+        // only this user's workspaces (filter through the relation), and not in the trash
+        where: { deletedAt: null, workspace: { ownerId: user.id } },
         orderBy: { lastOpenedAt: 'desc' },
         include: summaryInclude(user.id), // one query: JOINs the workspace name and this user's star
       });
@@ -95,7 +97,7 @@ export class BasesController {
       // The owner check is part of the WHERE: another user's base id matches 0 rows, so nobody can rename
       // a base they don't own, and they can't even tell whether that id exists (both give 404).
       const { count } = await this.prisma.base.updateMany({
-        where: { id: params.id, workspace: { ownerId: user.id } },
+        where: { id: params.id, deletedAt: null, workspace: { ownerId: user.id } },
         data: { name: body.name.trim() }, // zod already trimmed it; trimming again costs nothing
       });
       if (count === 0) return { status: 404, body: { message: 'Base not found' } };
@@ -114,7 +116,7 @@ export class BasesController {
 
       // Only bases in your own workspaces (same 404 rule as rename)
       const owned = await this.prisma.base.findFirst({
-        where: { id: params.id, workspace: { ownerId: user.id } },
+        where: { id: params.id, deletedAt: null, workspace: { ownerId: user.id } },
         select: { id: true },
       });
       if (!owned) return { status: 404, body: { message: 'Base not found' } };
@@ -130,6 +132,44 @@ export class BasesController {
         // deleteMany doesn't fail when there is nothing to delete: unstarring twice is fine too
         await this.prisma.starredBase.deleteMany({ where: { userId: user.id, baseId: params.id } });
       }
+
+      const base = await this.prisma.base.findUniqueOrThrow({ where: { id: params.id }, include: summaryInclude(user.id) });
+      return { status: 200, body: toSummary(base) };
+    });
+  }
+
+  // DELETE /api/bases/:id: move a base to the trash ("soft delete": set deletedAt, keep the row)
+  @TsRestHandler(contract.bases.remove)
+  remove(@Req() req: Request) {
+    return tsRestHandler(contract.bases.remove, async ({ params }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+
+      // Same owner-in-the-WHERE trick as rename. deletedAt: null = only a base that is not already in the trash.
+      const { count } = await this.prisma.base.updateMany({
+        where: { id: params.id, deletedAt: null, workspace: { ownerId: user.id } },
+        data: { deletedAt: new Date() },
+      });
+      if (count === 0) return { status: 404, body: { message: 'Base not found' } };
+
+      const base = await this.prisma.base.findUniqueOrThrow({ where: { id: params.id }, include: summaryInclude(user.id) });
+      return { status: 200, body: toSummary(base) };
+    });
+  }
+
+  // POST /api/bases/:id/restore: take a base out of the trash (the toast's UNDO; the Trash dialog in lesson 24b)
+  @TsRestHandler(contract.bases.restore)
+  restore(@Req() req: Request) {
+    return tsRestHandler(contract.bases.restore, async ({ params }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+
+      // { not: null } = only a base that IS in the trash
+      const { count } = await this.prisma.base.updateMany({
+        where: { id: params.id, deletedAt: { not: null }, workspace: { ownerId: user.id } },
+        data: { deletedAt: null },
+      });
+      if (count === 0) return { status: 404, body: { message: 'Base not found' } };
 
       const base = await this.prisma.base.findUniqueOrThrow({ where: { id: params.id }, include: summaryInclude(user.id) });
       return { status: 200, body: toSummary(base) };

@@ -5580,3 +5580,174 @@ a.breadcrumb__link:focus {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+/* ===== Lesson 24a: delete a base (confirm popover + "moved to trash" toast) =====
+   Measured on airtable.com (scratchpad del2/ + del3/, grid card at 1440). ⋯ → Delete keeps the menu open and adds a
+   small popover: its top-left = the name row's left edge, 2px under the ⋯ button (card: x 444 = where the name
+   starts, y 667 vs ⋯ bottom 665). List-row position NOT measured: same rule. Box: padding 16, radius 6, --elev-high,
+   white, min-width 200 + width min-content + max-width 400 on the content box (so 232px wide), text 13px/18px 500.
+   Title 14.4px/21.6px 500, 8px under it; note opacity .75, 16px under it, with a 16px Question link (4px gap,
+   opacity .75 twice: the wrapper and its .quiet parent); buttons 32px tall, padding 0 12, radius 6, 13px/22px 500,
+   label nudged up 0.5px. Cancel: no background, hover rgba(0,0,0,.05), 8px before Delete. Delete: rgb(220,4,59)
+   (Airtable "red"), white text, --elev-low → --elev-low-hover. Keyboard focus = 2px solid blue outline (offset not
+   read). z-index 10004 like Airtable's popover layer. */
+.base-delete {
+  position: fixed; /* top/left come from BaseMoreButton (inline style) */
+  z-index: 10004;
+  box-sizing: content-box;
+  min-width: 200px;
+  width: min-content;
+  max-width: 400px;
+  padding: 16px;
+  border-radius: 6px;
+  background-color: #fff;
+  box-shadow: var(--elev-high);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+}
+.base-delete__title {
+  margin: 0 0 8px;
+  font-size: 14.4px;
+  line-height: 21.6px;
+  font-weight: 500;
+}
+.base-delete__note {
+  margin: 0 0 16px;
+  opacity: 0.75;
+}
+.base-delete__help {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
+  vertical-align: middle;
+  border-radius: 12px;
+  opacity: 0.75;
+  color: var(--app-text);
+}
+.base-delete__help:focus {
+  outline: none;
+}
+.base-delete__help:focus-visible {
+  outline: 2px solid var(--app-blue);
+}
+.base-delete__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+.base-delete__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 22px;
+  font-weight: 500;
+  color: var(--app-text);
+  cursor: pointer;
+}
+.base-delete__btn span {
+  transform: translateY(-0.5px);
+}
+.base-delete__btn:focus {
+  outline: none;
+}
+.base-delete__btn:focus-visible {
+  outline: 2px solid var(--app-blue);
+}
+.base-delete__btn--cancel {
+  margin-right: 8px;
+}
+.base-delete__btn--cancel:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.base-delete__btn--danger {
+  background-color: rgb(220, 4, 59);
+  color: #fff;
+  box-shadow: var(--elev-low);
+}
+.base-delete__btn--danger:hover {
+  box-shadow: var(--elev-low-hover);
+}
+
+/* Toast ("snackbar") after a delete: fixed 48px from the bottom-left, dark (Airtable theme-dark rgb(49,53,62)),
+   padding 12px 18px, radius 4, text rgb(246,246,246) 13px/18px. Slides in with `bottom 0.2s ease-out` (its start
+   position was not read: we start it just below the window). "undo" is 500 rgb(160,198,255), 18px after the text,
+   shown in capitals (UNDO in the user's screenshot; text-transform assumed). × = a 28px box, radius 6, margins
+   -4px -8px -4px 12px, white 16px X. Hover of UNDO / × NOT captured. Stays until × or UNDO (still there after 15 s).
+   z-index 100000000 (Airtable's). */
+.snackbar {
+  position: fixed;
+  left: 48px;
+  bottom: 48px;
+  z-index: 100000000;
+  display: flex;
+  padding: 12px 18px;
+  border-radius: 4px;
+  background-color: rgb(49, 53, 62);
+  color: rgb(246, 246, 246);
+  font-size: 13px;
+  line-height: 18px;
+  transition: bottom 0.2s ease-out;
+}
+@starting-style {
+  .snackbar {
+    bottom: -44px;
+  }
+}
+.snackbar__action {
+  align-self: center;
+  margin-left: 18px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  text-transform: uppercase;
+  color: rgb(160, 198, 255);
+  cursor: pointer;
+}
+.snackbar__dismiss {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  width: 28px;
+  height: 28px;
+  margin: -4px -8px -4px 12px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+.snackbar__action:focus,
+.snackbar__dismiss:focus {
+  outline: none;
+}
+.snackbar__action:focus-visible,
+.snackbar__dismiss:focus-visible {
+  outline: 2px solid var(--app-blue);
+}
+
+/* While the ⋯ menu (and the delete popover) is open, ☆ and ⋯ stay visible even when the mouse and the focus are
+   elsewhere (airtable.com keeps them on screen; the popover takes the focus, so :focus-within is not enough).
+   The ⋯ button says aria-expanded="true" while its menu is open. */
+.base-card:has([aria-expanded='true']) .base-card__btn {
+  opacity: 1;
+}
+.base-card:has([aria-expanded='true']) .base-card__actions {
+  background-color: #fff;
+}
+.base-row:has([aria-expanded='true']) .base-row__btn {
+  opacity: 0.75;
+}

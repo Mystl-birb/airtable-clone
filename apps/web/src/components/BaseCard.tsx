@@ -10,8 +10,17 @@ import { BaseStarButton } from './BaseStarButton';
 // One base in the grid view. Hover look (bigger shadow, ☆ and ⋯ appear, "Open data") is all CSS.
 // The name link covers the whole card (CSS ::after); it goes nowhere until the base page (lesson 28).
 // While renaming, the link + buttons are swapped for the input (Airtable hides ☆ and ⋯ too).
+// onDelete comes from HomeBases: the delete hook must live in a component that stays on screen (see useDeleteBase).
 // No 'use client' needed: HomeBases (a client component) imports this, so it already runs in the browser.
-export function BaseCard({ base, now }: { base: BaseSummary; now: number }) {
+export function BaseCard({
+  base,
+  now,
+  onDelete,
+}: {
+  base: BaseSummary;
+  now: number;
+  onDelete: (id: string) => void;
+}) {
   const [editing, setEditing] = useState(false);
 
   return (
@@ -31,7 +40,12 @@ export function BaseCard({ base, now }: { base: BaseSummary; now: number }) {
                 </a>
                 <div className="base-card__actions">
                   <BaseStarButton base={base} className="base-card__btn" />
-                  <BaseMoreButton className="base-card__btn" onRename={() => setEditing(true)} />
+                  <BaseMoreButton
+                    base={base}
+                    className="base-card__btn"
+                    onRename={() => setEditing(true)}
+                    onDelete={onDelete}
+                  />
                 </div>
               </>
             )}
