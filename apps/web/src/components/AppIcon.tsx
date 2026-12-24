@@ -7,7 +7,9 @@ export type IconName =
   | 'GridFour' | 'ArrowUp' | 'Table' | 'Overflow'
   // account menu (lesson 19)
   | 'User' | 'Users' | 'Translate' | 'Palette' | 'EnvelopeSimple' | 'UpsellStar' | 'Link' | 'Wrench'
-  | 'Trash' | 'SignOut' | 'AirtablePlusFill';
+  | 'Trash' | 'SignOut' | 'AirtablePlusFill'
+  // base cards + filter menu (lesson 20)
+  | 'Database' | 'Check';
 
 export function AppIcon({ name, size = 20, className = '' }: { name: IconName; size?: number; className?: string }) {
   return (

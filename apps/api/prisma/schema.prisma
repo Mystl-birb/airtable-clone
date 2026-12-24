@@ -8,17 +8,18 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// One row per person who logs in (Google login comes in lesson 16)
+// One row per person who logs in
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  name      String
-  avatarUrl String?
-  googleId  String?  @unique
-    passwordHash String?  // scrypt hash, never the password itself. Empty for dev-login / Google users (lesson 14b)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  sessions  Session[]
+  id           String      @id @default(cuid())
+  email        String      @unique
+  name         String
+  avatarUrl    String?
+  googleId     String?     @unique
+  passwordHash String? // scrypt hash, never the password itself. Empty for dev-login / Google users (lesson 14b)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  sessions     Session[]
+  workspaces   Workspace[]
 }
 
 // One row per logged-in browser. The cookie holds a random token; only its SHA-256 hash is stored here,
@@ -32,4 +33,31 @@ model Session {
   createdAt DateTime @default(now())
 
   @@index([userId])
+}
+
+// A folder of bases, owned by one user (sharing comes in lesson 52). airtable.com gives every new account
+// "My First Workspace"; the list view's "Workspace" column shows this name.
+model Workspace {
+  id        String   @id @default(cuid())
+  name      String
+  ownerId   String
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  bases     Base[]
+  createdAt DateTime @default(now())
+
+  @@index([ownerId])
+}
+
+// One Airtable "base" (a small database: tables, fields, records come in lesson 26).
+model Base {
+  id           String    @id @default(cuid())
+  name         String
+  color        String // one of Airtable's 10 "Dusty" colours, e.g. "redDusty" (BASE_COLORS in the contract)
+  workspaceId  String
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  lastOpenedAt DateTime  @default(now()) // drives "Opened 19 hours ago" and the "Opened ..." filter
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([workspaceId])
 }
