@@ -5537,3 +5537,46 @@ a.breadcrumb__link:focus {
   height: 30px;
   overflow: visible;
 }
+
+/* ===== Lesson 23: star a base =====
+   Measured on airtable.com: starring swaps Star for StarFill painted rgb(255, 186, 5) (--palette-yellow-yellow,
+   from pixels), label "Click to remove from starred". In the list a starred row's star stays visible at full
+   opacity without hover, and the actions box joins the row's flow (the title gets narrower), ⋯ still hover-only.
+   Grid card: the starred star is kept visible too. NOT captured (the hover got stuck under a tooltip): assumed
+   from the list view. */
+.base-star-on {
+  color: rgb(255, 186, 5);
+}
+.base-card .base-card__btn.is-starred {
+  opacity: 1;
+}
+.base-row .base-row__btn.is-starred {
+  opacity: 1;
+}
+.base-row__actions.is-starred {
+  position: static;
+}
+
+/* Sidebar "Starred" list (replaces the empty box once something is starred). Item = the nav link look
+   (padding 0 12, radius 3, 4px under, hover grey) 35.5px tall: a 28px base icon (radius 6, 13px letters)
+   and the name 13px/19.5px 400 with padding 8px 0 8px 8px. */
+.app-starred-list {
+  overflow-y: auto;
+}
+.base-icon--nav {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.app-starred-item__name {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  padding: 8px 8px 8px 8px; /* Airtable: the name box ends 8px before the link's padding (215.3px wide at 1440) */
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 19.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

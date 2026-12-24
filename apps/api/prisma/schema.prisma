@@ -10,16 +10,17 @@ datasource db {
 
 // One row per person who logs in
 model User {
-  id           String      @id @default(cuid())
-  email        String      @unique
+  id           String        @id @default(cuid())
+  email        String        @unique
   name         String
   avatarUrl    String?
-  googleId     String?     @unique
+  googleId     String?       @unique
   passwordHash String? // scrypt hash, never the password itself. Empty for dev-login / Google users (lesson 14b)
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
   sessions     Session[]
   workspaces   Workspace[]
+  starredBases StarredBase[]
 }
 
 // One row per logged-in browser. The cookie holds a random token; only its SHA-256 hash is stored here,
@@ -50,14 +51,28 @@ model Workspace {
 
 // One Airtable "base" (a small database: tables, fields, records come in lesson 26).
 model Base {
-  id           String    @id @default(cuid())
+  id           String        @id @default(cuid())
   name         String
   color        String // one of Airtable's 10 "Dusty" colours, e.g. "redDusty" (BASE_COLORS in the contract)
   workspaceId  String
-  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  lastOpenedAt DateTime  @default(now()) // drives "Opened 19 hours ago" and the "Opened ..." filter
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  lastOpenedAt DateTime      @default(now()) // drives "Opened 19 hours ago" and the "Opened ..." filter
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  starredBy    StarredBase[]
 
   @@index([workspaceId])
+}
+
+// "Starred" is per person, so it lives in its own table (user <-> base), not as a column on Base:
+// once bases are shared (lesson 52), each user stars their own. One row = one star; no row = not starred.
+model StarredBase {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  baseId    String
+  base      Base     @relation(fields: [baseId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) // the sidebar lists stars oldest first
+
+  @@id([userId, baseId]) // the pair is the key: one user can star a base only once
+  @@index([baseId])
 }

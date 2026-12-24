@@ -11,7 +11,9 @@ export type IconName =
   // base cards + filter menu (lesson 20), Create dialog (lesson 21)
   | 'Database' | 'Check' | 'X'
   // base ⋯ menu (lesson 22)
-  | 'PencilSimple' | 'Copy' | 'ArrowRight' | 'PaintBrushHousehold';
+  | 'PencilSimple' | 'Copy' | 'ArrowRight' | 'PaintBrushHousehold'
+  // starred base (lesson 23)
+  | 'StarFill';
 
 export function AppIcon({ name, size = 20, className = '' }: { name: IconName; size?: number; className?: string }) {
   return (

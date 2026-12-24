@@ -1,8 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { browserApi } from '@/lib/api';
+import { useBases } from '@/lib/useBases';
 import { AppIcon } from './AppIcon';
 import { Skeleton } from './Skeleton';
 import { BaseFilterMenu, matchesFilter, type OpenedFilter } from './BaseFilterMenu';
@@ -10,19 +9,12 @@ import { BaseCard } from './BaseCard';
 import { BaseList } from './BaseList';
 
 // The lower half of Home: toolbar ("Opened ..." filter + list/grid toggle) and the bases.
-// Data comes from GET /api/bases through TanStack Query; while it loads, 6 skeleton blocks pulse like airtable.com's.
+// Data comes from GET /api/bases through TanStack Query (useBases, shared with the sidebar); while it loads,
+// 6 skeleton blocks pulse like airtable.com's.
 export function HomeBases() {
   const [filter, setFilter] = useState<OpenedFilter>('anytime');
   const [view, setView] = useState<'grid' | 'list'>('grid');
-
-  const bases = useQuery({
-    queryKey: ['bases'], // lessons 21-24 (create, rename, star, delete) refresh this same cache entry
-    queryFn: async () => {
-      const res = await browserApi.bases.list();
-      if (res.status !== 200) throw new Error('Could not load your bases.');
-      return res.body;
-    },
-  });
+  const bases = useBases();
 
   const now = Date.now();
   const shown = (bases.data ?? []).filter((b) => matchesFilter(b.lastOpenedAt, filter, now));

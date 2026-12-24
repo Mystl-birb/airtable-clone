@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import type { BaseSummary } from '@airtable/contract';
 import { timeAgo } from '@/lib/timeAgo';
-import { AppIcon } from './AppIcon';
 import { BaseIcon } from './BaseIcon';
 import { BaseMoreButton } from './BaseMoreButton';
 import { BaseNameInput } from './BaseNameInput';
+import { BaseStarButton } from './BaseStarButton';
 
 // The list view: a header (Name | Last opened | Workspace) and one row per base. ARIA table roles like airtable.com.
 export function BaseList({ bases, now }: { bases: BaseSummary[]; now: number }) {
@@ -33,6 +33,7 @@ export function BaseList({ bases, now }: { bases: BaseSummary[]; now: number }) 
 // One row. Its own component so every row has its own `editing` state (hooks can't go inside .map()).
 function BaseRow({ base, now }: { base: BaseSummary; now: number }) {
   const [editing, setEditing] = useState(false);
+  const starred = base.starredAt !== null;
 
   return (
     <div className="base-list__item">
@@ -49,10 +50,9 @@ function BaseRow({ base, now }: { base: BaseSummary; now: number }) {
                     <h3 className="base-name">{base.name}</h3>
                   </a>
                   <span className="base-row__open">Open data</span>
-                  <div className="base-row__actions">
-                    <button type="button" className="base-row__btn base-row__btn--star" aria-label="Click to add to starred">
-                      <AppIcon name="Star" size={16} />
-                    </button>
+                  {/* starred: the box joins the row's flow so the star can stay visible (airtable.com) */}
+                  <div className={starred ? 'base-row__actions is-starred' : 'base-row__actions'}>
+                    <BaseStarButton base={base} className="base-row__btn base-row__btn--star" />
                     <BaseMoreButton className="base-row__btn" onRename={() => setEditing(true)} />
                   </div>
                 </>

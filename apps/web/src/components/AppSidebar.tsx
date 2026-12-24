@@ -2,17 +2,25 @@
 
 import { useRef, useState } from 'react';
 import Link from 'next/link';
+import { useBases } from '@/lib/useBases';
 import { AppIcon } from './AppIcon';
+import { BaseIcon } from './BaseIcon';
 import { CreateBaseDialog } from './CreateBaseDialog';
 
 // The 300px sidebar. Collapsed (by the burger in the top bar) it becomes a 47px rail of icons; hovering the
 // rail slides the full panel back over the page. All of that is CSS. State here: are Starred / Workspaces folded
-// open, and is the Create dialog open? Starred, Shared, Workspaces and the extras link nowhere yet (decorative).
+// open, and is the Create dialog open? Shared, Workspaces and the extras link nowhere yet (decorative).
 export function AppSidebar() {
   const [starredOpen, setStarredOpen] = useState(true);
   const [workspacesOpen, setWorkspacesOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const createButtonRef = useRef<HTMLButtonElement>(null);
+  const bases = useBases(); // same cache entry as Home: starring a card updates this list at once
+
+  // Starred bases, in the order they were starred (oldest first; ISO dates sort correctly as plain text)
+  const starred = (bases.data ?? [])
+    .filter((b) => b.starredAt !== null)
+    .sort((a, b) => (a.starredAt ?? '').localeCompare(b.starredAt ?? ''));
 
   function closeCreate() {
     setCreateOpen(false);
@@ -65,11 +73,24 @@ export function AppSidebar() {
                   </button>
                 </div>
               </div>
-              {starredOpen && (
-                <div className="app-starred-empty">
-                  <span className="app-starred-empty__box"><AppIcon name="Star" size={16} /></span>
-                  <p>Your starred bases, interfaces, and workspaces will appear here</p>
-                </div>
+              {/* while loading: nothing (so the empty box doesn't flash before the list) */}
+              {starredOpen && bases.isSuccess && (
+                starred.length > 0 ? (
+                  <div className="app-starred-list" role="region" aria-label="Starred">
+                    {starred.map((base) => (
+                      // the base page comes in lesson 28; until then the link goes nowhere
+                      <a key={base.id} className="app-nav__link" href="#" aria-label={base.name}>
+                        <BaseIcon name={base.name} color={base.color} nav />
+                        <span className="app-starred-item__name">{base.name}</span>
+                      </a>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="app-starred-empty">
+                    <span className="app-starred-empty__box"><AppIcon name="Star" size={16} /></span>
+                    <p>Your starred bases, interfaces, and workspaces will appear here</p>
+                  </div>
+                )
               )}
             </li>
             <li>
