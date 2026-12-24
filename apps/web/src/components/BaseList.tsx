@@ -7,7 +7,15 @@ import { BaseNameInput } from './BaseNameInput';
 import { BaseStarButton } from './BaseStarButton';
 
 // The list view: a header (Name | Last opened | Workspace) and one row per base. ARIA table roles like airtable.com.
-export function BaseList({ bases, now }: { bases: BaseSummary[]; now: number }) {
+export function BaseList({
+  bases,
+  now,
+  onDelete,
+}: {
+  bases: BaseSummary[];
+  now: number;
+  onDelete: (id: string) => void;
+}) {
   return (
     <div role="table" aria-label="Bases">
       <div className="base-list__head" role="rowgroup">
@@ -23,7 +31,7 @@ export function BaseList({ bases, now }: { bases: BaseSummary[]; now: number }) 
 
       <div className="base-list__rows" role="rowgroup">
         {bases.map((base) => (
-          <BaseRow key={base.id} base={base} now={now} />
+          <BaseRow key={base.id} base={base} now={now} onDelete={onDelete} />
         ))}
       </div>
     </div>
@@ -31,7 +39,7 @@ export function BaseList({ bases, now }: { bases: BaseSummary[]; now: number }) 
 }
 
 // One row. Its own component so every row has its own `editing` state (hooks can't go inside .map()).
-function BaseRow({ base, now }: { base: BaseSummary; now: number }) {
+function BaseRow({ base, now, onDelete }: { base: BaseSummary; now: number; onDelete: (id: string) => void }) {
   const [editing, setEditing] = useState(false);
   const starred = base.starredAt !== null;
 
@@ -53,7 +61,12 @@ function BaseRow({ base, now }: { base: BaseSummary; now: number }) {
                   {/* starred: the box joins the row's flow so the star can stay visible (airtable.com) */}
                   <div className={starred ? 'base-row__actions is-starred' : 'base-row__actions'}>
                     <BaseStarButton base={base} className="base-row__btn base-row__btn--star" />
-                    <BaseMoreButton className="base-row__btn" onRename={() => setEditing(true)} />
+                    <BaseMoreButton
+                      base={base}
+                      className="base-row__btn"
+                      onRename={() => setEditing(true)}
+                      onDelete={onDelete}
+                    />
                   </div>
                 </>
               )}

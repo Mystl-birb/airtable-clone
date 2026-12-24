@@ -59,7 +59,9 @@ model Base {
   lastOpenedAt DateTime      @default(now()) // drives "Opened 19 hours ago" and the "Opened ..." filter
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
+  deletedAt    DateTime? // lesson 24: when it went to the trash; null = not deleted (on Home)
   starredBy    StarredBase[]
+
 
   @@index([workspaceId])
 }

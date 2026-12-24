@@ -15,16 +15,23 @@ const DECORATIVE: { icon: IconName; label: string }[] = [
 // airtable.com's base ⋯ menu. A fixed box 8px under the ⋯ button (position comes from BaseMoreButton).
 // Like Airtable, focus stays on ⋯ when it opens; ↓ / ↑ move into the items. Esc closes and puts focus back on ⋯.
 // A click outside, Tab or any scroll closes it (our choice for scroll/Tab: the box is fixed, it would float away).
+// Delete opens the confirm popover and the menu stays open behind it (airtable.com). While the popover is open
+// (`paused`) the menu ignores keys and clicks, so Esc / a click outside close only the popover; scrolling still
+// closes both.
 export function BaseMenu({
   at,
   anchorRef,
+  paused,
   onClose,
   onRename,
+  onDelete,
 }: {
   at: { top: number; left: number };
   anchorRef: RefObject<HTMLButtonElement | null>;
+  paused: boolean;
   onClose: () => void;
   onRename: () => void;
+  onDelete: () => void;
 }) {
   const menuRef = useRef<HTMLUListElement>(null);
 
@@ -33,6 +40,7 @@ export function BaseMenu({
       return Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []);
     }
     function onKeyDown(e: KeyboardEvent) {
+      if (paused) return; // the popover handles the keys
       if (e.key === 'Escape') {
         onClose();
         anchorRef.current?.focus();
@@ -50,6 +58,7 @@ export function BaseMenu({
       list[next]?.focus();
     }
     function onPointerDown(e: PointerEvent) {
+      if (paused) return; // a click outside closes only the popover
       const target = e.target as Node;
       if (menuRef.current?.contains(target) || anchorRef.current?.contains(target)) return; // ⋯ toggles itself
       onClose();
@@ -65,7 +74,7 @@ export function BaseMenu({
       document.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('scroll', onScroll, true);
     };
-  }, [onClose, anchorRef]);
+  }, [paused, onClose, anchorRef]);
 
   // Portal: the list row clips its content (overflow hidden), so the menu is drawn at the top of .app instead
   return createPortal(
@@ -95,8 +104,8 @@ export function BaseMenu({
       ))}
       <li className="base-menu__divider" role="separator" />
       <li role="none">
-        {/* Delete works in lesson 24 */}
-        <button type="button" role="menuitem" tabIndex={-1} className="base-menu__item" onClick={onClose}>
+        {/* Not onClose: the menu stays open behind the confirm popover */}
+        <button type="button" role="menuitem" tabIndex={-1} className="base-menu__item" onClick={onDelete}>
           <AppIcon name="Trash" size={16} />
           <span>Delete</span>
         </button>

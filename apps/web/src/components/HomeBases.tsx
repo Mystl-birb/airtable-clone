@@ -7,6 +7,7 @@ import { Skeleton } from './Skeleton';
 import { BaseFilterMenu, matchesFilter, type OpenedFilter } from './BaseFilterMenu';
 import { BaseCard } from './BaseCard';
 import { BaseList } from './BaseList';
+import { useDeleteBase } from '@/lib/useDeleteBase';
 
 // The lower half of Home: toolbar ("Opened ..." filter + list/grid toggle) and the bases.
 // Data comes from GET /api/bases through TanStack Query (useBases, shared with the sidebar); while it loads,
@@ -15,6 +16,9 @@ export function HomeBases() {
   const [filter, setFilter] = useState<OpenedFilter>('anytime');
   const [view, setView] = useState<'grid' | 'list'>('grid');
   const bases = useBases();
+  // Lives here, not in the card: the card disappears on delete, HomeBases stays (the toast's UNDO needs it)
+  const deleteBase = useDeleteBase();
+  const onDelete = (id: string) => deleteBase.mutate(id);
 
   const now = Date.now();
   const shown = (bases.data ?? []).filter((b) => matchesFilter(b.lastOpenedAt, filter, now));
@@ -61,11 +65,11 @@ export function HomeBases() {
           {view === 'grid' ? (
             <div className="base-grid">
               {shown.map((base) => (
-                <BaseCard key={base.id} base={base} now={now} />
+                  <BaseCard key={base.id} base={base} now={now} onDelete={onDelete} />
               ))}
             </div>
           ) : (
-            <BaseList bases={shown} now={now} />
+                 <BaseList bases={shown} now={now} onDelete={onDelete} />
           )}
         </div>
       )}

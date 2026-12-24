@@ -158,7 +158,7 @@ export const contract = c.router({
       },
       summary: 'Rename a base',
     },
-    // ☆ on a card / row. PUT = "make it so": sending { starred: true } twice still means one star.
+       // ☆ on a card / row. PUT = "make it so": sending { starred: true } twice still means one star.
     star: {
       method: 'PUT',
       path: '/bases/:id/star',
@@ -170,6 +170,32 @@ export const contract = c.router({
         404: Message,
       },
       summary: 'Star or unstar a base (for the logged-in user)',
+    },
+    // ⋯ menu → Delete. A "soft" delete: the row stays, deletedAt is set, and the base leaves Home.
+    // The toast's UNDO (and the Trash in lesson 24b) bring it back with restore. DELETE needs no body.
+    remove: {
+      method: 'DELETE',
+      path: '/bases/:id',
+      pathParams: z.object({ id: z.string() }),
+      responses: {
+        200: BaseSummary,
+        401: Message,
+        404: Message, // no such base, someone else's, or already in the trash
+      },
+      summary: 'Move a base to the trash',
+    },
+    // Take a base out of the trash. POST because it is an action ("restore"), not a resource being replaced.
+    restore: {
+      method: 'POST',
+      path: '/bases/:id/restore',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({}),
+      responses: {
+        200: BaseSummary,
+        401: Message,
+        404: Message, // no such base, someone else's, or not in the trash
+      },
+      summary: 'Restore a base from the trash',
     },
   },
 });
