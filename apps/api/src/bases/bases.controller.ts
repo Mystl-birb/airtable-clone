@@ -277,7 +277,12 @@ export class BasesController {
         include: {
           ...summaryInclude(user.id),
           // deleted tables (lesson 29b) leave the tab bar
-          tables: { where: { deletedAt: null }, orderBy: { position: 'asc' }, select: { id: true, name: true } },
+          tables: {
+            where: { deletedAt: null },
+            orderBy: { position: 'asc' },
+            // lesson 30b: each tab's views, for the view sidebar
+            select: { id: true, name: true, views: { orderBy: { position: 'asc' }, select: { id: true, name: true } } },
+          },
         },
       });
       if (!base) return { status: 404, body: { message: 'Base not found' } };

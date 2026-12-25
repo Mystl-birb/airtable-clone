@@ -7614,3 +7614,209 @@ a.breadcrumb__link:focus {
   font-size: 11px;
   line-height: 16.5px;
 }
+
+/* ---------- Lesson 30b: create / rename views ----------
+   Measured on airtable.com (watch-only run, the user did the steps; scratchpad base7/).
+   Create new view dialog: fixed where the Create new menu was, 400 wide, padding 16, radius 6, high shadow.
+   Name box 8px down: padding 4, 2px border .25, radius 6, 17px/21.25px 500 (33.3 tall). Then an empty 18px line
+   (margin 8 0) kept for errors, "Who can edit" 15px/18px 500 + 8 below, three radios, a .75 note, buttons 16 below.
+   NOT measured (ours): the error text, the radios' hover and focus, Cancel's hover, the name box when NOT focused
+   (only seen focused: .25 border, no ring), a disabled header button. */
+.view-create-dialog {
+  position: fixed;
+  z-index: 10000;
+  width: 400px;
+  padding: 16px;
+  border-radius: 6px;
+  background-color: #fff;
+  box-shadow: var(--elev-high);
+}
+.view-create-dialog__name {
+  padding-top: 8px;
+}
+.view-create-dialog__input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 4px;
+  border: 2px solid rgba(0, 0, 0, 0.25);
+  border-radius: 6px;
+  background-color: #fff;
+  font-family: inherit;
+  font-size: 17px;
+  line-height: 21.25px;
+  font-weight: 500;
+  color: var(--app-text);
+}
+.view-create-dialog__input:focus {
+  outline: none;
+}
+.view-create-dialog__error {
+  height: 18px;
+  margin: 8px 0;
+}
+.view-create-dialog__heading {
+  padding-bottom: 8px;
+  font-size: 15px;
+  line-height: 18px;
+  font-weight: 500;
+}
+.view-create-dialog__access {
+  padding-bottom: 8px;
+}
+.view-create-dialog__radios {
+  display: flex;
+  align-items: center;
+}
+/* One radio: 16px circle (2px border .1, white), 8px blue dot when picked; icon 4px each side; label then 4px;
+   16px to the next one */
+.view-radio {
+  display: flex;
+  margin-right: 16px;
+  border-radius: 3px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.view-radio__circle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(0, 0, 0, 0.1);
+  border-radius: 50%;
+  background-color: #fff;
+}
+.view-radio__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.view-radio[aria-checked='true'] .view-radio__dot {
+  background-color: var(--app-blue);
+}
+.view-radio .app-icon {
+  flex: none;
+  margin: 0 4px;
+}
+.view-radio__label {
+  margin-right: 4px;
+}
+.view-radio:focus {
+  outline: none;
+}
+.view-radio:focus-visible {
+  outline: 2px solid var(--app-blue); /* ours */
+}
+.view-create-dialog__note {
+  margin-top: 8px;
+  opacity: 0.75;
+}
+.view-create-dialog__foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-top: 16px;
+}
+/* Cancel: no background, 32 tall, padding 0 12, radius 6, 8px before the blue button (.dup-dialog__ok, 29b) */
+.view-create-dialog__cancel {
+  height: 32px;
+  margin-right: 8px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 22px;
+}
+.view-create-dialog__cancel:hover {
+  background-color: rgba(0, 0, 0, 0.05); /* ours */
+}
+.view-create-dialog__foot button:focus {
+  outline: none;
+}
+.view-create-dialog__foot button:focus-visible {
+  outline: 2px solid var(--app-blue);
+  outline-offset: 1px;
+}
+
+/* Rename in the sidebar row: the row's padding becomes 4 12 (still 32 tall); the box takes the name's place,
+   4px wider on each side (margin 0 -4px), padding 0 2, 2px border .25, radius 3, 24 tall, 13px/16.25px 500 */
+.view-row.is-renaming {
+  padding: 4px 12px;
+  cursor: default;
+}
+.view-row__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  margin: 0 -4px;
+  padding: 0 2px;
+  border: 2px solid rgba(0, 0, 0, 0.25);
+  border-radius: 3px;
+  background-color: #fff;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 16.25px;
+  font-weight: 500;
+  color: var(--app-text);
+}
+/* Rename in the header (after Duplicate view): 196.7 x 30, padding 4 8, 2px border .25, radius 3, 14.4px/18px 600,
+   8px after it */
+.view-head__input {
+  flex: none;
+  box-sizing: border-box;
+  width: 196.7px;
+  height: 30px;
+  margin-right: 8px;
+  padding: 4px 8px;
+  border: 2px solid rgba(0, 0, 0, 0.25);
+  border-radius: 3px;
+  background-color: #fff;
+  font-family: inherit;
+  font-size: 14.4px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--app-text);
+}
+.view-row__input:focus,
+.view-head__input:focus {
+  outline: none;
+}
+.view-head__name:disabled {
+  cursor: default; /* while the base loads: no view to show yet */
+}
+
+/* Lesson 30b fix: the sidebar row's ⋯ menu is its own, shorter menu (user's screenshot of airtable.com, 1.5x):
+   280 wide, Add to ‘My favorites’ / divider (8px 16px) / Rename / Duplicate / Delete. Everything else = .view-menu.
+   On hover the row's grid icon turns into a 16px ☆ button "Add to ‘My favorites’" (base5/base7 dumps), 8px before
+   the name like the icon. NOT measured: the ☆'s own hover and focus. */
+.view-menu--row {
+  width: 280px;
+}
+.view-row__fav {
+  display: none;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+}
+.view-row:hover .view-row__icon,
+.view-row:focus-within .view-row__icon {
+  display: none;
+}
+.view-row:hover .view-row__fav,
+.view-row:focus-within .view-row__fav {
+  display: flex;
+}
+.view-row.is-renaming .view-row__icon {
+  display: block; /* while renaming the grid icon stays (base7 rename dump) */
+}
+.view-row__fav:focus {
+  outline: none;
+}
+.view-row__fav:focus-visible {
+  outline: 2px solid var(--app-blue);
+}

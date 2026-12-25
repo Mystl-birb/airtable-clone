@@ -24,6 +24,15 @@ function toFieldSummary(field: Field): FieldSummary {
 // /api/tables/* routes. A table is visible only if its base is in one of the user's workspaces and not in the
 // trash: the same owner-in-the-WHERE rule as the base routes, one relation further away (table → base → workspace).
 // Since lesson 29b the table itself must not be deleted either (deletedAt: null).
+// Lesson 30b: create and duplicate answer with the table's views too (the sidebar needs them at once).
+
+// The Prisma select for "a table as the base page shows it": id, name and its views in sidebar order
+const TABLE_WITH_VIEWS = {
+  id: true,
+  name: true,
+  views: { orderBy: { position: 'asc' }, select: { id: true, name: true } },
+} satisfies Prisma.TableSelect;
+
 @Controller()
 export class TablesController {
   constructor(
@@ -107,10 +116,10 @@ export class TablesController {
       while (taken.has(`Table ${n}`)) n++;
       const position = Math.max(-1, ...base.tables.map((t) => t.position)) + 1; // -1 so an empty base gets 0
 
-      // One nested create = one transaction: the table, its 6 fields and 3 records, or nothing at all
+      // One nested create = one transaction: the table, its 6 fields, 3 records and Grid view, or nothing at all
       const table = await this.prisma.table.create({
         data: { ...defaultTable(`Table ${n}`, position), base: { connect: { id: base.id } } },
-        select: { id: true, name: true },
+        select: TABLE_WITH_VIEWS,
       });
       return { status: 201, body: table };
     });
@@ -139,7 +148,8 @@ export class TablesController {
   }
 
   // POST /api/tables/:id/duplicate: "Duplicate table" (lesson 29b). The copy is "{name} copy" at the end of the
-  // tab bar, with the same fields (new ids). With records: true every row is copied too.
+  // tab bar, with the same fields (new ids) and the same views (lesson 30b). With records: true every row is
+  // copied too.
   // All in ONE transaction: if anything fails halfway, no half-copied table is left behind.
   @TsRestHandler(contract.tables.duplicate)
   duplicate(@Req() req: Request) {
@@ -149,7 +159,7 @@ export class TablesController {
 
       const source = await this.prisma.table.findFirst({
         where: this.ownedTable(params.id, user.id),
-        include: { fields: { orderBy: { position: 'asc' } } },
+        include: { fields: { orderBy: { position: 'asc' } }, views: { orderBy: { position: 'asc' } } },
       });
       if (!source) return { status: 404, body: { message: 'Table not found' } };
 
@@ -203,7 +213,13 @@ export class TablesController {
               FROM "Record" AS r
              WHERE r."tableId" = ${source.id}`;
         }
-        return table;
+
+        // The views, same names and order (lesson 30b). A table always has one, but just in case: "Grid view".
+        const views = source.views.length > 0 ? source.views : [{ name: 'Grid view', position: 0 }];
+        await tx.view.createMany({
+          data: views.map((v) => ({ tableId: table.id, name: v.name, position: v.position })),
+        });
+        return tx.table.findUniqueOrThrow({ where: { id: table.id }, select: TABLE_WITH_VIEWS });
       });
 
       return { status: 201, body: copy };

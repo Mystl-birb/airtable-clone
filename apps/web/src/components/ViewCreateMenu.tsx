@@ -8,8 +8,8 @@ import { usePopup } from '@/lib/usePopup';
 // tone = the icon's colour class (each view type has its own colour on airtable.com); team = the "Team" plan pill
 type Item = { icon: IconName; label: string; tone?: string; team?: boolean };
 
-// airtable.com's order, dividers between the groups. All decorative for now (they only close the menu);
-// lesson 30b makes "Grid" add a grid view.
+// airtable.com's order, dividers between the groups. "Grid" opens the Create new view dialog (lesson 30b); the
+// other view types are decorative (they only close the menu).
 const GROUPS: Item[][] = [
   [
     { icon: 'GridFeature', label: 'Grid', tone: 'grid' },
@@ -30,10 +30,12 @@ export function ViewCreateMenu({
   at,
   anchorRef,
   onClose,
+  onGrid,
 }: {
   at: { top: number; left: number };
   anchorRef: RefObject<HTMLElement | null>;
   onClose: () => void;
+  onGrid: () => void;
 }) {
   const menuRef = useRef<HTMLUListElement>(null);
   usePopup({ popupRef: menuRef, anchorRef, onClose, itemSelector: '[role="menuitem"]' });
@@ -45,7 +47,13 @@ export function ViewCreateMenu({
           {g > 0 && <li className="base-menu__divider" role="separator" />}
           {group.map((item) => (
             <li key={item.label} role="none">
-              <button type="button" role="menuitem" tabIndex={-1} className="base-menu__item" onClick={onClose}>
+              <button
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                className="base-menu__item"
+                onClick={item.label === 'Grid' ? onGrid : onClose}
+              >
                 <AppIcon name={item.icon} size={16} className={item.tone ? `view-icon--${item.tone}` : ''} />
                 {/* .table-menu__label (lesson 29): fills the row, cuts a long label with … */}
                 <span className="table-menu__label">
