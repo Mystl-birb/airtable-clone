@@ -1,0 +1,152 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppIcon, type IconName } from './AppIcon';
+import { FindBar } from './FindBar';
+import {
+  ColorPopover,
+  FilterPopover,
+  GroupPopover,
+  HideFieldsPopover,
+  ROW_HEIGHTS,
+  RowHeightMenu,
+  ShareViewMenu,
+  SortPopover,
+  type At,
+  type RowHeight,
+} from './ToolbarPopups';
+import { useTable } from '@/lib/useTable';
+
+type Tool = 'hide' | 'filter' | 'group' | 'sort' | 'color' | 'height' | 'share';
+
+// The buttons, in airtable.com's order. label = what is written next to the icon (Row height has none);
+// aria = Airtable's aria-label; tip = its tooltip (only these two have one).
+const TOOLS: { key: Tool; aria: string; label?: string; icon: IconName; tip?: string }[] = [
+  { key: 'hide', aria: 'Hide fields', label: 'Hide fields', icon: 'EyeSlash' },
+  { key: 'filter', aria: 'Filter rows', label: 'Filter', icon: 'FunnelSimple' },
+  { key: 'group', aria: 'Group rows', label: 'Group', icon: 'Group' },
+  { key: 'sort', aria: 'Sort rows', label: 'Sort', icon: 'ArrowsDownUp' },
+  { key: 'color', aria: 'Row colors', label: 'Color', icon: 'PaintBucket' },
+  { key: 'height', aria: 'Row height', icon: 'RowHeightSmall', tip: 'Row height' },
+  { key: 'share', aria: 'Share and sync', label: 'Share and sync', icon: 'ArrowSquareOut', tip: 'Share view' },
+];
+
+// Where each popup opens, measured on airtable.com (button = r):
+// - Hide fields / Group / Sort: 4px under the button, right edge 8px past the button's right edge;
+// - Filter / Color: 4px under, right edges lined up;
+// - Row height: 8px under, right edges lined up;
+// - Share: 8px under, left edges lined up, pushed left to stay 8px inside the window (it is 424 wide).
+function placeFor(tool: Tool, r: DOMRect): At {
+  const vw = document.documentElement.clientWidth; // the window without its scrollbar
+  switch (tool) {
+    case 'hide':
+    case 'group':
+    case 'sort':
+      return { top: r.bottom + 4, right: vw - (r.right + 8) };
+    case 'filter':
+    case 'color':
+      return { top: r.bottom + 4, right: vw - r.right };
+    case 'height':
+      return { top: r.bottom + 8, right: vw - r.right };
+    case 'share':
+      return { top: r.bottom + 8, left: Math.min(r.left, vw - 8 - 424) };
+  }
+}
+
+// The view toolbar (lesson 31): to the right of the view header, buttons pushed to the right end, the same at every
+// desktop width (airtable.com doesn't shorten them). Each button opens its popup (one at a time; a second click
+// closes it). What works now: the "Find a field" boxes, Group's "See all fields", the row height choice and the
+// find bar; everything else is decorative until its lesson (45 hide, 46 sort, 47 filter, 48 group, 49 search,
+// 52 share). Ctrl/⌘+F opens the find bar like airtable.com (instead of the browser's own find).
+export function ViewToolbar({ tableId }: { tableId?: string }) {
+  const { data: table } = useTable(tableId);
+  const fields = table?.fields ?? [];
+
+  const [open, setOpen] = useState<{ tool: Tool; at: At } | null>(null);
+  const anchorRef = useRef<HTMLButtonElement | null>(null); // the button whose popup is open
+  const close = useCallback(() => setOpen(null), []); // useCallback: usePopup's effect depends on it
+
+  // Kept here until the grid exists (lesson 32 reads it). Not saved: a reload goes back to Short (ours).
+  const [rowHeight, setRowHeight] = useState<RowHeight>('short');
+
+  const [find, setFind] = useState<{ key: number } | null>(null); // key: a new number = focus the input again
+  const searchRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+        e.preventDefault(); // not the browser's find bar
+        setFind((f) => ({ key: (f?.key ?? 0) + 1 }));
+      }
+    }
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  function toggle(tool: Tool, button: HTMLButtonElement) {
+    if (open?.tool === tool) return close();
+    anchorRef.current = button;
+    setOpen({ tool, at: placeFor(tool, button.getBoundingClientRect()) });
+  }
+  function closeFind() {
+    setFind(null);
+    searchRef.current?.focus(); // like airtable.com: the ring comes back on 🔍
+  }
+
+  const heightIcon = ROW_HEIGHTS.find((h) => h.value === rowHeight)!.icon; // ours: the icon follows the choice
+  const common = open && { at: open.at, anchorRef, onClose: close };
+
+  return (
+    <div className="view-toolbar" role="region" aria-label="View configuration">
+      <div className="view-tools">
+        {TOOLS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            className={`view-tool${t.tip ? ' has-tip' : ''}`}
+            aria-label={t.aria}
+            aria-haspopup="true"
+            aria-expanded={open?.tool === t.key}
+            onClick={(e) => toggle(t.key, e.currentTarget)}
+          >
+            <AppIcon name={t.key === 'height' ? heightIcon : t.icon} size={16} />
+            {t.label && <span className="view-tool__label">{t.label}</span>}
+            {t.tip && (
+              <span className="rail-tip rail-tip--below" aria-hidden="true">
+                {t.tip}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+      <button
+        ref={searchRef}
+        type="button"
+        className="view-search has-tip"
+        aria-label="toggle view search input"
+        aria-expanded={find !== null}
+        onClick={() => (find ? closeFind() : setFind({ key: 1 }))}
+      >
+        <AppIcon name="MagnifyingGlass" size={16} />
+        <span className="rail-tip rail-tip--left view-search__tip" aria-hidden="true">
+          Find in view
+          <span className="view-search__keys">
+            <kbd>ctrl</kbd>
+            <kbd>f</kbd>
+          </span>
+        </span>
+      </button>
+      {find && <FindBar focusKey={find.key} onClose={closeFind} />}
+
+      {common && open.tool === 'hide' && <HideFieldsPopover {...common} fields={fields} />}
+      {common && open.tool === 'filter' && <FilterPopover {...common} />}
+      {common && open.tool === 'group' && <GroupPopover {...common} fields={fields} />}
+      {common && open.tool === 'sort' && <SortPopover {...common} fields={fields} />}
+      {common && open.tool === 'color' && <ColorPopover {...common} />}
+      {common && open.tool === 'height' && (
+        <RowHeightMenu {...common} value={rowHeight} onChange={setRowHeight} />
+      )}
+      {common && open.tool === 'share' && <ShareViewMenu {...common} />}
+    </div>
+  );
+}

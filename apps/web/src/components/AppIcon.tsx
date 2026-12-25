@@ -21,7 +21,11 @@ export type IconName =
   | 'DotsSixVertical'
   // view sidebar: view types, ⚙, view menu (lesson 30)
   | 'GridFeature' | 'Cog' | 'CalendarFeature' | 'GalleryFeature' | 'KanbanFeature' | 'TimelineFeature' | 'ListFeature'
-  | 'Form' | 'RowsPlusBottom' | 'ArrowCircleDown' | 'Printer';
+  | 'Form' | 'RowsPlusBottom' | 'ArrowCircleDown' | 'Printer'
+  // view toolbar + its popups, field type icons (lesson 31)
+  | 'FunnelSimple' | 'Group' | 'ArrowsDownUp' | 'PaintBucket' | 'RowHeightSmall' | 'RowHeightMedium'
+  | 'RowHeightLarge' | 'RowHeightExtraLarge' | 'WrapText' | 'ArrowSquareOut' | 'Lightning' | 'CodeSimple'
+  | 'TextAlt' | 'Paragraph' | 'CaretCircleDown' | 'File' | 'ParagraphAi';
   
 
 export function AppIcon({ name, size = 20, className = '' }: { name: IconName; size?: number; className?: string }) {

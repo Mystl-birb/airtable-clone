@@ -8,6 +8,7 @@ import { AppIcon } from './AppIcon';
 import { ViewMenu } from './ViewMenu';
 import { ViewNameInput } from './ViewNameInput';
 import { ViewSidebar } from './ViewSidebar';
+import { ViewToolbar } from './ViewToolbar';
 
 // How long the sidebar stays after the mouse leaves it while it only "peeks" (airtable.com: it started closing
 // between 100 and 300ms after; we use 200)
@@ -150,8 +151,7 @@ export function ViewArea({ children }: { children: React.ReactNode }) {
             </button>
           )}
         </div>
-        {/* Hide fields, Filter, Group, Sort, Color, … : lesson 31 */}
-        <div className="view-toolbar" />
+        <ViewToolbar tableId={tableId} />
       </div>
       <div className="view-body">
         {/* inert while closed: its buttons and the search box can't be reached with Tab */}

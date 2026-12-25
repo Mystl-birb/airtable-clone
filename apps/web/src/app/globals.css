@@ -7820,3 +7820,556 @@ a.breadcrumb__link:focus {
 .view-row__fav:focus-visible {
   outline: 2px solid var(--app-blue);
 }
+
+/* ---------- Lesson 31: the view toolbar ----------
+   Measured on airtable.com (scratchpad base8/ + base9/, headed, the user opened their base; buttons hovered,
+   each popup opened with one click and closed with Esc). The toolbar looks the same at 1920 / 1440 / 1280 / 1100.
+   Buttons: padding 4 8, radius 3, 13px/18px rgb(97,102,112), label 4px after the icon, 8px between buttons, .05 on
+   hover and while open. Popups: fixed, radius 3, high shadow (Row height and Share: radius 6, the menu look).
+   Tooltips: "Row height", "Share view" under the button; "Find in view CTRL F" left of 🔍.
+   NOT measured (ours): the ? / funnel / Hide all hover, the find bar's × focus ring, placeholders' grey, the
+   focus ring on the Group / Sort rows, Wrap headers' ticked look. */
+.view-toolbar {
+  position: relative; /* the find bar hangs under it */
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 8px;
+}
+.view-tools {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 8px;
+}
+.view-tool {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-right: 8px;
+  padding: 4px 8px;
+  border-radius: 3px;
+  font-size: 13px;
+  line-height: 18px;
+  color: rgb(97, 102, 112);
+  transition: background-color 0.085s;
+}
+.view-tool:hover,
+.view-tool[aria-expanded='true'] {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.view-tool__label {
+  margin-left: 4px;
+  white-space: nowrap;
+}
+/* 🔍: 28x28, radius 6 */
+.view-search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: rgb(97, 102, 112);
+}
+.view-search:hover,
+.view-search[aria-expanded='true'] {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.view-tool:focus,
+.view-search:focus {
+  outline: none;
+}
+.view-tool:focus-visible,
+.view-search:focus-visible {
+  outline: 2px solid var(--app-blue); /* seen after Esc closes a popup */
+}
+/* Tooltips reuse lesson 28's .rail-tip: 11px/16.5px here, 8px under the button, centred */
+.view-tool .rail-tip {
+  line-height: 16.5px;
+}
+.view-tool[aria-expanded='true'] .rail-tip {
+  display: none; /* not over its own popup */
+}
+.rail-tip--left {
+  top: 50%;
+  right: calc(100% + 8px);
+  left: auto;
+  transform: translateY(-50%);
+}
+/* "Find in view" 13px/18px, then 16px, then two keycaps: 11px/14px 500 capitals on white .25, radius 3 */
+.view-search__tip {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  line-height: 18px;
+}
+.view-search__keys {
+  display: inline-block;
+  margin-left: 16px;
+}
+.view-search__keys kbd {
+  display: inline-block;
+  margin: 0 1px 3px;
+  min-width: 14px; /* "F" is 14 wide on airtable.com */
+  padding: 0 2px;
+  border-radius: 3px;
+  background-color: rgba(255, 255, 255, 0.25);
+  text-align: center;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 500;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+/* ---- popups ---- */
+.view-pop {
+  position: fixed; /* top + right (or left) come from the button (inline style) */
+  z-index: 10000;
+  border-radius: 3px;
+  background-color: #fff;
+  box-shadow: var(--elev-high);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--app-text);
+}
+.base-menu.view-pop {
+  border-radius: 6px; /* Row height + Share: the menu look */
+}
+.view-pop:focus {
+  outline: none;
+}
+.view-pop:focus-visible {
+  outline: 2px solid var(--app-blue); /* Share: seen after ↓ while the box has the focus */
+}
+/* Title row (Group / Sort): 8px in, "Group by" 13px/19.5px 500 grey, ? 4px after it at .75 */
+.view-pop__title {
+  display: flex;
+  align-items: center;
+  margin: 0 8px;
+}
+.view-pop__title h2 {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19.5px;
+  font-weight: 500;
+  color: rgb(97, 102, 112);
+}
+.view-pop__help {
+  display: flex;
+  margin-left: 4px;
+  color: rgb(97, 102, 112);
+  opacity: 0.75;
+}
+.view-pop__help:hover {
+  opacity: 1;
+}
+.view-pop__line {
+  height: 0;
+  margin: 8px;
+  border: 0;
+  border-top: 1px solid var(--app-border);
+}
+/* A field row in Group / Sort (and "See all fields"): 26 tall, padding 4 8, radius 3, icon .75 with 12px after it */
+.view-pop__option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 4px 8px;
+  border-radius: 3px;
+  text-align: left;
+  cursor: pointer;
+}
+.view-pop__option:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.view-pop__option:focus {
+  outline: none;
+}
+.view-pop__option:focus-visible {
+  outline: 2px solid var(--app-blue);
+  outline-offset: -2px;
+}
+.view-pop__option-icon {
+  flex: none;
+  margin-right: 12px;
+  opacity: 0.75;
+}
+.view-pop__option-icon.is-open {
+  transform: rotate(180deg); /* ours: See all fields opened */
+}
+
+/* Hide fields: 320 wide. Search row 8px from the top and 16 from the sides, 2px .1 line under it; the input 12px/18px,
+   padding 8, pulled 8px left, a blue 2px ring inside while focused; ? and the field-type funnel 24x24 */
+.hide-pop {
+  width: 320px;
+}
+.hide-pop__search {
+  display: flex;
+  align-items: center;
+  margin: 8px 16px 0;
+  border-bottom: 2px solid var(--app-border);
+}
+.hide-pop__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: -8px;
+  padding: 8px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  color: inherit;
+}
+.hide-pop__input:focus {
+  outline: 2px solid var(--app-blue);
+  outline-offset: -2px;
+}
+.hide-pop__help {
+  padding: 4px;
+  margin-left: 0;
+}
+.hide-pop__type {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-left: 4px;
+  border-radius: 6px;
+  color: rgb(97, 102, 112);
+}
+.hide-pop__type:hover {
+  background-color: rgba(0, 0, 0, 0.05); /* ours */
+}
+.hide-pop__list {
+  max-height: 340px; /* ours: a long field list scrolls */
+  margin: 0;
+  padding: 8px 16px;
+  overflow: auto;
+  list-style: none;
+}
+.hide-pop__list li {
+  margin-top: 4px;
+}
+/* A row: 26 tall, padding 4, radius 3; switch, icon 16px after it, name 8px after the icon, drag handle at .5 */
+.hide-pop__row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 4px;
+  border-radius: 3px;
+  text-align: left;
+}
+.hide-pop__row:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.hide-pop__row:focus {
+  outline: none;
+}
+.hide-pop__row:focus-visible {
+  outline: 2px solid var(--app-blue);
+  outline-offset: -2px;
+}
+/* The switch reuses lesson 29b's pill; on = blue with the knob on the right (measured here: rgb(22,110,225)) */
+.hide-pop__row[aria-checked='true'] .hide-pop__switch {
+  background-color: var(--app-blue);
+}
+.hide-pop__row[aria-checked='true'] .dup-switch__knob {
+  transform: translateX(7.2px);
+}
+.hide-pop__icon {
+  flex: none;
+  margin: 0 8px 0 16px;
+}
+.hide-pop__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.hide-pop__drag {
+  flex: none;
+  margin-left: 8px;
+  opacity: 0.5;
+  cursor: grab;
+}
+/* Hide all / Show all: two halves 16px apart, 26 tall, grey .05, 11px/18px 500 at .75 */
+.hide-pop__foot {
+  display: flex;
+  gap: 16px;
+  margin: 8px 0;
+  padding: 0 16px;
+}
+.hide-pop__all {
+  flex: 1 1 0;
+  padding: 4px 0;
+  border-radius: 3px;
+  background-color: rgba(0, 0, 0, 0.05);
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 500;
+  opacity: 0.75;
+}
+.hide-pop__all:hover {
+  opacity: 1; /* ours */
+}
+
+/* Filter: 327.5 wide. Title row padding 16 16 0 ("Filter" 13px/16.25px 500 grey), a line 8px 16px, the Omni box
+   (white, radius 6, low shadow, padding 6 4, 24px Omni mark + a 13px/24px textarea), the empty note at .5, then the
+   two Add buttons: grey 500, darker on hover, BLUE while focused (airtable.com focuses "Add condition" on open) */
+.filter-pop {
+  width: 327.5px;
+}
+.filter-pop .view-pop__title {
+  margin: 0;
+  padding: 16px 16px 0;
+}
+.filter-pop .view-pop__title h2 {
+  line-height: 16.25px;
+}
+.filter-pop__line {
+  margin: 8px 16px;
+}
+.filter-pop__omni {
+  display: flex;
+  align-items: flex-end;
+  margin: 16px 16px 8px; /* 16 = the line's 8 + 8 (the margins would overlap otherwise) */
+  padding: 6px 4px;
+  border-radius: 6px;
+  background-color: #fff;
+  box-shadow: var(--elev-low);
+}
+.filter-pop__omni-icon {
+  flex: none;
+  margin: 0 4px;
+}
+.filter-pop__ask {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  margin: 0 4px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  font: inherit;
+  line-height: 24px;
+  color: inherit;
+}
+.filter-pop__empty {
+  margin: 0;
+  padding: 16px 16px 0;
+  opacity: 0.5;
+}
+.filter-pop__foot {
+  display: flex;
+  align-items: center;
+  padding: 16px;
+}
+.filter-pop__add {
+  display: flex;
+  align-items: center;
+  margin-right: 16px;
+  font-weight: 500;
+  color: rgb(97, 102, 112);
+}
+.filter-pop__add .app-icon {
+  margin-right: 4px;
+}
+.filter-pop__add--group {
+  margin-right: 0;
+}
+.filter-pop__add:hover {
+  color: var(--app-text);
+}
+.filter-pop__add:focus {
+  outline: none;
+  color: var(--app-blue);
+}
+.filter-pop__add:focus-visible {
+  outline: 2px solid var(--app-blue);
+}
+.filter-pop__foot .view-pop__help {
+  margin-left: 8px;
+}
+
+/* Group (280) and Sort (320): padding 12 */
+.group-pop {
+  width: 280px;
+  padding: 12px;
+}
+.group-pop__hint {
+  margin: 0;
+  padding: 4px 8px;
+  font-size: 11px;
+  line-height: 18px;
+  opacity: 0.75;
+}
+.sort-pop {
+  width: 320px;
+  padding: 12px;
+}
+/* Sort's search row: 34 tall, padding 4 8; the 🔍 turns blue while the box has the focus (from the screenshot) */
+.sort-pop__search {
+  display: flex;
+  align-items: center;
+  padding: 4px 8px;
+}
+.sort-pop__search:focus-within .app-icon {
+  color: var(--app-blue);
+}
+.sort-pop__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 4px 4px 12px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+}
+.sort-pop__list {
+  max-height: 340px; /* ours */
+  overflow: auto;
+}
+.hide-pop__input::placeholder,
+.sort-pop__input::placeholder,
+.filter-pop__ask::placeholder,
+.find-bar__input::placeholder {
+  color: rgb(142, 143, 146); /* ours: the text colour at .5 */
+  opacity: 1;
+}
+
+/* Color: as wide as its text; two rows padding 16, title 500 with the icon 4px before it, note at .75; the first row
+   is highlighted (it has the focus) */
+.color-pop {
+  width: max-content;
+  overflow: hidden;
+}
+.color-pop__choice {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 16px;
+  text-align: left;
+}
+.color-pop__choice:hover,
+.color-pop__choice:focus {
+  outline: none;
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.color-pop__choice:focus-visible {
+  outline: 2px solid var(--app-blue); /* seen after Tab */
+  outline-offset: -2px;
+}
+.color-pop__title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+  font-weight: 500;
+}
+.color-pop__note {
+  opacity: 0.75;
+}
+
+/* Row height: the menu look (lesson 22), 240 wide; ✓ 8px after the label. The focused row is grey like airtable.com
+   (it starts on the ticked height); hovering another row moves the grey there. */
+.height-menu .base-menu__item:focus {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.height-menu:hover .base-menu__item:focus:not(:hover) {
+  background-color: transparent;
+}
+.height-menu .table-menu__label {
+  flex: 1 1 auto;
+}
+.height-menu .base-menu__item .height-menu__check {
+  margin: 0 0 0 8px;
+}
+
+/* Share and sync: 424 wide, dividers rgb(229,233,240) */
+.share-menu {
+  width: 424px;
+}
+.share-menu .table-menu__label {
+  flex: 1 1 auto;
+}
+.share-menu__divider {
+  height: 1px;
+  margin: 8px;
+  background-color: rgb(229, 233, 240);
+}
+.base-menu__item .share-menu__more {
+  margin: 0 0 0 8px;
+}
+
+/* Find bar: 370 wide, under the toolbar's right end (8px in), 2px .1 border on the sides and bottom, bottom corners
+   6. Input padding 8 (2px clear border), 8px gap, black "Ask Omni" 24 tall (11px/20px 500, radius 6, low shadow,
+   a bit more on hover), × 20x22 radius 6 with rgb(242,244,248) on hover. */
+.find-bar {
+  position: absolute;
+  top: calc(100% + 1px); /* under the view bar's 1px line */
+  right: 8px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  width: 370px;
+  border: 2px solid var(--app-border);
+  border-top: 0;
+  border-radius: 0 0 6px 6px;
+  background-color: #fff;
+}
+.find-bar__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 38px;
+  margin-right: 8px;
+  padding: 8px;
+  border: 2px solid transparent;
+  border-radius: 2px;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--app-text);
+}
+.find-bar__omni {
+  flex: none;
+  height: 24px;
+  margin: 0 2px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background-color: rgb(29, 31, 37);
+  box-shadow: var(--elev-low);
+  font-size: 11px;
+  line-height: 20px;
+  font-weight: 500;
+  color: #fff;
+}
+.find-bar__omni:hover {
+  box-shadow: rgba(0, 0, 0, 0.32) 0 0 1px 0, rgba(0, 0, 0, 0.11) 0 0 3px 0, rgba(0, 0, 0, 0.12) 0 1px 4px 0;
+}
+.find-bar__close {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 22px;
+  margin: 8px 8px 8px 2px;
+  border-radius: 6px;
+}
+.find-bar__close:hover {
+  background-color: rgb(242, 244, 248);
+}
