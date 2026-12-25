@@ -8373,3 +8373,485 @@ a.breadcrumb__link:focus {
 .find-bar__close:hover {
   background-color: rgb(242, 244, 248);
 }
+
+/* ==== Lesson 32: the read-only grid (measured on airtable.com, scratchpad base10/ + base5/viewbar-dump.txt) ==== */
+/* The page part under the toolbar. .view-content becomes the frame the grid fills. */
+.view-content {
+  position: relative;
+}
+.grid-wrap {
+  position: absolute;
+  inset: 0;
+  background-color: rgb(246, 248, 252);
+  color: rgb(29, 31, 37);
+  font-size: 13px;
+  line-height: 18px;
+}
+/* One scroll box for both directions; the summary bar (34) sits under it */
+.grid {
+  position: absolute;
+  inset: 0 0 34px 0;
+  z-index: 0;
+  overflow: auto;
+}
+.grid__inner {
+  width: max-content;
+  min-width: 100%;
+  padding-bottom: 80px; /* ours: room so the floating pill never covers the last row */
+}
+.grid button {
+  font: inherit;
+  color: inherit;
+}
+
+/* ---- header row: 32, white cells, white .5 beyond them; sticks to the top ---- */
+.grid__head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  height: 32px;
+  background-color: rgba(255, 255, 255, 0.5);
+}
+.grid__corner {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  flex: none;
+  box-sizing: border-box;
+  width: 84px;
+  padding: 8px 0 0 20px;
+  border-bottom: 1px solid rgb(209, 209, 209);
+  background-color: rgb(255, 255, 255);
+}
+.grid__th {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  height: 32px;
+  padding-top: 1px;
+  border-left: 1px solid rgb(221, 225, 227);
+  border-bottom: 1px solid rgb(209, 209, 209);
+  background-color: rgb(255, 255, 255);
+  cursor: default;
+}
+/* the primary column: frozen at 84, its own right line; it covers the next column's first px (airtable.com: the
+   right pane starts at 263, under the 180-wide primary) */
+.grid__th.is-primary {
+  position: sticky;
+  left: 84px;
+  z-index: 2;
+  margin-right: -1px;
+  padding-left: 1px;
+  border-left: 0;
+  border-right: 1px solid rgb(204, 204, 204);
+}
+.grid__th:hover {
+  background-color: rgb(248, 248, 248);
+}
+.grid__th-icon {
+  position: absolute;
+  top: 8px;
+  left: 5px;
+}
+.grid__th.is-primary .grid__th-icon {
+  left: 6px;
+}
+.grid__th-name {
+  position: absolute;
+  top: 6px;
+  left: 26px;
+  right: 22px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  height: 19.5px;
+}
+.grid__th-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  line-height: 19.5px;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+/* user fields: grey bell after the name */
+.grid__th-bell {
+  display: flex;
+  flex: none;
+  margin: 2px 4px 0 0;
+  color: rgb(145, 149, 156);
+}
+/* ⌄ column menu: hidden until the header is hovered (or focused) */
+.grid__th-menu {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  box-sizing: border-box;
+  width: 26px;
+  height: 31px;
+  padding: 8px 6px 0 4px;
+  border: 0;
+  background: none;
+  color: rgb(97, 102, 112) !important;
+  opacity: 0.75;
+  visibility: hidden;
+  cursor: pointer;
+  transition: 0.085s ease-in;
+}
+.grid__th:hover .grid__th-menu,
+.grid__th-menu:focus-visible {
+  visibility: visible;
+}
+/* the field name tooltip, 2px under the header, centred */
+.grid__th-tip {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 50%;
+  z-index: 10;
+  padding: 4px 8px;
+  border-radius: 3px;
+  background-color: rgb(49, 53, 62);
+  color: rgb(255, 255, 255);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  visibility: hidden;
+  pointer-events: none;
+}
+.grid__th:hover .grid__th-tip {
+  visibility: visible;
+}
+.grid__add-field {
+  flex: none;
+  box-sizing: border-box;
+  width: 94px;
+  height: 32px;
+  padding: 8px 0 0;
+  border: 0;
+  border-left: 1px solid rgb(221, 225, 227);
+  border-right: 1px solid rgb(221, 225, 227);
+  border-bottom: 1px solid rgb(209, 209, 209);
+  background-color: rgb(255, 255, 255);
+  text-align: center;
+  cursor: pointer;
+}
+.grid__add-field:hover {
+  background-color: rgb(248, 248, 248);
+}
+
+/* checkbox (header + row hover): 16, grey border, radius 3, small shadow */
+.grid__check {
+  display: block;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 1px solid rgb(145, 149, 156);
+  border-radius: 3px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: rgba(0, 0, 0, 0.08) 0 0 2px 0, rgba(0, 0, 0, 0.08) 0 1px 3px 0;
+  cursor: pointer;
+}
+
+/* ---- data rows ---- */
+.grid__row {
+  display: flex;
+}
+/* left block, 84: grab 12 | number 32 | 4 | expand 36 */
+.grid__actions {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  flex: none;
+  box-sizing: border-box;
+  width: 84px;
+  border-bottom: 1px solid rgb(221, 225, 227);
+  background-color: rgb(255, 255, 255);
+}
+.grid__grab {
+  flex: none;
+  width: 12px;
+  height: 16px;
+  margin-top: 8px;
+  overflow: visible;
+  color: rgb(97, 102, 112);
+  visibility: hidden;
+  cursor: grab;
+}
+.grid__num {
+  position: relative;
+  flex: none;
+  width: 32px;
+  padding-top: 7px;
+  color: rgb(97, 102, 112);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+}
+.grid__num-text {
+  display: block;
+  height: 25px;
+}
+.grid__num .grid__check {
+  position: absolute;
+  top: 7px;
+  left: 8px;
+  display: none;
+}
+.grid__expand-box {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  width: 36px;
+  margin-left: 4px;
+}
+.grid__expand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: 3px 6px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: rgba(0, 0, 0, 0.32) 0 0 1px 0, rgba(0, 0, 0, 0.08) 0 0 2px 0, rgba(0, 0, 0, 0.08) 0 1px 3px 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.grid__td {
+  flex: none;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 6px;
+  overflow: hidden;
+  border-left: 1px solid rgb(221, 225, 227);
+  border-bottom: 1px solid rgb(221, 225, 227);
+  background-color: rgb(255, 255, 255);
+}
+.grid__td.is-primary {
+  position: sticky;
+  left: 84px;
+  z-index: 1;
+  margin-right: -1px;
+  border-left-color: transparent;
+}
+.grid__td:last-child {
+  box-shadow: rgb(221, 225, 227) 1px 0 0 0;
+}
+/* row hover: every cell light grey, number → checkbox, grab + expand shown; the left block itself a bit darker */
+.grid__row[role='row']:hover .grid__td,
+.grid__row[role='row']:hover .grid__actions {
+  background-color: rgb(248, 248, 248);
+}
+.grid__row[role='row'] .grid__actions:hover {
+  background-color: rgb(240, 243, 245);
+}
+.grid__row[role='row']:hover .grid__grab {
+  visibility: visible;
+}
+.grid__row[role='row']:hover .grid__num-text {
+  visibility: hidden;
+}
+.grid__row[role='row']:hover .grid__num .grid__check {
+  display: block;
+}
+.grid__row[role='row']:hover .grid__expand {
+  opacity: 1;
+}
+
+/* ---- cell contents (GridCell) ---- */
+.grid-cell__text {
+  overflow: hidden;
+  line-height: 19.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.grid-cell__number {
+  text-align: right; /* ours (not measured) */
+}
+.grid-cell__select {
+  margin-top: -2px; /* the cell's padding is 4 6 for selects */
+}
+.choice-pill {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: 100%;
+  height: 22px;
+  padding: 0 10px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background-color: rgb(233, 233, 233); /* ours: choice colours come with lesson 42 */
+  line-height: 20.8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.grid-cell__check {
+  display: flex;
+  justify-content: center; /* ours (not measured) */
+}
+.grid-cell__ai {
+  display: flex;
+  align-items: center;
+  height: 19.5px;
+}
+.grid-cell__ai-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: rgb(97, 102, 112);
+  line-height: 19.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.grid-cell__ai-info {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 23.33px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  opacity: 0.5;
+  cursor: pointer;
+}
+
+/* ---- the + row under the records ---- */
+.grid__ghost {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.grid__ghost-left {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  flex: none;
+  box-sizing: border-box;
+  width: 263px;
+  height: 31px;
+  padding-right: 5px;
+  border-bottom: 1px solid rgb(221, 225, 227);
+  background-color: rgb(255, 255, 255);
+}
+.grid__ghost-plus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  margin-left: 12px;
+  color: rgb(84, 84, 84);
+}
+.grid__ghost-right {
+  flex: none;
+  box-sizing: border-box;
+  height: 31px;
+  border-right: 1px solid rgb(221, 225, 227);
+  border-bottom: 1px solid rgb(221, 225, 227);
+  background-color: rgb(255, 255, 255);
+}
+.grid__ghost:hover .grid__ghost-left,
+.grid__ghost:hover .grid__ghost-right {
+  background-color: rgb(242, 244, 248);
+}
+
+/* the frozen part's right edge: a line over the whole grid height at 263 (from pixels) */
+.grid__frozen-edge {
+  position: absolute;
+  top: 32px;
+  bottom: 34px;
+  left: 263px;
+  z-index: 1;
+  width: 1px;
+  background-color: rgb(221, 225, 227);
+  pointer-events: none;
+}
+
+/* ---- bottom: summary bar (34) with the record count, and the floating Add pill ---- */
+.grid__summary {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  box-sizing: border-box;
+  height: 34px;
+  border-top: 1px solid rgb(221, 225, 227);
+  background-color: rgb(255, 255, 255);
+}
+/* the frozen line goes on through the bar (airtable.com: the bar's right part has a left border at 263) */
+.grid__summary::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 263px;
+  width: 1px;
+  background-color: rgb(204, 204, 204);
+  content: '';
+}
+.grid__count {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-top: 1px solid transparent;
+  padding: 3px 8px 2px;
+  background-color: rgb(255, 255, 255);
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.grid__count:empty {
+  display: none;
+}
+.grid__pill {
+  position: absolute;
+  bottom: 28.67px;
+  left: 8px;
+  z-index: 3;
+  display: flex;
+  border-radius: 9999px;
+  background-color: rgb(255, 255, 255);
+}
+.grid__pill-add,
+.grid__pill-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  background-color: rgb(255, 255, 255);
+  color: rgb(29, 31, 37);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  cursor: pointer;
+  transition: background-color 0.085s ease-in;
+}
+.grid__pill-add {
+  padding: 8px 12px 8px 16px;
+  border-radius: 9999px 0 0 9999px;
+}
+.grid__pill-add .app-icon {
+  margin: 1px 0;
+}
+.grid__pill-more {
+  padding: 8px 16px 8px 12px;
+  border-left: 0;
+  border-radius: 0 9999px 9999px 0;
+}
+.grid__pill-label {
+  padding-left: 8px;
+}

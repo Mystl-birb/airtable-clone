@@ -25,7 +25,9 @@ export type IconName =
   // view toolbar + its popups, field type icons (lesson 31)
   | 'FunnelSimple' | 'Group' | 'ArrowsDownUp' | 'PaintBucket' | 'RowHeightSmall' | 'RowHeightMedium'
   | 'RowHeightLarge' | 'RowHeightExtraLarge' | 'WrapText' | 'ArrowSquareOut' | 'Lightning' | 'CodeSimple'
-  | 'TextAlt' | 'Paragraph' | 'CaretCircleDown' | 'File' | 'ParagraphAi';
+  | 'TextAlt' | 'Paragraph' | 'CaretCircleDown' | 'File' | 'ParagraphAi'
+  // grid: row expand button, checkbox cells, Add… button (lesson 32)
+  | 'ArrowsOutSimple' | 'CheckBold' | 'MagicWand';
   
 
 export function AppIcon({ name, size = 20, className = '' }: { name: IconName; size?: number; className?: string }) {
