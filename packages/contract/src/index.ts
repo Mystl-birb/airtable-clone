@@ -41,6 +41,17 @@ export type TrashedBase = z.infer<typeof TrashedBase>;
 const TableSummary = z.object({ id: z.string(), name: z.string() });
 export type TableSummary = z.infer<typeof TableSummary>;
 
+// Lesson 30b: one view as the view sidebar needs it (id + name, in sidebar order). Only grid views exist.
+const ViewSummary = z.object({ id: z.string(), name: z.string() });
+export type ViewSummary = z.infer<typeof ViewSummary>;
+
+// A tab + its views: what the base page needs to draw the tab bar AND the view sidebar of any table
+const TableWithViews = TableSummary.extend({ views: z.array(ViewSummary) });
+export type TableWithViews = z.infer<typeof TableWithViews>;
+
+// A view name: trimmed, 1–255 like table names (255 = our own limit)
+const ViewName = z.string().trim().min(1, 'Enter a name').max(255, 'That name is too long');
+
 // One row. cells = { [fieldId]: value }, cleaned by the API with cleanCells (fields.ts): every value matches its
 // field's type, and a missing key = an empty cell.
 const RecordRow = z.object({
@@ -50,8 +61,8 @@ const RecordRow = z.object({
 });
 export type RecordRow = z.infer<typeof RecordRow>;
 
-// The base page (lesson 28): the base itself + its tables for the tab bar.
-const BaseDetail = BaseSummary.extend({ tables: z.array(TableSummary) });
+// The base page (lesson 28): the base itself + its tables for the tab bar, each with its views (lesson 30b).
+const BaseDetail = BaseSummary.extend({ tables: z.array(TableWithViews) });
 export type BaseDetail = z.infer<typeof BaseDetail>;
 
 // One table with its columns in order (the grid's header row).
@@ -316,7 +327,7 @@ export const contract = c.router({
       pathParams: z.object({ baseId: z.string() }),
       body: z.object({}),
       responses: {
-        201: TableSummary,
+        201: TableWithViews, // with its one "Grid view" (lesson 30b)
         401: Message,
         404: Message, // no such base, someone else's, or in the trash
       },
@@ -345,7 +356,7 @@ export const contract = c.router({
       pathParams: z.object({ id: z.string() }),
       body: z.object({ records: z.boolean() }),
       responses: {
-        201: TableSummary,
+        201: TableWithViews, // with copies of the source's views (lesson 30b)
         401: Message,
         404: Message,
       },
@@ -364,6 +375,63 @@ export const contract = c.router({
         409: Message, // it is the base's last table
       },
       summary: 'Delete a table (soft delete)',
+    },
+  },
+  // ---- Lesson 30b: views (the view sidebar) ----
+  views: {
+    // Create new... → Grid → "Create new view": a grid view at the end of the sidebar. The name comes from the
+    // dialog (it suggests "Grid N"). The path starts at the table: the view is created INSIDE it.
+    create: {
+      method: 'POST',
+      path: '/tables/:tableId/views',
+      pathParams: z.object({ tableId: z.string() }),
+      body: z.object({ name: ViewName }),
+      responses: {
+        201: ViewSummary,
+        401: Message,
+        404: Message, // no such table, someone else's, or deleted
+      },
+      summary: 'Add a grid view to a table',
+    },
+    // View menu → Rename view (in the sidebar row), or the name box after Duplicate view
+    rename: {
+      method: 'PATCH',
+      path: '/views/:id',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({ name: ViewName }),
+      responses: {
+        200: ViewSummary,
+        401: Message,
+        404: Message,
+      },
+      summary: 'Rename a view',
+    },
+    // View menu → Duplicate view: "{name} copy" at the end of the sidebar. No confirmation on airtable.com.
+    duplicate: {
+      method: 'POST',
+      path: '/views/:id/duplicate',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({}),
+      responses: {
+        201: ViewSummary,
+        401: Message,
+        404: Message,
+      },
+      summary: 'Duplicate a view',
+    },
+    // View menu → Delete view: gone at once (no confirmation, no trash on airtable.com). A table keeps at least
+    // one view (Delete view is greyed out on the last one): 409 if you try.
+    remove: {
+      method: 'DELETE',
+      path: '/views/:id',
+      pathParams: z.object({ id: z.string() }),
+      responses: {
+        200: ViewSummary,
+        401: Message,
+        404: Message,
+        409: Message, // it is the table's last view
+      },
+      summary: 'Delete a view',
     },
   },
 });

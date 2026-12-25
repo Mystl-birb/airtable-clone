@@ -1,20 +1,42 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { useBase } from '@/lib/useBase';
+import { useCreateView, useDeleteView, useDuplicateView, useRenameView } from '@/lib/useViews';
 import { AppIcon } from './AppIcon';
 import { ViewMenu } from './ViewMenu';
+import { ViewNameInput } from './ViewNameInput';
 import { ViewSidebar } from './ViewSidebar';
 
 // How long the sidebar stays after the mouse leaves it while it only "peeks" (airtable.com: it started closing
 // between 100 and 300ms after; we use 200)
 const HIDE_DELAY = 200;
 
+// Where a name is being edited: in the view's sidebar row, or in the header (after Duplicate view, like airtable.com)
+type Renaming = { id: string; place: 'row' | 'head' } | null;
+
 // Everything under the table tabs (lesson 30). Two rows:
-// - top, 48px: the view header (☰ + "Grid view ⌄", 280 wide) and the toolbar next to it (lesson 31, empty for now);
-// - below: the view sidebar (280 wide, or 0 when closed; the width slides in 0.2s) and the table's page (children).
+// - top, 48px: the view header (☰ + the open view's name ⌄, 280 wide) and the toolbar next to it (lesson 31);
+// - below: the view sidebar (280 wide, or 0 when closed; the width slides in 0.2s) and the view's page (children).
 // ☰ pins the sidebar open or closed. While it is closed, hovering ☰ opens it for a moment ("peek"), pushing the page
 // over like the open state; leaving ☰ and the sidebar closes it again after HIDE_DELAY.
+// Lesson 30b: the views come from the base page's cache (useBase); the open table and view come from the URL
+// /base/{baseId}/{tableId}/{viewId}. This component lives in the layout, above the page that owns those
+// params, so useParams reads them (like TableBar). All four view actions run here.
 export function ViewArea({ children }: { children: React.ReactNode }) {
+  const { baseId, tableId, viewId } = useParams<{ baseId: string; tableId?: string; viewId?: string }>();
+  const router = useRouter();
+  const { data: base } = useBase(baseId);
+  const views = base?.tables.find((t) => t.id === tableId)?.views ?? [];
+  const view = views.find((v) => v.id === viewId); // undefined while loading or before TableGate fixes the URL
+
+  const createView = useCreateView(baseId);
+  const renameView = useRenameView(baseId);
+  const duplicateView = useDuplicateView(baseId);
+  const deleteView = useDeleteView(baseId);
+  const [renaming, setRenaming] = useState<Renaming>(null);
+
   const [pinned, setPinned] = useState(true);
   const [peek, setPeek] = useState(false);
   const hideTimer = useRef<number | undefined>(undefined);
@@ -61,6 +83,36 @@ export function ViewArea({ children }: { children: React.ReactNode }) {
     setMenuAt({ top: r.bottom + 8, left: r.left });
   }
 
+  // ---- the view actions ----
+  function open(id: string) {
+    if (tableId && id !== viewId) router.push(`/base/${baseId}/${tableId}/${id}`);
+  }
+  async function create(name: string) {
+    if (!tableId) return;
+    const created = await createView.mutateAsync({ tableId, name }); // throws if it failed: the dialog stays
+    open(created.id);
+  }
+  function saveName(id: string, name: string | null) {
+    setRenaming(null);
+    if (tableId && name) renameView.mutate({ tableId, id, name });
+  }
+  function duplicate(id: string) {
+    if (!tableId) return;
+    duplicateView.mutate(
+      { tableId, id },
+      {
+        // airtable.com opens the copy with its name ready to be changed in the header
+        onSuccess: (copy) => {
+          open(copy.id);
+          setRenaming({ id: copy.id, place: 'head' });
+        },
+      },
+    );
+  }
+  function remove(id: string) {
+    if (tableId) deleteView.mutate({ tableId, id }); // the open view? TableGate then opens the first one
+  }
+
   return (
     <div className="view-area">
       <div className="view-bar">
@@ -75,19 +127,28 @@ export function ViewArea({ children }: { children: React.ReactNode }) {
           >
             <AppIcon name="List" size={16} />
           </button>
-          {/* Views are not in the database yet (lesson 30b): one "Grid view" for every table */}
-          <button
-            ref={nameRef}
-            type="button"
-            className="view-head__name"
-            aria-haspopup="true"
-            aria-expanded={menuAt !== null}
-            onClick={toggleMenu}
-          >
-            <AppIcon name="GridFeature" size={16} className="view-icon--grid" />
-            <span className="view-head__label">Grid view</span>
-            <AppIcon name="ChevronDown" size={16} />
-          </button>
+          {view && renaming?.place === 'head' && renaming.id === view.id ? (
+            <ViewNameInput
+              initial={view.name}
+              label="rename view"
+              className="view-head__input"
+              onDone={(name) => saveName(view.id, name)}
+            />
+          ) : (
+            <button
+              ref={nameRef}
+              type="button"
+              className="view-head__name"
+              aria-haspopup="true"
+              aria-expanded={menuAt !== null}
+              disabled={!view}
+              onClick={toggleMenu}
+            >
+              <AppIcon name="GridFeature" size={16} className="view-icon--grid" />
+              <span className="view-head__label">{view?.name}</span>
+              <AppIcon name="ChevronDown" size={16} />
+            </button>
+          )}
         </div>
         {/* Hide fields, Filter, Group, Sort, Color, … : lesson 31 */}
         <div className="view-toolbar" />
@@ -102,11 +163,34 @@ export function ViewArea({ children }: { children: React.ReactNode }) {
           onMouseEnter={() => !pinned && cancelHide()}
           onMouseLeave={leave}
         >
-          <ViewSidebar />
+          <ViewSidebar
+            views={views}
+            currentId={viewId}
+            renamingId={renaming?.place === 'row' ? renaming.id : null}
+            creating={createView.isPending}
+            onOpen={open}
+            onCreate={create}
+            onRename={(id) => setRenaming({ id, place: 'row' })}
+            onRenameDone={saveName}
+            onDuplicate={duplicate}
+            onDelete={remove}
+          />
         </nav>
         <div className="view-content">{children}</div>
       </div>
-      {menuAt && <ViewMenu at={menuAt} anchorRef={nameRef} onlyView onClose={closeMenu} />}
+      {menuAt && view && (
+        <ViewMenu
+          variant="head"
+          at={menuAt}
+          anchorRef={nameRef}
+          onlyView={views.length <= 1}
+          onClose={closeMenu}
+          // Rename from the header: in the sidebar row like airtable.com, or in the header if the sidebar is closed
+          onRename={() => setRenaming({ id: view.id, place: shown ? 'row' : 'head' })}
+          onDuplicate={() => duplicate(view.id)}
+          onDelete={() => remove(view.id)}
+        />
+      )}
     </div>
   );
 }

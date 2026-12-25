@@ -93,9 +93,25 @@ model Table {
   createdAt DateTime  @default(now())
   deletedAt DateTime? // lesson 29b: set = deleted (soft delete, like Base.deletedAt); null = a normal table
   fields    Field[]
-  records   Record[]
+    records   Record[]
+  views     View[] // lesson 30b: every table has at least one ("Grid view")
 
   @@index([baseId])
+}
+
+// One saved way of looking at a table (lesson 30b): "Grid view", listed in the view sidebar. Later lessons add
+// what a view remembers (filters, sorts, hidden fields: lesson 31+). type is always "grid" for now; Calendar,
+// Gallery and the others stay decorative. Deleting a view removes the row (no trash for views on airtable.com).
+model View {
+  id        String   @id @default(cuid())
+  tableId   String
+  table     Table    @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  name      String
+  type      String   @default("grid")
+  position  Int // sidebar order, 0 = first
+  createdAt DateTime @default(now())
+
+  @@index([tableId, position])
 }
 
 // One column of a table. "type" is one of FIELD_TYPES in the contract (Airtable's own API names).

@@ -18,6 +18,7 @@ const DEFAULT_FIELDS: { name: string; type: FieldType }[] = [
 // exist half-made. Prisma.TableCreateWithoutBaseInput = "a table, minus baseId" (the base fills it in).
 // Lesson 29: "+ Add or import" → Start from scratch makes the same table with another name and tab position,
 // so both are parameters now; the defaults keep the new-base call above unchanged.
+// Lesson 30b: every new table also gets its first view, "Grid view" (airtable.com's name for it).
 export function defaultTable(name = 'Table 1', position = 0): Prisma.TableCreateWithoutBaseInput {
   return {
     name,
@@ -27,6 +28,9 @@ export function defaultTable(name = 'Table 1', position = 0): Prisma.TableCreate
     },
     records: {
       create: [0, 1, 2].map((position) => ({ position })), // cells default to {} = every cell empty
+    },
+    views: {
+      create: [{ name: 'Grid view', position: 0 }],
     },
   };
 }
