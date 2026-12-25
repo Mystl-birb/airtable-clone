@@ -213,7 +213,9 @@ export function TableBar({ baseId, base }: { baseId: string; base: BaseDetail | 
           }}
         >
           <AppIcon name="Plus" size={16} />
-          <span className="table-bar__add-label">Add or import</span>
+          {/* From 4 tables on, airtable.com shows only the + (seen by the user; the screen reader keeps the
+              aria-label "Add or import table") */}
+          {tables.length < 4 && <span className="table-bar__add-label">Add or import</span>}
         </button>
       </div>
 
