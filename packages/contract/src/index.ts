@@ -337,5 +337,33 @@ export const contract = c.router({
       },
       summary: 'Rename a table',
     },
+    // Table ⌄ menu → Duplicate table (lesson 29b): a copy with the same fields, at the end of the tab bar, named
+    // "{name} copy". records: true = the "Duplicate records" switch was on, so every row is copied too.
+    duplicate: {
+      method: 'POST',
+      path: '/tables/:id/duplicate',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({ records: z.boolean() }),
+      responses: {
+        201: TableSummary,
+        401: Message,
+        404: Message,
+      },
+      summary: 'Duplicate a table (fields, and records if asked)',
+    },
+    // Table ⌄ menu → Delete table (lesson 29b). Soft delete like bases: deletedAt is set and the table leaves the
+    // tab bar. A base keeps at least one table (airtable.com greys out Delete on the last one): 409 if you try.
+    remove: {
+      method: 'DELETE',
+      path: '/tables/:id',
+      pathParams: z.object({ id: z.string() }),
+      responses: {
+        200: TableSummary,
+        401: Message,
+        404: Message,
+        409: Message, // it is the base's last table
+      },
+      summary: 'Delete a table (soft delete)',
+    },
   },
 });

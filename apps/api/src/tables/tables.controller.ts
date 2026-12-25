@@ -23,6 +23,7 @@ function toFieldSummary(field: Field): FieldSummary {
 
 // /api/tables/* routes. A table is visible only if its base is in one of the user's workspaces and not in the
 // trash: the same owner-in-the-WHERE rule as the base routes, one relation further away (table → base → workspace).
+// Since lesson 29b the table itself must not be deleted either (deletedAt: null).
 @Controller()
 export class TablesController {
   constructor(
@@ -32,7 +33,7 @@ export class TablesController {
 
   // The WHERE that says "this table, if this user may see it"
   private ownedTable(id: string, userId: string): Prisma.TableWhereInput {
-    return { id, base: { deletedAt: null, workspace: { ownerId: userId } } };
+    return { id, deletedAt: null, base: { deletedAt: null, workspace: { ownerId: userId } } };
   }
 
   // GET /api/tables/:id: the table + its fields in column order
@@ -97,7 +98,7 @@ export class TablesController {
 
       const base = await this.prisma.base.findFirst({
         where: { id: params.baseId, deletedAt: null, workspace: { ownerId: user.id } },
-        select: { id: true, tables: { select: { name: true, position: true } } },
+        select: { id: true, tables: { where: { deletedAt: null }, select: { name: true, position: true } } },
       });
       if (!base) return { status: 404, body: { message: 'Base not found' } };
 
@@ -134,6 +135,100 @@ export class TablesController {
         select: { id: true, name: true },
       });
       return { status: 200, body: table };
+    });
+  }
+
+  // POST /api/tables/:id/duplicate: "Duplicate table" (lesson 29b). The copy is "{name} copy" at the end of the
+  // tab bar, with the same fields (new ids). With records: true every row is copied too.
+  // All in ONE transaction: if anything fails halfway, no half-copied table is left behind.
+  @TsRestHandler(contract.tables.duplicate)
+  duplicate(@Req() req: Request) {
+    return tsRestHandler(contract.tables.duplicate, async ({ params, body }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+
+      const source = await this.prisma.table.findFirst({
+        where: this.ownedTable(params.id, user.id),
+        include: { fields: { orderBy: { position: 'asc' } } },
+      });
+      if (!source) return { status: 404, body: { message: 'Table not found' } };
+
+      const last = await this.prisma.table.aggregate({
+        where: { baseId: source.baseId, deletedAt: null },
+        _max: { position: true },
+      });
+      const position = (last._max.position ?? -1) + 1;
+
+      // $transaction(async (tx) => ...) = an "interactive" transaction: every query that uses tx runs inside it
+      const copy = await this.prisma.$transaction(async (tx) => {
+        const table = await tx.table.create({
+          data: { baseId: source.baseId, name: `${source.name} copy`, position },
+          select: { id: true, name: true },
+        });
+
+        // Cells are keyed by field id ({ "fldA": "Buy milk" }), and the copied fields get NEW ids, so we keep a
+        // map old id → new id (a Python dict) to rename the keys of every copied cell.
+        const newFieldId: Record<string, string> = {};
+        for (const field of source.fields) {
+          const created = await tx.field.create({
+            data: {
+              tableId: table.id,
+              name: field.name,
+              type: field.type,
+              options: field.options as Prisma.InputJsonValue, // jsonb in, jsonb out (never null: it has a default)
+              isPrimary: field.isPrimary,
+              position: field.position,
+            },
+            select: { id: true },
+          });
+          newFieldId[field.id] = created.id;
+        }
+
+        if (body.records) {
+          // One INSERT ... SELECT: Postgres copies every row itself, so 3 rows or 100k rows (lesson 33) cost one
+          // query, and no record ever travels to Node and back. For each row, jsonb_each splits the cells into
+          // (key, value) pairs, the map turns each old field id into the new one, and jsonb_object_agg glues
+          // them back into one object. ${...} values are sent as query parameters, never pasted into the SQL.
+          // gen_random_uuid() makes the new ids in the database (Prisma's cuid() only exists in Node).
+          const map = JSON.stringify(newFieldId);
+          await tx.$executeRaw`
+            INSERT INTO "Record" ("id", "tableId", "cells", "position", "createdAt", "updatedAt")
+            SELECT gen_random_uuid()::text, ${table.id},
+                   COALESCE(
+                     (SELECT jsonb_object_agg(${map}::jsonb ->> c.key, c.value)
+                        FROM jsonb_each(r."cells") AS c
+                       WHERE ${map}::jsonb ->> c.key IS NOT NULL),
+                     '{}'::jsonb),
+                   r."position", now(), now()
+              FROM "Record" AS r
+             WHERE r."tableId" = ${source.id}`;
+        }
+        return table;
+      });
+
+      return { status: 201, body: copy };
+    });
+  }
+
+  // DELETE /api/tables/:id: soft delete (lesson 29b). The row, its fields and records stay; deletedAt hides them.
+  // The last table of a base can't go: 409 Conflict ("your request clashes with the current state").
+  @TsRestHandler(contract.tables.remove)
+  remove(@Req() req: Request) {
+    return tsRestHandler(contract.tables.remove, async ({ params }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+
+      const table = await this.prisma.table.findFirst({
+        where: this.ownedTable(params.id, user.id),
+        select: { id: true, name: true, baseId: true },
+      });
+      if (!table) return { status: 404, body: { message: 'Table not found' } };
+
+      const left = await this.prisma.table.count({ where: { baseId: table.baseId, deletedAt: null } });
+      if (left <= 1) return { status: 409, body: { message: 'A base needs at least one table' } };
+
+      await this.prisma.table.update({ where: { id: table.id }, data: { deletedAt: new Date() } });
+      return { status: 200, body: { id: table.id, name: table.name } };
     });
   }
 }

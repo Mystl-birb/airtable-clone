@@ -56,7 +56,7 @@ Every colour, size and hover state is measured from airtable.com with Playwright
 - [x] 26. Table / Field / Record models (jsonb)
 - [x] 27. Field zod schemas
 - [x] 28. Base header
-- [ ] 29. Table tabs
+- [x] 29. Table tabs
 - [ ] 30. View sidebar
 - [ ] 31. Toolbar
 - [ ] 32. Read-only grid (TanStack Table)

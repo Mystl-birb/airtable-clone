@@ -7155,3 +7155,91 @@ a.breadcrumb__link:focus {
   outline: 2px solid var(--app-blue);
   outline-offset: 1px;
 }
+
+/* ---------- Lesson 29b: Duplicate table dialog ----------
+   Measured on airtable.com (scratchpad base4/pop-7): the Trash dialog's frame (.trash-dialog head / title / × /
+   body) at 384px, centred, focus on the × (2px blue ring). Body: the "Duplicate records" switch, off.
+   Footer: padding 20, 1px top border .05, buttons on the right. The delete confirm reuses .base-delete (lesson 24). */
+.dup-dialog {
+  width: 384px;
+}
+.dup-dialog__title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis; /* ours: a long table name would push the × out */
+}
+.dup-dialog .trash-dialog__close:focus-visible,
+.dup-dialog .trash-dialog__close:focus {
+  outline: 2px solid var(--app-blue); /* seen on open: the × has the blue ring right away */
+}
+/* Switch: label 8px after a 19.2x12 pill (padding 2, grey rgb(145,149,156)) with an 8px white knob, .085s */
+.dup-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 19.5px;
+}
+.dup-switch__track {
+  display: flex;
+  flex: none;
+  box-sizing: border-box;
+  width: 19.2px;
+  height: 12px;
+  padding: 2px;
+  border-radius: 9999px;
+  background-color: rgb(145, 149, 156);
+  transition: background-color 0.085s ease-in;
+}
+.dup-switch__knob {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #fff;
+  transition: transform 0.085s ease-in;
+}
+/* On: NOT measured on airtable.com (only the off state was captured): blue track, knob slides to the right */
+.dup-switch[aria-checked='true'] .dup-switch__track {
+  background-color: var(--app-blue);
+}
+.dup-switch[aria-checked='true'] .dup-switch__knob {
+  transform: translateX(7.2px);
+}
+.dup-switch:focus-visible {
+  outline: 2px solid var(--app-blue);
+  outline-offset: 2px;
+}
+.dup-dialog__foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 20px;
+  border-top: 1px solid rgba(0, 0, 0, 0.05);
+}
+/* Cancel: grey .05, Duplicate table: blue, white 500, low shadow. Both 32px, padding 0 12, radius 6, 13px/22px */
+.dup-dialog__cancel,
+.dup-dialog__ok {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 22px;
+}
+.dup-dialog__cancel {
+  margin-right: 16px;
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.dup-dialog__ok {
+  background-color: var(--app-blue);
+  box-shadow: var(--elev-low);
+  font-weight: 500;
+  color: #fff;
+}
+.dup-dialog__ok:disabled {
+  opacity: 0.5; /* ours: while the copy is being made */
+  cursor: default;
+}
+.dup-dialog__foot button:focus-visible {
+  outline: 2px solid var(--app-blue);
+  outline-offset: 1px;
+}

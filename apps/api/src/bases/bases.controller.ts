@@ -276,7 +276,8 @@ export class BasesController {
         where: { id: params.id, deletedAt: null, workspace: { ownerId: user.id } },
         include: {
           ...summaryInclude(user.id),
-          tables: { orderBy: { position: 'asc' }, select: { id: true, name: true } },
+          // deleted tables (lesson 29b) leave the tab bar
+          tables: { where: { deletedAt: null }, orderBy: { position: 'asc' }, select: { id: true, name: true } },
         },
       });
       if (!base) return { status: 404, body: { message: 'Base not found' } };

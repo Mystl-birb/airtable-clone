@@ -7,8 +7,8 @@ import { usePopup } from '@/lib/usePopup';
 
 type Item = { icon: IconName; label: string };
 
-// The groups between dividers, in airtable.com's order. Only "Rename table" works in lesson 29a;
-// Duplicate and Delete come in 29b, the rest stay decorative (they only close the menu).
+// The groups between dividers, in airtable.com's order. Rename table (29a), Duplicate table and Delete table (29b)
+// work; the rest stay decorative (they only close the menu).
 const GROUPS: Item[][] = [
   [
     { icon: 'PencilSimple', label: 'Rename table' },
@@ -36,13 +36,24 @@ export function TableMenu({
   onlyTable,
   onClose,
   onRename,
+  onDuplicate,
+  onDelete,
 }: {
   at: { top: number; left: number };
   anchorRef: RefObject<HTMLElement | null>;
   onlyTable: boolean; // the last table can't be deleted: Airtable shows Delete table at half opacity
   onClose: () => void;
   onRename: () => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
 }) {
+  // What each working item does after the menu closes; every other label does nothing more
+  const actions: Record<string, () => void> = {
+    'Rename table': onRename,
+    'Duplicate table': onDuplicate,
+    'Delete table': onDelete,
+  };
+
   const menuRef = useRef<HTMLUListElement>(null);
   usePopup({ popupRef: menuRef, anchorRef, onClose, itemSelector: '[role="menuitem"]' });
 
@@ -73,7 +84,6 @@ export function TableMenu({
         <Fragment key={g}>
           <li className="base-menu__divider" role="separator" />
           {group.map((item) => {
-            const rename = item.label === 'Rename table';
             const disabled = item.label === 'Delete table' && onlyTable;
             return (
               <li key={item.label} role="none">
@@ -84,8 +94,9 @@ export function TableMenu({
                   className="base-menu__item"
                   aria-disabled={disabled || undefined}
                   onClick={() => {
+                    if (disabled) return; // the last table: nothing happens, the menu stays open
                     onClose();
-                    if (rename) onRename();
+                    actions[item.label]?.();
                   }}
                 >
                   <AppIcon name={item.icon} size={16} />
