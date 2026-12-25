@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useBase } from '@/lib/useBase';
 import { useCreateView, useDeleteView, useDuplicateView, useRenameView } from '@/lib/useViews';
+import { RowHeightContext } from '@/lib/rowHeight';
+import type { RowHeight } from './ToolbarPopups';
 import { AppIcon } from './AppIcon';
 import { ViewMenu } from './ViewMenu';
 import { ViewNameInput } from './ViewNameInput';
@@ -37,6 +39,9 @@ export function ViewArea({ children }: { children: React.ReactNode }) {
   const duplicateView = useDuplicateView(baseId);
   const deleteView = useDeleteView(baseId);
   const [renaming, setRenaming] = useState<Renaming>(null);
+  // Lesson 32: the toolbar sets it, the grid (in the page below) reads it through RowHeightContext.
+  // Not saved: a reload goes back to Short (ours).
+  const [rowHeight, setRowHeight] = useState<RowHeight>('short');
 
   const [pinned, setPinned] = useState(true);
   const [peek, setPeek] = useState(false);
@@ -151,7 +156,7 @@ export function ViewArea({ children }: { children: React.ReactNode }) {
             </button>
           )}
         </div>
-        <ViewToolbar tableId={tableId} />
+        <ViewToolbar tableId={tableId} rowHeight={rowHeight} onRowHeight={setRowHeight} />
       </div>
       <div className="view-body">
         {/* inert while closed: its buttons and the search box can't be reached with Tab */}
@@ -176,7 +181,9 @@ export function ViewArea({ children }: { children: React.ReactNode }) {
             onDelete={remove}
           />
         </nav>
-        <div className="view-content">{children}</div>
+        <div className="view-content">
+          <RowHeightContext value={rowHeight}>{children}</RowHeightContext>
+        </div>
       </div>
       {menuAt && view && (
         <ViewMenu

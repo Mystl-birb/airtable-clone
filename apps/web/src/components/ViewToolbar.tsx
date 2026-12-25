@@ -58,16 +58,22 @@ function placeFor(tool: Tool, r: DOMRect): At {
 // closes it). What works now: the "Find a field" boxes, Group's "See all fields", the row height choice and the
 // find bar; everything else is decorative until its lesson (45 hide, 46 sort, 47 filter, 48 group, 49 search,
 // 52 share). Ctrl/⌘+F opens the find bar like airtable.com (instead of the browser's own find).
-export function ViewToolbar({ tableId }: { tableId?: string }) {
+// Lesson 32: the row height lives in ViewArea (the grid needs it too), so it comes in as props.
+export function ViewToolbar({
+  tableId,
+  rowHeight,
+  onRowHeight,
+}: {
+  tableId?: string;
+  rowHeight: RowHeight;
+  onRowHeight: (value: RowHeight) => void;
+}) {
   const { data: table } = useTable(tableId);
   const fields = table?.fields ?? [];
 
   const [open, setOpen] = useState<{ tool: Tool; at: At } | null>(null);
   const anchorRef = useRef<HTMLButtonElement | null>(null); // the button whose popup is open
   const close = useCallback(() => setOpen(null), []); // useCallback: usePopup's effect depends on it
-
-  // Kept here until the grid exists (lesson 32 reads it). Not saved: a reload goes back to Short (ours).
-  const [rowHeight, setRowHeight] = useState<RowHeight>('short');
 
   const [find, setFind] = useState<{ key: number } | null>(null); // key: a new number = focus the input again
   const searchRef = useRef<HTMLButtonElement>(null);
@@ -144,7 +150,7 @@ export function ViewToolbar({ tableId }: { tableId?: string }) {
       {common && open.tool === 'sort' && <SortPopover {...common} fields={fields} />}
       {common && open.tool === 'color' && <ColorPopover {...common} />}
       {common && open.tool === 'height' && (
-        <RowHeightMenu {...common} value={rowHeight} onChange={setRowHeight} />
+      <RowHeightMenu {...common} value={rowHeight} onChange={onRowHeight} />
       )}
       {common && open.tool === 'share' && <ShareViewMenu {...common} />}
     </div>
