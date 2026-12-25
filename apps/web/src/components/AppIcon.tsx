@@ -22,9 +22,7 @@ export type IconName =
   // view sidebar: view types, ⚙, view menu (lesson 30)
   | 'GridFeature' | 'Cog' | 'CalendarFeature' | 'GalleryFeature' | 'KanbanFeature' | 'TimelineFeature' | 'ListFeature'
   | 'Form' | 'RowsPlusBottom' | 'ArrowCircleDown' | 'Printer';
-  // view sidebar: view types, ⚙, view menu (lesson 30)
-  | 'GridFeature' | 'Cog' | 'CalendarFeature' | 'GalleryFeature' | 'KanbanFeature' | 'TimelineFeature' | 'ListFeature'
-  | 'Form' | 'RowsPlusBottom' | 'ArrowCircleDown' | 'Printer';
+  
 
 export function AppIcon({ name, size = 20, className = '' }: { name: IconName; size?: number; className?: string }) {
   return (
