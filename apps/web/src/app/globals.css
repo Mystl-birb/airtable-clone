@@ -7243,3 +7243,374 @@ a.breadcrumb__link:focus {
   outline: 2px solid var(--app-blue);
   outline-offset: 1px;
 }
+
+/* ---------- Lesson 30: view header + view sidebar (under the table tabs) ----------
+   Measured on airtable.com at 1440 (headed, the user logged in and opened their own Untitled Base; scratchpad base5/
+   + base6/). Under the 32px table bar: a 48px row (view header 280 wide + the toolbar, lesson 31), then the view
+   sidebar (280, or 0 when closed) next to the table's page.
+   Measured: every box below, the ☰ / view name hover (.05), the Find box focus ring, the menus (Create new 240,
+   view menu 352, ⚙ popup), the sidebar width transition (0.2s ease-in, the page moves with it, no overlay or shadow).
+   Matched from pixels: the view-type icon colours in Create new (Grid's blue is Airtable's own fill).
+   NOT measured (ours): the 200ms close delay (Airtable: between 100 and 300ms), the Find box's placeholder colour and
+   border, the ⚙ hover, an unselected row's hover, the row ⋯ menu's position, focus rings on the ☰ / gear / rows. */
+.view-area {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+/* Top row: 48px with a 1px bottom line (Airtable's header and toolbar each draw one; one line here looks the same) */
+.view-bar {
+  display: flex;
+  flex: none;
+  height: 48px;
+  border-bottom: 1px solid var(--app-border);
+}
+.view-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: 280px;
+  padding: 0 8px 0 12px;
+  overflow: hidden;
+}
+.view-toolbar {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* ☰: 32x32, radius 6, 4px before the view name, .05 on hover */
+.view-head__toggle {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-right: 4px;
+  border-radius: 6px;
+}
+.view-head__toggle:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+/* "Grid view ⌄": 26 tall, padding 0 8, radius 3, name 13px/18px 500 with 8px each side, cut with … */
+.view-head__name {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 3px;
+}
+.view-head__name:hover,
+.view-head__name[aria-expanded='true'] {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.view-head__label {
+  min-width: 0;
+  margin: 0 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+}
+.view-head__toggle:focus,
+.view-head__name:focus {
+  outline: none;
+}
+.view-head__toggle:focus-visible,
+.view-head__name:focus-visible {
+  outline: 2px solid var(--app-blue); /* the name: seen after Esc closes its menu; the ☰: ours */
+}
+.view-head .app-icon {
+  flex: none;
+}
+
+/* View-type icon colours (Grid = Airtable's fill rgb(22,110,225); the rest from the Create new menu's pixels) */
+.view-icon--grid { color: rgb(22, 110, 225); }
+.view-icon--calendar { color: rgb(213, 68, 1); }
+.view-icon--gallery { color: rgb(131, 65, 240); }
+.view-icon--kanban { color: rgb(4, 138, 14); }
+.view-icon--timeline { color: rgb(220, 4, 59); }
+.view-icon--list { color: rgb(13, 82, 172); }
+.view-icon--gantt { color: rgb(13, 127, 120); }
+.view-icon--form { color: rgb(221, 4, 168); }
+
+.view-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+/* The sidebar: its width slides between 280 and 0 (inline style), the inside keeps 280 and gets cut off */
+.view-nav {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  transition: width 0.2s ease-in;
+}
+.view-content {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* Inside: 280 wide, padding 10 8, 1px line on the right */
+.view-nav__inner {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 280px;
+  height: 100%;
+  padding: 10px 8px;
+  border-right: 1px solid var(--app-border);
+}
+.view-nav__top {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  padding-bottom: 8px;
+}
+/* Create new...: 32 tall, padding 0 12, radius 6, 13px/22px, + 8px before the label. No hover change on
+   airtable.com; .05 while its menu is open */
+.view-create {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 22px;
+}
+.view-create .app-icon {
+  flex: none;
+  margin-right: 8px;
+}
+.view-create span {
+  transform: translateY(-0.5px); /* airtable.com moves the label up half a pixel */
+}
+.view-create[aria-expanded='true'] {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.view-create:focus {
+  outline: none;
+}
+.view-create:focus-visible {
+  outline: 2px solid var(--app-blue); /* seen after Esc closes the menu */
+}
+/* Find a view: 4px under Create new, 32 tall, padding 6 30 6 36, radius 4, 13px/18px; 14px muted glass at left 12;
+   focus = 1px blue ring inside + 1px outside */
+.view-find {
+  position: relative;
+  margin-top: 4px;
+}
+.view-find__input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  padding: 6px 30px 6px 36px;
+  border: 0;
+  border-radius: 4px;
+  background-color: #fff;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--app-text);
+}
+.view-find__input::placeholder {
+  color: var(--app-muted); /* ours */
+}
+.view-find__input:focus {
+  outline: none;
+  box-shadow: rgb(22, 110, 225) 0 0 0 1px inset, rgb(22, 110, 225) 0 0 0 1px;
+}
+.view-find__icon {
+  position: absolute;
+  top: 9px;
+  left: 12px;
+  color: var(--app-muted);
+  pointer-events: none;
+}
+/* ⚙ View list options: 28x28, radius 6, 4px from the box's right edge, centred */
+.view-find__options {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+.view-find__options:hover,
+.view-find__options[aria-expanded='true'] {
+  background-color: rgba(0, 0, 0, 0.05); /* ours */
+}
+.view-find__options:focus {
+  outline: none;
+}
+.view-find__options:focus-visible {
+  outline: 2px solid var(--app-blue); /* seen after Esc closes the popup */
+}
+
+.view-list {
+  flex: 1 1 auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.view-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.view-list__empty {
+  padding: 16px;
+  opacity: 0.75;
+  text-align: center;
+}
+/* A view's row: padding 8 12, radius 3, the open view .05; icon 16 then 8px; name 13px/16.25px 500.
+   On hover: the ⋯ (muted) and a half-transparent drag handle appear on the right, 4px after each. */
+.view-row {
+  display: flex;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.view-row:hover,
+.view-row[aria-selected='true'] {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.view-row:focus {
+  outline: none;
+}
+.view-row:focus-visible {
+  outline: 2px solid var(--app-blue);
+  outline-offset: -2px;
+}
+.view-row__main {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+}
+.view-row__icon {
+  flex: none;
+  margin-right: 8px;
+}
+.view-row__name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  line-height: 16.25px;
+  font-weight: 500;
+}
+.view-row__menu,
+.view-row__drag {
+  display: none;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
+}
+.view-row__menu {
+  color: var(--app-muted);
+}
+.view-row__drag {
+  opacity: 0.5;
+  cursor: grab;
+}
+.view-row:hover .view-row__menu,
+.view-row:hover .view-row__drag,
+.view-row:focus-within .view-row__menu,
+.view-row:focus-within .view-row__drag,
+.view-row__menu[aria-expanded='true'],
+.view-row:has(.view-row__menu[aria-expanded='true']) .view-row__drag {
+  display: flex;
+}
+.view-row__menu:focus {
+  outline: none;
+}
+.view-row__menu:focus-visible {
+  outline: 2px solid var(--app-blue);
+}
+
+/* "Team" pill after Timeline / Gantt / Section (its row is 35 tall, 1 more than the others): 18 tall, padding 0 8, margin 0 8, light blue, 11px/18px,
+   a 12px mark then 4px */
+.view-team-pill {
+  display: inline-flex;
+  align-items: center;
+  margin: 0 8px;
+  padding: 0 8px;
+  border-radius: 9999px;
+  background-color: rgb(196, 236, 255);
+  font-size: 11px;
+  line-height: 18px;
+  color: rgb(15, 104, 162);
+}
+.base-menu__item .view-team-pill .app-icon {
+  margin-right: 4px;
+}
+
+/* View menu: the base ⋯ menu at 352. First row: padding 8 16, a second grey line 11px/18px, 4px under and 28px in,
+   ⌄ 8px after the label. Dividers 8px 16px. Delete view: label red rgb(177,15,65) (the icon stays dark) */
+.view-menu {
+  width: 352px;
+}
+.view-menu__access {
+  display: block;
+  padding: 8px 16px;
+}
+.view-menu__access-row {
+  display: flex;
+  align-items: center;
+}
+.base-menu__item .view-menu__more {
+  margin: 0 0 0 8px;
+}
+.view-menu__note {
+  display: block;
+  margin: 4px 0 0 28px;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--app-muted);
+}
+.view-menu__divider {
+  margin: 8px 16px;
+}
+.view-menu__delete .table-menu__label {
+  color: rgb(177, 15, 65);
+}
+
+/* ⚙ popup: fixed, padding 16, radius 6, high shadow; "Options" 14.4px/18px 500; the switch 16px under,
+   label 11px/16.5px */
+.view-options {
+  position: fixed;
+  z-index: 10000;
+  padding: 16px;
+  border-radius: 6px;
+  background-color: #fff;
+  box-shadow: var(--elev-high);
+}
+.view-options:focus {
+  outline: none;
+}
+.view-options:focus-visible {
+  outline: 2px solid var(--app-blue); /* seen after a key press while the popup has focus */
+}
+.view-options__title {
+  font-size: 14.4px;
+  line-height: 18px;
+  font-weight: 500;
+}
+.view-options__switch {
+  margin-top: 16px;
+  font-size: 11px;
+  line-height: 16.5px;
+}
