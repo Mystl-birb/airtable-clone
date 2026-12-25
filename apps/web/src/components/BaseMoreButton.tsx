@@ -81,7 +81,8 @@ export function BaseMoreButton({
       )}
       {confirmAt && (
         <BaseDeletePopover
-          name={base.name}
+          title={`Are you sure you want to delete ${base.name}?`}
+          note="Recently deleted apps can be restored from trash."
           at={confirmAt}
           onCancel={cancelConfirm}
           onConfirm={() => {

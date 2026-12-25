@@ -85,12 +85,13 @@ model StarredBase {
 
 // One table inside a base ("Table 1", shown as a tab at the top of the base page, lesson 29).
 model Table {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   baseId    String
-  base      Base     @relation(fields: [baseId], references: [id], onDelete: Cascade)
+  base      Base      @relation(fields: [baseId], references: [id], onDelete: Cascade)
   name      String
   position  Int // tab order, 0 = first
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
+  deletedAt DateTime? // lesson 29b: set = deleted (soft delete, like Base.deletedAt); null = a normal table
   fields    Field[]
   records   Record[]
 

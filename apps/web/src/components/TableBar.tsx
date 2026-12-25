@@ -10,7 +10,11 @@ import { TableMenu } from './TableMenu';
 import { AddTableMenu } from './AddTableMenu';
 import { TableListPopover } from './TableListPopover';
 import { TableNamePopover } from './TableNamePopover';
+import { TableDuplicateDialog } from './TableDuplicateDialog';
+import { BaseDeletePopover } from './BaseDeletePopover';
 import { useCreateTable } from '@/lib/useCreateTable';
+import { useDuplicateTable } from '@/lib/useDuplicateTable';
+import { useDeleteTable } from '@/lib/useDeleteTable';
 
 type At = { top: number; left: number };
 
@@ -34,6 +38,8 @@ export function TableBar({ baseId, base }: { baseId: string; base: BaseDetail | 
   const [addAt, setAddAt] = useState<At | null>(null); // + Add or import
   const [listAt, setListAt] = useState<At | null>(null); // Search all tables
   const [renamingId, setRenamingId] = useState<string | null>(null); // the name popover's table
+  const [duplicating, setDuplicating] = useState(false); // the Duplicate dialog (for the open table)
+  const [deleteAt, setDeleteAt] = useState<At | null>(null); // the delete confirm popover (for the open table)
 
   const optionsRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLButtonElement>(null);
@@ -44,12 +50,20 @@ export function TableBar({ baseId, base }: { baseId: string; base: BaseDetail | 
   const closeAdd = useCallback(() => setAddAt(null), []);
   const closeList = useCallback(() => setListAt(null), []);
   const closeRename = useCallback(() => setRenamingId(null), []);
+  const closeDuplicate = useCallback(() => setDuplicating(false), []);
+  // Esc / Cancel / click outside the delete popover: focus goes back to ⌄ (like the base ⋯ popover, lesson 24)
+  const cancelDelete = useCallback(() => {
+    setDeleteAt(null);
+    optionsRef.current?.focus();
+  }, []);
 
   function closeAll() {
     setMenuAt(null);
     setAddAt(null);
     setListAt(null);
     setRenamingId(null);
+    setDuplicating(false);
+    setDeleteAt(null);
   }
 
   // Ctrl+J (⌘J on a Mac) opens or closes the all-tables list from anywhere on the page, like airtable.com
@@ -65,8 +79,13 @@ export function TableBar({ baseId, base }: { baseId: string; base: BaseDetail | 
     return () => document.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Start from scratch / Add table: the server makes "Table N", then we open it and its name popover
+  // Every hook runs on every render, BEFORE the loading return below (React's "rules of hooks": it matches hooks
+  // by call order, so a hook that only runs once the base has loaded would crash the page)
   const createTable = useCreateTable(baseId);
+  const duplicateTable = useDuplicateTable(baseId);
+  const deleteTable = useDeleteTable(baseId);
+
+  // Start from scratch / Add table: the server makes "Table N", then we open it and its name popover
   function addTable() {
     createTable.mutate(undefined, {
       onSuccess: (table) => {
@@ -87,7 +106,29 @@ export function TableBar({ baseId, base }: { baseId: string; base: BaseDetail | 
     );
   }
 
+  // Duplicate table: the server copies it ("{name} copy", records if the switch was on), then we open the copy
+  function duplicate(records: boolean) {
+    if (!tableId) return;
+    duplicateTable.mutate(
+      { id: tableId, records },
+      {
+        onSuccess: (table) => {
+          setDuplicating(false);
+          router.push(`/base/${baseId}/${table.id}`);
+        },
+      },
+    );
+  }
+
+  // Delete table: the confirm popover opens 8px under the open tab, left edges lined up (ours: its exact place on
+  // airtable.com was not measured). Delete → the tab goes at once (optimistic) and TableGate opens the first table.
+  function openDelete() {
+    const tab = optionsRef.current?.closest<HTMLElement>('.table-tab');
+    if (tab) setDeleteAt(below(tab));
+  }
+
   const renaming = tables.find((t) => t.id === renamingId);
+  const openTable = tables.find((t) => t.id === tableId); // the table the ⌄ menu acts on
 
   return (
     <div className={`table-bar table-bar--${base.color}`}>
@@ -188,6 +229,8 @@ export function TableBar({ baseId, base }: { baseId: string; base: BaseDetail | 
           onlyTable={tables.length === 1}
           onClose={closeMenu}
           onRename={() => tableId && setRenamingId(tableId)}
+          onDuplicate={() => setDuplicating(true)}
+          onDelete={openDelete}
         />
       )}
       {addAt && <AddTableMenu at={addAt} anchorRef={addRef} onClose={closeAdd} onStartFromScratch={addTable} />}
@@ -203,6 +246,26 @@ export function TableBar({ baseId, base }: { baseId: string; base: BaseDetail | 
         />
       )}
       {renaming && <TableNamePopover key={renaming.id} baseId={baseId} table={renaming} onClose={closeRename} />}
+      {duplicating && openTable && (
+        <TableDuplicateDialog
+          table={openTable}
+          busy={duplicateTable.isPending}
+          onClose={closeDuplicate}
+          onDuplicate={duplicate}
+        />
+      )}
+      {deleteAt && openTable && (
+        <BaseDeletePopover
+          title="Are you sure you want to delete this table?"
+          note="Recently deleted tables can be restored from trash."
+          at={deleteAt}
+          onCancel={cancelDelete}
+          onConfirm={() => {
+            setDeleteAt(null);
+            deleteTable.mutate(openTable.id);
+          }}
+        />
+      )}
     </div>
   );
 }

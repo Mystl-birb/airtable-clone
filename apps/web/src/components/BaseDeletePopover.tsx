@@ -7,14 +7,18 @@ import { AppIcon } from './AppIcon';
 // "Are you sure you want to delete …?" Opens from ⋯ → Delete, just under the base's name; the ⋯ menu stays open
 // behind it (airtable.com). Measured: focus starts on the red Delete, Tab cycles inside the box (? link, Cancel,
 // Delete), Esc or a click outside closes only this box. Delete moves the base to the trash.
+// Lesson 29b: the table ⌄ menu's "Delete table" uses the same box with its own two lines, so the text comes in
+// as props (title, note) instead of being built from a base name here.
 // The ? link goes to an airtable.com help page on the real site: decorative here (#), like every page we don't build.
 export function BaseDeletePopover({
-  name,
+  title,
+  note,
   at,
   onCancel,
   onConfirm,
 }: {
-  name: string;
+  title: string; // "Are you sure you want to delete Untitled Base?"
+  note: string; // "Recently deleted apps can be restored from trash."
   at: { top: number; left: number };
   onCancel: () => void;
   onConfirm: () => void;
@@ -58,10 +62,10 @@ export function BaseDeletePopover({
       style={{ top: at.top, left: at.left }}
     >
       <p id={titleId} className="base-delete__title">
-        Are you sure you want to delete {name}?
+        {title}
       </p>
       <p id={noteId} className="base-delete__note">
-        Recently deleted apps can be restored from trash.
+        {note}
         <a className="base-delete__help" href="#" aria-label="Learn more about the trash">
           <AppIcon name="Question" size={16} />
         </a>
