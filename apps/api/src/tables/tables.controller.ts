@@ -1,11 +1,12 @@
 import { Controller, Req } from '@nestjs/common';
 import { TsRestHandler, tsRestHandler } from '@ts-rest/nest';
 import type { Request } from 'express';
-import type { Field, Prisma } from '@prisma/client';
+import { Prisma, type Field } from '@prisma/client';
 import { FieldSummary, cleanCells, contract } from '@airtable/contract';
 import { PrismaService } from '../prisma/prisma.service';
 import { SESSION_COOKIE, SessionService } from '../auth/session.service';
 import { defaultTable } from './default-table';
+import { fakeCellsSql } from './fake-cells';
 
 // jsonb can hold any JSON (a number, an array...). Cells must be an object, so anything else becomes {}.
 function toObject(value: Prisma.JsonValue): Record<string, unknown> {
@@ -65,10 +66,14 @@ export class TablesController {
     });
   }
 
-  // GET /api/tables/:id/records: every record in row order (lesson 33 adds paging for big tables)
+    // GET /api/tables/:id/records?offset=&limit= (lesson 33): one page in row order + the table's row count.
+  // ORDER BY position + OFFSET/LIMIT: Postgres walks the (tableId, position) index and skips `offset` entries, so
+  // even the last page of 100k rows took ~15 ms on the local database. Sort by position ALONE: with a second key
+  // (position, id) the index no longer gives the order and Postgres sorted all 100k rows instead (~70 ms).
+  // Positions stay unique because only generate (one at a time per table) and table create/duplicate add rows.
   @TsRestHandler(contract.tables.records)
   records(@Req() req: Request) {
-    return tsRestHandler(contract.tables.records, async ({ params }) => {
+    return tsRestHandler(contract.tables.records, async ({ params, query }) => {
       const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
       if (!user) return { status: 401, body: { message: 'Not logged in' } };
 
@@ -80,19 +85,65 @@ export class TablesController {
       if (!table) return { status: 404, body: { message: 'Table not found' } };
       const fields = table.fields.map(toFieldSummary);
 
-      const records = await this.prisma.record.findMany({
-        where: { tableId: table.id },
-        orderBy: { position: 'asc' },
-        select: { id: true, cells: true, createdAt: true },
-      });
+            // The count and the page run at the same time (Promise.all = Python's asyncio.gather)
+      const [total, records] = await Promise.all([
+        this.prisma.record.count({ where: { tableId: table.id } }),
+        this.prisma.record.findMany({
+          where: { tableId: table.id },
+          orderBy: { position: 'asc' },
+          skip: query.offset,
+          take: query.limit,
+          select: { id: true, cells: true, createdAt: true },
+        }),
+      ]);
       return {
         status: 200,
-        body: records.map((r) => ({
-          id: r.id,
-          cells: cleanCells(fields, toObject(r.cells)), // wrong-type or orphaned values never leave the API
-          createdAt: r.createdAt.toISOString(),
-        })),
+        body: {
+          total,
+          offset: query.offset,
+          records: records.map((r) => ({
+            id: r.id,
+            cells: cleanCells(fields, toObject(r.cells)), // wrong-type or orphaned values never leave the API
+            createdAt: r.createdAt.toISOString(),
+          })),
+        },
       };
+    });
+  }
+
+  // POST /api/tables/:id/records/generate (lesson 33, ours): add `count` fake rows at the end of the table.
+  // ONE INSERT ... SELECT over generate_series: Postgres makes all the rows itself (100k took ~4 s locally),
+  // and one statement is all-or-nothing on its own: an error leaves no half-added rows.
+  @TsRestHandler(contract.tables.generate)
+  generate(@Req() req: Request) {
+    return tsRestHandler(contract.tables.generate, async ({ params, body }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+
+      const table = await this.prisma.table.findFirst({
+        where: this.ownedTable(params.id, user.id),
+        select: { id: true, fields: true },
+      });
+      if (!table) return { status: 404, body: { message: 'Table not found' } };
+      const cells = fakeCellsSql(table.fields.map(toFieldSummary), Prisma.sql`s.start`);
+
+      const added = await this.prisma.$transaction(
+        async (tx) => {
+          // One generator at a time per table: a second click waits here until the first one has finished, so the
+          // two can't read the same MAX(position) and give out the same row numbers. The lock ends with the
+          // transaction. hashtext turns the table id into the number an advisory lock needs.
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${table.id}))`;
+          // s.start = the first free position; the new rows get start, start + 1, ... start + count - 1.
+          // ids: gen_random_uuid() (Prisma's cuid() only exists in JavaScript); updatedAt has no database default.
+          return tx.$executeRaw`
+            WITH s AS (SELECT COALESCE(MAX(position), -1) + 1 AS start FROM "Record" WHERE "tableId" = ${table.id})
+            INSERT INTO "Record" (id, "tableId", cells, position, "createdAt", "updatedAt")
+            SELECT gen_random_uuid()::text, ${table.id}, ${cells}, s.start + n, now(), now()
+            FROM s, generate_series(0, ${body.count} - 1) AS n`;
+        },
+        { timeout: 60_000 }, // Prisma's default is 5 s, too short for 100k rows on a slow server
+      );
+      return { status: 201, body: { added } };
     });
   }
 

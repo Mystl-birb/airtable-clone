@@ -31,13 +31,14 @@ const GROUPS: Item[][] = [
 // Focus stays on ⌄ when it opens; ↓ / ↑ move into the items, Esc closes and focuses ⌄ (usePopup).
 // Same look as the base ⋯ menu (lesson 22), so it reuses .base-menu classes plus a wider .table-menu.
 export function TableMenu({
+  onDelete,
+  onGenerate,
   at,
   anchorRef,
   onlyTable,
   onClose,
   onRename,
   onDuplicate,
-  onDelete,
 }: {
   at: { top: number; left: number };
   anchorRef: RefObject<HTMLElement | null>;
@@ -46,6 +47,7 @@ export function TableMenu({
   onRename: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  onGenerate: () => void;
 }) {
   // What each working item does after the menu closes; every other label does nothing more
   const actions: Record<string, () => void> = {
@@ -78,6 +80,22 @@ export function TableMenu({
           <AppIcon name="ArrowCircleUp" size={16} />
           <span className="table-menu__label">Import data</span>
           <AppIcon name="ChevronRight" size={16} className="table-menu__more" />
+        </button>
+      </li>
+      <li role="none">
+        {/* OURS, not on airtable.com (lesson 33): the tutor's high-load test, 100k fake rows in one request */}
+        <button
+          type="button"
+          role="menuitem"
+          tabIndex={-1}
+          className="base-menu__item"
+          onClick={() => {
+            onClose();
+            onGenerate();
+          }}
+        >
+          <AppIcon name="RowsPlusBottom" size={16} />
+          <span className="table-menu__label">Add 100,000 test rows</span>
         </button>
       </li>
       {GROUPS.map((group, g) => (

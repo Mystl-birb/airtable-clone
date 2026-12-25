@@ -60,6 +60,15 @@ const RecordRow = z.object({
   createdAt: z.string(),
 });
 export type RecordRow = z.infer<typeof RecordRow>;
+// Lesson 33: records come in pages, never all at once (a table can hold 100k+ rows). A page = `limit` rows
+// starting at row `offset` (0 = the first row), plus `total`, the table's row count, so the grid can size its
+// scrollbar for every row before most of them are loaded. 500 per page at most (our own limit).
+export const RECORD_PAGE_MAX = 500;
+const RecordPage = z.object({ total: z.number().int(), offset: z.number().int(), records: z.array(RecordRow) });
+export type RecordPage = z.infer<typeof RecordPage>;
+
+// The test-data generator (lesson 33, ours: airtable.com has no such button): how many fake rows to add at once
+export const GENERATE_MAX = 100_000;
 
 // The base page (lesson 28): the base itself + its tables for the tab bar, each with its views (lesson 30b).
 const BaseDetail = BaseSummary.extend({ tables: z.array(TableWithViews) });
@@ -307,16 +316,35 @@ export const contract = c.router({
       summary: 'One table with its fields',
     },
     // Its records (rows), in row order. All of them for now; lesson 33 (virtualization) loads them in pages.
+    // One page of its records, in row order (lesson 33). Query values arrive as text (?offset=200&limit=100), so
+    // z.coerce turns them into numbers first; a missing one gets its default.
     records: {
       method: 'GET',
       path: '/tables/:id/records',
       pathParams: z.object({ id: z.string() }),
+      query: z.object({
+        offset: z.coerce.number().int().min(0).default(0),
+        limit: z.coerce.number().int().min(1).max(RECORD_PAGE_MAX).default(100),
+      }),
       responses: {
-        200: z.array(RecordRow),
+        200: RecordPage,
         401: Message,
         404: Message,
       },
-      summary: "One table's records",
+      summary: "One page of a table's records",
+    },
+    // Lesson 33 (ours): add `count` fake rows at the end of the table in ONE SQL statement (the tutor's 100k test)
+    generate: {
+      method: 'POST',
+      path: '/tables/:id/records/generate',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({ count: z.number().int().min(1).max(GENERATE_MAX) }),
+      responses: {
+        201: z.object({ added: z.number().int() }),
+        401: Message,
+        404: Message,
+      },
+      summary: 'Add fake test rows',
     },
     // "+ Add or import" → Start from scratch (lesson 29): a new table at the end of the tab bar, named "Table N"
     // (the first unused number, like airtable.com), with the same 6 fields and 3 empty records as a new base.

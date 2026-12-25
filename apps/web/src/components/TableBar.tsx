@@ -15,6 +15,8 @@ import { BaseDeletePopover } from './BaseDeletePopover';
 import { useCreateTable } from '@/lib/useCreateTable';
 import { useDuplicateTable } from '@/lib/useDuplicateTable';
 import { useDeleteTable } from '@/lib/useDeleteTable';
+import { useGenerateRecords } from '@/lib/useRecords';
+import { GENERATE_MAX } from '@airtable/contract';
 
 type At = { top: number; left: number };
 
@@ -84,6 +86,7 @@ export function TableBar({ baseId, base }: { baseId: string; base: BaseDetail | 
   const createTable = useCreateTable(baseId);
   const duplicateTable = useDuplicateTable(baseId);
   const deleteTable = useDeleteTable(baseId);
+  const generateRows = useGenerateRecords(tableId); // lesson 33: the ⌄ menu only opens on the open table's tab
 
   // Start from scratch / Add table: the server makes "Table N", then we open it and its name popover
   function addTable() {
@@ -233,6 +236,7 @@ export function TableBar({ baseId, base }: { baseId: string; base: BaseDetail | 
           onRename={() => tableId && setRenamingId(tableId)}
           onDuplicate={() => setDuplicating(true)}
           onDelete={openDelete}
+          onGenerate={() => generateRows.mutate(GENERATE_MAX)}
         />
       )}
       {addAt && <AddTableMenu at={addAt} anchorRef={addRef} onClose={closeAdd} onStartFromScratch={addTable} />}
