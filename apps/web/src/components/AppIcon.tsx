@@ -18,7 +18,11 @@ export type IconName =
   | 'ClockCounterClockwise' | 'SidebarPlay' | 'Coins' | 'AirtableMark' | 'ArrowLeftSmall'
   // table tabs: ⌄ menu, Add or import, all-tables list (lesson 29)
   | 'ArrowCircleUp' | 'EyeSlash' | 'FadersHorizontal' | 'Gantt' | 'Info' | 'Lock' | 'FileCsv' | 'ChevronRight'
-  | 'DotsSixVertical';
+  | 'DotsSixVertical'
+  // view sidebar: view types, ⚙, view menu (lesson 30)
+  | 'GridFeature' | 'Cog' | 'CalendarFeature' | 'GalleryFeature' | 'KanbanFeature' | 'TimelineFeature' | 'ListFeature'
+  | 'Form' | 'RowsPlusBottom' | 'ArrowCircleDown' | 'Printer';
+  
 
 export function AppIcon({ name, size = 20, className = '' }: { name: IconName; size?: number; className?: string }) {
   return (

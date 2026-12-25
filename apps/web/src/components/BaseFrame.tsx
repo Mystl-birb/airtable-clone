@@ -8,10 +8,11 @@ import { useOpenBase } from '@/lib/useOpenBase';
 import { BaseRail } from './BaseRail';
 import { BaseTopBar } from './BaseTopBar';
 import { TableBar } from './TableBar';
+import { ViewArea } from './ViewArea';
 
 // The base page's frame: rail on the left, then a column with the top bar, the table tabs (lesson 29) and the
-// page under them. Class "app" too: it brings the logged-in app's colours, shadows, font and button reset
-// from globals.css (.app), so nothing is copied twice.
+// view area under them (view header + sidebar, lesson 30) around the page. Class "app" too: it brings the
+// logged-in app's colours, shadows, font and button reset from globals.css (.app), so nothing is copied twice.
 export function BaseFrame({ baseId, user, children }: { baseId: string; user: CurrentUser; children: React.ReactNode }) {
   const base = useBase(baseId);
 
@@ -41,7 +42,7 @@ export function BaseFrame({ baseId, user, children }: { baseId: string; user: Cu
           <>
             <BaseTopBar baseId={baseId} base={base.data} />
             <TableBar baseId={baseId} base={base.data} />
-            {children}
+            <ViewArea>{children}</ViewArea>
           </>
         )}
       </div>
