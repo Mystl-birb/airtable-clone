@@ -2,7 +2,7 @@ import { Controller, Req } from '@nestjs/common';
 import { TsRestHandler, tsRestHandler } from '@ts-rest/nest';
 import type { Request } from 'express';
 import type { Prisma } from '@prisma/client';
-import { contract } from '@airtable/contract';
+import { contract, type ColumnWidths } from '@airtable/contract';
 import { PrismaService } from '../prisma/prisma.service';
 import { SESSION_COOKIE, SessionService } from '../auth/session.service';
 
@@ -24,6 +24,17 @@ export class ViewsController {
   // "this view, if this user may see it"
   private ownedView(id: string, userId: string): Prisma.ViewWhereInput {
     return { id, table: this.ownedTable(userId) };
+  }
+
+  // A view's columnWidths as the contract wants it: { fieldId: whole px }. The column always holds an object (its
+  // default is {}), but JSON from the database is typed loosely, so anything else is dropped here.
+  private toWidths(json: Prisma.JsonValue): ColumnWidths {
+    if (!json || typeof json !== 'object' || Array.isArray(json)) return {};
+    const widths: ColumnWidths = {};
+    for (const [fieldId, width] of Object.entries(json)) {
+      if (typeof width === 'number') widths[fieldId] = Math.round(width);
+    }
+    return widths;
   }
 
   // The next free sidebar position in a table: one after the last (0 for a table without views)
@@ -75,8 +86,8 @@ export class ViewsController {
     });
   }
 
-  // POST /api/views/:id/duplicate: "{name} copy" at the end of the sidebar. A view has no settings of its own
-  // yet, so copying it = a new row with the new name (lesson 31+ will copy its filters and sorts too).
+  // POST /api/views/:id/duplicate: "{name} copy" at the end of the sidebar. A view's settings are copied with it:
+  // its column widths (lesson 37); later lessons add its filters and sorts.
   @TsRestHandler(contract.views.duplicate)
   duplicate(@Req() req: Request) {
     return tsRestHandler(contract.views.duplicate, async ({ params }) => {
@@ -85,7 +96,7 @@ export class ViewsController {
 
       const source = await this.prisma.view.findFirst({
         where: this.ownedView(params.id, user.id),
-        select: { tableId: true, name: true, type: true },
+        select: { tableId: true, name: true, type: true, columnWidths: true },
       });
       if (!source) return { status: 404, body: { message: 'View not found' } };
 
@@ -94,6 +105,7 @@ export class ViewsController {
           tableId: source.tableId,
           name: `${source.name} copy`,
           type: source.type,
+          columnWidths: source.columnWidths as Prisma.InputJsonValue, // lesson 37: same widths as the original
           position: await this.nextPosition(source.tableId),
         },
         select: { id: true, name: true },
@@ -121,6 +133,52 @@ export class ViewsController {
 
       await this.prisma.view.delete({ where: { id: view.id } });
       return { status: 200, body: { id: view.id, name: view.name } };
+    });
+  }
+
+  // GET /api/views/:id/column-widths (lesson 37): what the grid needs to draw its columns at their saved widths
+  @TsRestHandler(contract.views.columnWidths)
+  columnWidths(@Req() req: Request) {
+    return tsRestHandler(contract.views.columnWidths, async ({ params }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+
+      const view = await this.prisma.view.findFirst({
+        where: this.ownedView(params.id, user.id),
+        select: { columnWidths: true },
+      });
+      if (!view) return { status: 404, body: { message: 'View not found' } };
+      return { status: 200, body: { columnWidths: this.toWidths(view.columnWidths) } };
+    });
+  }
+
+  // POST /api/views/:id/resize-column (lesson 37): one column's width, saved when the drag ends. The width was
+  // already checked by the contract (61-2000); the field must be one of the view's table's fields.
+  // ONE statement that merges the key into the jsonb, like a cell edit (lesson 35): resizing two columns quickly
+  // can't put the first width back. Python comparison: widths.update({field_id: width}), done by Postgres.
+  @TsRestHandler(contract.views.resizeColumn)
+  resizeColumn(@Req() req: Request) {
+    return tsRestHandler(contract.views.resizeColumn, async ({ params, body }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+
+      const view = await this.prisma.view.findFirst({
+        where: this.ownedView(params.id, user.id),
+        select: { id: true, tableId: true },
+      });
+      if (!view) return { status: 404, body: { message: 'View not found' } };
+      const field = await this.prisma.field.findFirst({
+        where: { id: body.fieldId, tableId: view.tableId },
+        select: { id: true },
+      });
+      if (!field) return { status: 404, body: { message: 'Field not found' } };
+
+      const [row] = await this.prisma.$queryRaw<{ columnWidths: Prisma.JsonValue }[]>`
+        UPDATE "View"
+           SET "columnWidths" = "columnWidths" || jsonb_build_object(${field.id}::text, ${body.width}::int)
+         WHERE id = ${view.id}
+     RETURNING "columnWidths"`;
+      return { status: 200, body: { columnWidths: this.toWidths(row.columnWidths) } };
     });
   }
 }

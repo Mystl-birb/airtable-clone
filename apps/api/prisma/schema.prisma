@@ -110,6 +110,8 @@ model View {
   type      String   @default("grid")
   position  Int // sidebar order, 0 = first
   createdAt DateTime @default(now())
+  // Lesson 37: the grid's column widths in px, by field id ({"fld…": 240}). A field not in it = 180 (the default).
+  columnWidths Json @default("{}")
 
   @@index([tableId, position])
 }
