@@ -1,12 +1,13 @@
 import { formatNumber, type FieldSummary } from '@airtable/contract';
 import { AppIcon } from './AppIcon';
+import { CheckboxIcon, ChoicePill } from './Choices';
 
 // What one cell shows, by field type (editing it is CellEditor.tsx, lesson 35). The API already checked each value
 // with cleanCells, so a value here is either missing or the right type for its field.
 // Measured on airtable.com (lesson 32): text 13px/19.5px cut with "…"; a single select = a round pill; an empty AI
 // field = grey "Source fields are empty or unavailable" + an ⓘ. NOT measured yet (ours until their lessons):
-// number (right-aligned), checkbox (a ✓; the empty box of a selected one is from pixels, lesson 35), date (as
-// stored), the pill colours (lesson 42), users and attachments (they show nothing until people and files exist).
+// number (right-aligned), date (as stored), users and attachments (they show nothing until people and files
+// exist). Lesson 42 (measured): a pill in its option's colour; a ticked box = the field's icon, 16px, in its colour.
 export function GridCell({ field, value }: { field: FieldSummary; value: unknown }) {
   switch (field.type) {
     case 'singleLineText':
@@ -29,9 +30,7 @@ export function GridCell({ field, value }: { field: FieldSummary; value: unknown
       const choice = field.options.choices.find((c) => c.id === value);
       return choice ? (
         <div className="grid-cell__select">
-          <span className="choice-pill" title={choice.name}>
-            {choice.name}
-          </span>
+          <ChoicePill choice={choice} />
         </div>
       ) : null;
     }
@@ -44,7 +43,11 @@ export function GridCell({ field, value }: { field: FieldSummary; value: unknown
       // Unchecked: an empty box that the CSS shows only in the selected cell (.is-cursor), as on airtable.com
       return (
         <div className="grid-cell__check">
-          {value === true ? <AppIcon name="CheckBold" size={16} /> : <span className="grid-cell__box" />}
+          {value === true ? (
+            <CheckboxIcon icon={field.options.icon} color={field.options.color} />
+          ) : (
+            <span className="grid-cell__box" />
+          )}
         </div>
       );
     case 'date':

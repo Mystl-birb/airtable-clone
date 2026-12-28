@@ -1,5 +1,5 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { RecordPage, RecordRow } from '@airtable/contract';
+import type { RecordPage, RecordRow, TableDetail } from '@airtable/contract';
 import { browserApi } from './api';
 
 // Lesson 33: a table's records come in pages of PAGE_SIZE rows (100 = ours; the API allows up to 500).
@@ -106,6 +106,35 @@ export function useUpdateCell(tableId: string) {
       if (context) patch(recordId, (r) => setCell(r, fieldId, context.previous));
     },
     onSuccess: (record) => patch(record.id, () => record),
+  });
+}
+
+
+// Lesson 42: 'Add option: <name>' in a single select cell. The API adds the option to the field (or reuses one
+// with that exact name) and puts it in the cell, in one go. Not optimistic: the option's id and colour come from
+// the API. Both answers are written into the cache by hand: the field into ['tables', id] (the column's options),
+// the record into whichever cached page has it.
+export function useAddChoice(tableId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { recordId: string; fieldId: string; name: string }) => {
+      const res = await browserApi.tables.addChoice({
+        params: { id: body.recordId },
+        body: { fieldId: body.fieldId, name: body.name },
+      });
+      if (res.status !== 200) throw new Error('Could not add the option.');
+      return res.body;
+    },
+    onSuccess: ({ field, record }) => {
+      queryClient.setQueryData<TableDetail | null>(['tables', tableId], (table) =>
+        table ? { ...table, fields: table.fields.map((f) => (f.id === field.id ? field : f)) } : table,
+      );
+      queryClient.setQueriesData<RecordPage | null>({ queryKey: ['tables', tableId, 'records'] }, (page) =>
+        page && page.records.some((r) => r.id === record.id)
+          ? { ...page, records: page.records.map((r) => (r.id === record.id ? record : r)) }
+          : page,
+      );
+    },
   });
 }
 

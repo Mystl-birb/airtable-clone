@@ -24,6 +24,7 @@ import { AppIcon } from './AppIcon';
 import { CellEditor, TEXT_EDITABLE, cellText, fitsTyping, type EditorExit } from './CellEditor';
 import { GridCell } from './GridCell';
 import { RecordMenu } from './RecordMenu';
+import { SelectCellEditor } from './SelectCellEditor';
 import { Skeleton } from './Skeleton';
 import { FIELD_ICON } from '@/lib/fieldIcons';
 import { ROW_PX, useRowHeight } from '@/lib/rowHeight';
@@ -33,6 +34,7 @@ import {
   PAGE_SIZE,
   generateKey,
   recordPageQuery,
+  useAddChoice,
   useAddRecord,
   useDeleteRecords,
   useDeleteRows,
@@ -83,6 +85,13 @@ function toRanges(sorted: number[]): RowRange[] {
   return out;
 }
 
+// The cells a key or a double-click opens an editor in: text-like ones (CellEditor) and, lesson 42, single selects
+const opensEditor = (field: FieldSummary) => TEXT_EDITABLE.has(field.type) || field.type === 'singleSelect';
+
+// An open editor's own parts: a press or right-click there is the editor's, not the cell's. The select list is drawn
+// in .app (a portal), but React still bubbles its events to the cell (lesson 42)
+const EDITOR_PARTS = '.cell-editor, .select-editor, .choice-popover';
+
 // useQueries' `combine`: keep only each page's data. Defined once out here (a stable function), so TanStack Query
 // hands back the SAME array until a page actually changes, and the useMemo below doesn't redo its work every render.
 const pageData = (results: { data?: RecordPage | null }[]) => results.map((r) => r.data);
@@ -111,6 +120,8 @@ const pageData = (results: { data?: RecordPage | null }[]) => results.map((r) =>
 // range of cells (the selected cell stays its corner); the row checkboxes tick rows (Shift+click ticks every row in
 // between) and the header checkbox ticks them all. The summary bar counts what is selected, and right-clicking
 // inside the selection opens the menu for all of its records ("Delete all selected records", useDeleteRows).
+// Lesson 42: a single select cell opens its option list (SelectCellEditor) like a text cell opens its editor, and a
+// click on the selected one opens it too; Backspace / Delete empty the selected cell (measured for a select cell).
 // Decorative until their lessons: expand buttons (50), the cell's fill handle, column menu ⌄ (44), + Add field (40),
 // the pill's "Add…" menu.
 export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
@@ -137,6 +148,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   // When the grid last scrolled to the selection by itself: such a scroll must not close a just-opened editor
   const autoScrolledAt = useRef(0);
   const updateCell = useUpdateCell(tableId);
+  const addChoice = useAddChoice(tableId); // lesson 42: "Add option" in a select cell
   // The record menu: which record, and where the mouse was (null = closed). menuAnchor = the right-clicked cell.
   // selection: set when it was opened inside a selection of several records (their count and row ranges)
   const [menu, setMenu] = useState<{
@@ -151,12 +163,13 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   // Lesson 39. rangeEnd: the far corner of a range of cells (the selected cell is the other corner), null = none.
   // checked: the ticked rows; checkAnchor: the last row ticked by a click, where a Shift+click range starts.
   // dragging: the mouse button went down on a cell and is still down (moving over cells grows a range).
-  // toggleOnClick: the mousedown was on an already selected checkbox cell, so the click that follows ticks it.
+  // onSameClick: the mousedown was on an already selected checkbox cell (the click that follows ticks it) or select
+  // cell (lesson 42: the click opens its list).
   const [rangeEnd, setRangeEnd] = useState<CellPos | null>(null);
   const [checked, setChecked] = useState<Checked>(NONE_CHECKED);
   const checkAnchor = useRef<number | null>(null);
   const dragging = useRef(false);
-  const toggleOnClick = useRef(false);
+  const onSameClick = useRef<'toggle' | 'edit' | null>(null);
   // Lesson 40: the Add-field popup, open or not, and the + button it hangs from
   const [addingField, setAddingField] = useState(false);
   const addFieldRef = useRef<HTMLButtonElement>(null);
@@ -446,9 +459,10 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   // The mouse button goes down on a cell (lesson 39 moved this from the click to the mousedown, so a drag can start
   // here): selects the cell and starts a drag. Shift = the range grows to this cell instead. Clicking a cell clears
   // the ticked rows (measured). A checkbox cell that was already selected is ticked by the click that follows
-  // (airtable.com: the first click on a checkbox only selects it). Only the left button; never inside the editor.
+  // (airtable.com: the first click on a checkbox only selects it); a select cell opens its list (measured, lesson 42).
+  // Only the left button; never inside the editor.
   function pressCell(index: number, field: FieldSummary, e: React.MouseEvent) {
-    if (e.button !== 0 || (e.target as HTMLElement).closest('.cell-editor')) return;
+    if (e.button !== 0 || (e.target as HTMLElement).closest(EDITOR_PARTS)) return;
     blurEditor();
     setMenu(null); // a click on the right-clicked cell itself closes its menu too
     const pos = { index, fieldId: field.id };
@@ -459,7 +473,9 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     }
     setChecked(NONE_CHECKED);
     const same = cursor?.index === index && cursor.fieldId === field.id;
-    toggleOnClick.current = same && !rangeEnd && field.type === 'checkbox';
+    const once = same && !rangeEnd;
+    onSameClick.current =
+      once && field.type === 'checkbox' ? 'toggle' : once && field.type === 'singleSelect' ? 'edit' : null;
     dragging.current = true;
     if (same) {
       setRangeEnd(null);
@@ -475,9 +491,10 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     else if (cursor?.fieldId) extendTo({ index, fieldId: field.id });
   }
   function clickCell(record: RecordRow, field: FieldSummary) {
-    if (!toggleOnClick.current) return;
-    toggleOnClick.current = false;
-    toggle(record, field.id);
+    const action = onSameClick.current;
+    onSameClick.current = null;
+    if (action === 'toggle') toggle(record, field.id);
+    if (action === 'edit' && cursor) edit(cursor.index, field, '');
   }
 
   // Right-click: the cell is selected and the record menu opens at the mouse, instead of the browser's own menu.
@@ -485,7 +502,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   // Lesson 39: inside a range over 2+ rows → the menu for those records, the range stays (measured); on a ticked
   // row while 2+ are ticked → the menu for the ticked records, no selected cell (measured).
   function openMenu(index: number, record: RecordRow, field: FieldSummary, e: React.MouseEvent<HTMLElement>) {
-    if ((e.target as HTMLElement).closest('.cell-editor')) return;
+    if ((e.target as HTMLElement).closest(EDITOR_PARTS)) return;
     e.preventDefault();
     menuAnchor.current = e.currentTarget;
     const at = { recordId: record.id, left: e.clientX, top: e.clientY };
@@ -517,7 +534,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     addRecord.mutate(undefined, {
       onSuccess: ({ total }) => {
         moveTo({ index: total - 1, fieldId: pos.fieldId });
-        if (field && TEXT_EDITABLE.has(field.type)) setEditing({ startText: '' });
+        if (field && opensEditor(field)) setEditing({ startText: '' });
       },
     });
   }
@@ -563,7 +580,21 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     const record = recordAt(cursor.index);
     const field = cursor.fieldId ? fieldsById.get(cursor.fieldId) : undefined;
     if (!record || !field) return; // the left block, or a row still loading
-    if (field.type === 'checkbox') {
+    const printable = e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
+    // Lesson 42: Backspace / Delete empty the cell (measured on a select cell: airtable.com's clearCells; the
+    // other types: ours). AI, user and attachment cells aren't edited here.
+    if ((e.key === 'Backspace' || e.key === 'Delete') && (opensEditor(field) || field.type === 'checkbox')) {
+      e.preventDefault();
+      if (record.cells[field.id] != null) updateCell.mutate({ recordId: record.id, fieldId: field.id, value: null });
+      return;
+    }
+    if (field.type === 'singleSelect') {
+      // Enter opens the list; a typed letter opens it with that letter as the search (ours)
+      if (e.key === 'Enter' || printable) {
+        e.preventDefault();
+        edit(cursor.index, field, e.key === 'Enter' ? '' : e.key);
+      }
+    } else if (field.type === 'checkbox') {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         toggle(record, field.id);
@@ -573,7 +604,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
       if (e.key === 'Enter') {
         e.preventDefault();
         edit(cursor.index, field, text);
-      } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      } else if (printable) {
         // A printable key: the edit starts with it ADDED to the cell's text, as on airtable.com (measured).
         // A number field ignores keys that can't be part of a number.
         e.preventDefault();
@@ -698,6 +729,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
                     onEdit={edit}
                     onMenu={openMenu}
                     onSave={(field, value) => updateCell.mutate({ recordId: row.id, fieldId: field.id, value })}
+                    onAddChoice={(field, name) => addChoice.mutate({ recordId: row.id, fieldId: field.id, name })}
                     onCloseEditor={closeEditor}
                   />
                 ) : (
@@ -807,6 +839,7 @@ function GridRow({
   onEdit,
   onMenu,
   onSave,
+  onAddChoice,
   onCloseEditor,
 }: {
   row: Row<RecordRow>;
@@ -827,6 +860,7 @@ function GridRow({
   onEdit: (index: number, field: FieldSummary, startText: string) => void;
   onMenu: (index: number, record: RecordRow, field: FieldSummary, e: React.MouseEvent<HTMLElement>) => void;
   onSave: (field: FieldSummary, value: unknown) => void;
+  onAddChoice: (field: FieldSummary, name: string) => void;
   onCloseEditor: (exit: EditorExit) => void;
 }) {
   const actionsSelected = cursorFieldId === null;
@@ -903,11 +937,22 @@ function GridRow({
             onMouseEnter={(e) => onDragOver(index, field, e)}
             onClick={() => onClickCell(row.original, field)}
             onContextMenu={(e) => onMenu(index, row.original, field, e)}
-            onDoubleClick={() => {
+            onDoubleClick={(e) => {
+              if ((e.target as HTMLElement).closest(EDITOR_PARTS)) return; // a double-click in the open list
               if (TEXT_EDITABLE.has(field.type)) onEdit(index, field, cellText(cell.getValue()));
+              if (field.type === 'singleSelect') onEdit(index, field, ''); // lesson 42
             }}
           >
-            {isEditing ? (
+            {isEditing && field.type === 'singleSelect' ? (
+              <SelectCellEditor
+                field={field}
+                value={cell.getValue()}
+                startText={editing.startText}
+                onSave={(value) => onSave(field, value)}
+                onAddChoice={(name) => onAddChoice(field, name)}
+                onClose={() => onCloseEditor(undefined)}
+              />
+            ) : isEditing ? (
               <CellEditor
                 field={field}
                 value={cell.getValue()}

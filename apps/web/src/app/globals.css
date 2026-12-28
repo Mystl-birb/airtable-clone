@@ -8687,7 +8687,6 @@ a.breadcrumb__link:focus {
   padding: 0 10px;
   overflow: hidden;
   border-radius: 9999px;
-  background-color: rgb(233, 233, 233); /* ours: choice colours come with lesson 42 */
   line-height: 20.8px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -11022,4 +11021,421 @@ button.grid__check {
   height: 36px;
   padding: 0 8px;
   opacity: 0.5;
+}
+
+/* ---------- Lesson 42: Checkbox + single select fields ----------
+   Measured on airtable.com (scratchpad base21/): the checkbox form (Style grid, Default box), the single select
+   form (options list, colour palette, Default list) and a select cell's "Find an option" list. The colours are
+   inline (CHOICE_COLORS / checkboxColor in the contract), so these rules hold only sizes and places. */
+
+/* a ticked box's icon: its colour comes inline */
+.checkbox-icon {
+  display: flex;
+  flex: none;
+}
+
+/* Checkbox form. "Style": 11px/18 at .75, 4px over the button */
+.field-options__style-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 11px;
+  line-height: 18px;
+  opacity: 0.75;
+}
+/* the Style button: 53.6 × 32 (padding 4, a clear 2px border, radius 6), white; the icon then a ⌄ 8px after it */
+.field-options__style {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 4px;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background-color: rgb(255, 255, 255);
+}
+.field-options__style:focus-visible {
+  border-color: rgb(22, 110, 225); /* ours */
+  outline: none;
+}
+.field-options__style-chevron {
+  margin-left: 8px;
+}
+/* the Style grid: 7 × 10 cells of 36 × 36 (252 × 360), under the button, radius 3, the high elevation */
+.checkbox-styles {
+  position: fixed;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(7, 36px);
+  grid-auto-rows: 36px;
+  width: 252px;
+  max-height: 360px;
+  overflow: auto;
+  border-radius: 3px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: var(--elev-high);
+}
+.checkbox-styles__cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 3px; /* ours */
+}
+/* ours: hover / keys / the picked one (not captured) */
+.checkbox-styles__cell:hover,
+.checkbox-styles__cell:focus-visible {
+  outline: none;
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.checkbox-styles__cell[aria-checked='true'] {
+  background-color: rgba(0, 0, 0, 0.1);
+}
+/* Default: 8px above and under; its label 11px/16.5 grey, then a 24 × 22 box with the control shadow */
+.field-options__check-default {
+  padding: 8px 0;
+}
+.field-options__check-default .field-options__small {
+  color: rgb(97, 102, 112);
+  line-height: 16.5px;
+  opacity: 1;
+}
+.field-options__check-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  border-radius: 3px; /* ours */
+  background-color: rgb(255, 255, 255);
+  box-shadow: rgba(0, 0, 0, 0.32) 0 0 1px 0, rgba(0, 0, 0, 0.08) 0 0 2px 0, rgba(0, 0, 0, 0.08) 0 1px 3px 0;
+}
+
+/* Single select form. "Options", then a 32px bar: the switch on the left, Alphabetize on the right */
+.select-options {
+  display: flex;
+  flex-direction: column;
+  padding: 0 16px 8px;
+}
+.select-options__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+}
+.select-options__bar .toggle--inline {
+  gap: 12px;
+  height: 26px;
+  margin: 2px 0;
+}
+.select-options__bar .toggle__label {
+  margin-left: 0; /* the gap does it */
+  padding: 4px 0;
+}
+/* Alphabetize: 32 high, padding 0 12, radius 6, 13px/22, its icon 8px before the text */
+.select-options__sort {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  line-height: 22px;
+}
+.select-options__sort:hover {
+  background-color: rgba(0, 0, 0, 0.05); /* ours */
+}
+.select-options__sort .app-icon {
+  margin-right: 8px;
+}
+/* the lines between the parts: 16px in from each side, rgba(0,0,0,.05) */
+.select-options__line {
+  margin: 0 16px;
+  border: 0;
+  border-bottom: 0.667px solid rgba(0, 0, 0, 0.05);
+}
+/* its parts keep their own 16px sides, so the lines can stop 16px in */
+.field-options--select {
+  padding: 0;
+}
+.select-options__list {
+  padding: 8px 16px 0;
+}
+/* one option: 32 high, white, 1px over and 4px under */
+.choice-row {
+  display: flex;
+  align-items: flex-start;
+  height: 32px;
+  margin: 1px 0 4px;
+  background-color: rgb(255, 255, 255);
+}
+/* the handle: 20 × 32 at .25, grab */
+.choice-row__handle {
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: 20px;
+  height: 32px;
+  opacity: 0.25;
+  cursor: grab;
+}
+.choice-row__handle:hover {
+  opacity: 1; /* airtable.com's link-unquiet (ours: the amount) */
+}
+/* the colour token: an 18px round button with a ⌄, in a 20 × 32 box 4px from the name */
+.choice-row__token-wrap {
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: 20px;
+  height: 32px;
+  margin-right: 4px;
+}
+.choice-row__token {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 9999px;
+}
+/* the name: the rest of the row, padding 4, a clear 2px border (blue while typing), radius 6 */
+.choice-row__input {
+  flex: auto;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 32px;
+  padding: 4px;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  outline: none;
+  background-color: rgb(255, 255, 255);
+  text-overflow: ellipsis;
+}
+.choice-row__input:focus {
+  border-color: rgb(22, 110, 225);
+}
+/* × : a 20 × 20 button (radius 6) with a 12px X, centred in the row's last 20px */
+.choice-row__remove {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 6px;
+  padding: 0;
+  border-radius: 6px;
+}
+.choice-row__remove:hover {
+  background-color: rgba(0, 0, 0, 0.05); /* ours */
+}
+/* "Add option": 30 high (padding 4 8 4 20, radius 6), grey; its 22px ⊕ at .75, 8px before the text */
+.select-options__add {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 4px 0 8px;
+  padding: 4px 8px 4px 20px;
+  border-radius: 6px;
+  color: rgb(97, 102, 112);
+  line-height: 18px;
+  text-align: left;
+}
+.select-options__add:hover {
+  background-color: rgba(0, 0, 0, 0.05); /* ours */
+}
+.select-options__add-icon {
+  margin-right: 8px;
+  opacity: 0.75;
+}
+/* Default: 16px over, 8 under; the button is 32 high (padding 6 8, radius 6) with the control shadow, its ⌄ grey */
+.select-options__default {
+  padding: 16px 16px 8px;
+}
+.select-options__default-button {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: rgba(0, 0, 0, 0.32) 0 0 1px 0, rgba(0, 0, 0, 0.08) 0 0 2px 0, rgba(0, 0, 0, 0.08) 0 1px 3px 0;
+  color: rgb(145, 149, 156);
+  line-height: 13px;
+  text-align: left;
+}
+/* open: a 1px blue ring inside and out */
+.select-options__default-button[aria-expanded='true'] {
+  box-shadow: rgb(22, 110, 225) 0 0 0 1px inset, rgb(22, 110, 225) 0 0 0 1px;
+}
+.select-options__default-value {
+  display: flex;
+  flex: auto;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+}
+.select-options__default-value .choice-pill {
+  color: rgb(29, 31, 37); /* the pill keeps the text colour (white comes inline) */
+  line-height: 20.8px;
+}
+.select-options__default-button .app-icon {
+  flex: none;
+  margin-left: 8px;
+}
+
+/* The colour palette: 10 × 4 pills of 56 × 36 (padding 3, radius 3), a 560 × 144 menu, the high elevation */
+.choice-colors {
+  position: fixed;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(10, 56px);
+  width: 560px;
+  margin: 0;
+  padding: 0;
+  border-radius: 3px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: var(--elev-high);
+  list-style: none;
+}
+.choice-colors__item {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 56px;
+  height: 36px;
+  padding: 3px;
+  border-radius: 3px;
+}
+/* ours: hover / keys / the picked colour (not captured) */
+.choice-colors__item:hover,
+.choice-colors__item:focus-visible {
+  outline: none;
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.choice-colors__item[aria-checked='true'] {
+  background-color: rgba(0, 0, 0, 0.1);
+}
+.choice-colors__item .choice-pill {
+  min-width: 22px; /* ours: an option without a name still shows its colour */
+}
+
+/* The "Find an option" list. In the form (Default): 4px under the button and as wide, padding 12, radius 3,
+   airtable.com's medium elevation. In a cell: on the cell's left edge, no padding, a 2px grey ring. */
+.choice-popover {
+  position: fixed;
+  z-index: 1;
+  box-sizing: border-box;
+  padding: 12px;
+  border-radius: 3px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: rgba(0, 0, 0, 0.24) 0 0 1px 0, rgba(0, 0, 0, 0.08) 0 0 2px 0, rgba(0, 0, 0, 0.08) 0 2px 4px 0;
+  color: rgb(29, 31, 37);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: left;
+}
+.choice-popover--cell {
+  z-index: 10000; /* drawn in .app, over the grid (like the field popup) */
+  padding: 0;
+  box-shadow: rgba(0, 0, 0, 0.1) 0 0 0 2px;
+}
+.choice-list {
+  display: flex;
+  flex-direction: column;
+}
+/* the search: 32 high, padding 8 */
+.choice-list__search {
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  padding: 8px;
+  border: 0;
+  border-radius: 2px;
+  outline: none;
+  background: transparent;
+  font: inherit;
+}
+.choice-list__line {
+  margin: 0 0 8px;
+  border: 0;
+  border-top: 0.667px solid rgba(0, 0, 0, 0.1);
+}
+.choice-popover--cell .choice-list__line {
+  margin: 0 8px 8px;
+}
+.choice-list__rows {
+  max-height: 190px; /* measured in a cell: 5 options, then it scrolls (the form's: ours) */
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+/* an option: padding 8, a clear .667 border; shaded (.05) when it's the current one or under the mouse / keys,
+   and with a blue border too while searching. In the form: radius 3; in a cell: 38 high, square. */
+.choice-list__row {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 35.3px; /* the empty "None" row: 18 + 16 + the borders */
+  padding: 8px;
+  overflow: hidden;
+  border: 0.667px solid transparent;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.choice-popover--cell .choice-list__row {
+  height: 38px;
+  border-radius: 0;
+}
+.choice-list__row.is-active {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.choice-list__rows.is-searching .choice-list__row.is-active {
+  border-color: rgb(22, 110, 225);
+}
+/* "Add option: <pill>": the pill 4px from the text */
+.choice-list__add {
+  flex: none;
+  line-height: 18px;
+}
+.choice-list__add + .choice-pill {
+  margin: 0 4px;
+}
+.choice-list__empty {
+  padding: 8px;
+  opacity: 0.5; /* ours */
+}
+
+/* A select cell being edited: the cell's own box (padding 6), its option and a ⌄ 4px after it */
+.select-editor {
+  display: flex;
+  margin: -6px -6px; /* ours: the editor fills the cell over its 4 6 padding */
+}
+.select-editor__value {
+  display: flex;
+  flex: auto;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 30px;
+  padding: 6px;
+  cursor: pointer;
+}
+.select-editor__value .choice-pill {
+  margin: -2px 0;
+}
+.select-editor__chevron {
+  flex: none;
+  margin-left: auto;
+  padding-left: 4px;
+  box-sizing: content-box;
 }

@@ -17,12 +17,61 @@ export const FIELD_TYPES = [
 ] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 
+// Lesson 42: the 40 colours of a select option, in the colour picker's order (measured, scratchpad base21/):
+// 10 hues in 4 shades. Light and medium have dark text; dark and darker have white text, except cyan / teal /
+// yellow dark (too bright for white). [background, white text?]. Python comparison: a dict of tuples.
+export const CHOICE_COLORS = {
+  blue: ['rgb(209, 226, 255)', false],
+  cyan: ['rgb(196, 236, 255)', false],
+  teal: ['rgb(193, 245, 240)', false],
+  green: ['rgb(207, 245, 209)', false],
+  yellow: ['rgb(255, 234, 182)', false],
+  orange: ['rgb(255, 224, 204)', false],
+  red: ['rgb(255, 212, 224)', false],
+  pink: ['rgb(250, 210, 252)', false],
+  purple: ['rgb(224, 218, 253)', false],
+  gray: ['rgb(229, 233, 240)', false],
+  blueMedium: ['rgb(160, 198, 255)', false],
+  cyanMedium: ['rgb(136, 219, 255)', false],
+  tealMedium: ['rgb(116, 235, 225)', false],
+  greenMedium: ['rgb(154, 224, 149)', false],
+  yellowMedium: ['rgb(255, 214, 107)', false],
+  orangeMedium: ['rgb(255, 182, 142)', false],
+  redMedium: ['rgb(255, 166, 193)', false],
+  pinkMedium: ['rgb(247, 151, 239)', false],
+  purpleMedium: ['rgb(191, 174, 252)', false],
+  grayMedium: ['rgb(196, 199, 205)', false],
+  blueDark: ['rgb(22, 110, 225)', true],
+  cyanDark: ['rgb(57, 202, 255)', false],
+  tealDark: ['rgb(1, 221, 213)', false],
+  greenDark: ['rgb(4, 138, 14)', true],
+  yellowDark: ['rgb(255, 186, 5)', false],
+  orangeDark: ['rgb(213, 68, 1)', true],
+  redDark: ['rgb(220, 4, 59)', true],
+  pinkDark: ['rgb(221, 4, 168)', true],
+  purpleDark: ['rgb(124, 55, 239)', true],
+  grayDark: ['rgb(97, 102, 112)', true],
+  blueDarker: ['rgb(13, 82, 172)', true],
+  cyanDarker: ['rgb(15, 104, 162)', true],
+  tealDarker: ['rgb(23, 114, 110)', true],
+  greenDarker: ['rgb(0, 100, 0)', true],
+  yellowDarker: ['rgb(175, 96, 2)', true],
+  orangeDarker: ['rgb(170, 45, 0)', true],
+  redDarker: ['rgb(177, 15, 65)', true],
+  pinkDarker: ['rgb(171, 10, 131)', true],
+  purpleDarker: ['rgb(98, 49, 174)', true],
+  grayDarker: ['rgb(65, 69, 77)', true],
+} as const satisfies Record<string, readonly [string, boolean]>;
+export type ChoiceColor = keyof typeof CHOICE_COLORS;
+export const CHOICE_COLOR_NAMES = Object.keys(CHOICE_COLORS) as [ChoiceColor, ...ChoiceColor[]];
+
 // One choice of a single select. id stays the same when the choice is renamed, so cells store the id.
-// color: Airtable's choice colours are measured in lesson 42; until then any string.
+// Two choices may have the same name (measured: airtable.com allowed two "asdasd").
+export const CHOICE_NAME_MAX = 255; // ours
 const SelectChoice = z.object({
-  id: z.string(),
-  name: z.string().trim().min(1),
-  color: z.string(),
+  id: z.string().min(1).max(40),
+  name: z.string().trim().min(1).max(CHOICE_NAME_MAX),
+  color: z.enum(CHOICE_COLOR_NAMES),
 });
 export type SelectChoice = z.infer<typeof SelectChoice>;
 
@@ -31,6 +80,23 @@ export type SelectChoice = z.infer<typeof SelectChoice>;
 // abbreviation: divide by a thousand / million / billion and add K / M / B (1234567 with K → 1,234.6K).
 export const NUMBER_SEPARATORS = ['local', 'commaPeriod', 'periodComma', 'spaceComma', 'spacePeriod'] as const;
 export const NUMBER_ABBREVIATIONS = ['none', 'thousand', 'million', 'billion'] as const;
+
+// Lesson 42: a checkbox's style = one of 7 icons in one of 10 colours (measured: the Style picker's 7 x 10 grid,
+// in its order). The colour is the hue's dark shade (green = rgb(4, 138, 14), as in the select colours above).
+export const CHECKBOX_ICONS = ['check', 'xCheckbox', 'star', 'heart', 'thumbsUp', 'flag', 'dot'] as const;
+export const CHECKBOX_COLORS = [
+  'green',
+  'teal',
+  'cyan',
+  'blue',
+  'purple',
+  'pink',
+  'red',
+  'orange',
+  'yellow',
+  'gray',
+] as const;
+export const checkboxColor = (color: (typeof CHECKBOX_COLORS)[number]) => CHOICE_COLORS[`${color}Dark`][0];
 
 // 1. OPTIONS per type. Option names follow Airtable's public API (number "precision" 0-8 decimals, date
 // "dateFormat"); their defaults are measured with each type's lesson. Every option has a .default(), so an
@@ -41,7 +107,8 @@ export const fieldOptionsSchemas = {
   singleLineText: z.object({ defaultValue: z.string().max(10_000).optional() }),
   multilineText: z.object({}),
   singleCollaborator: z.object({}),
-  singleSelect: z.object({ choices: z.array(SelectChoice).default([]) }),
+  // Lesson 42: defaultValue = a choice id, the option a NEW record gets (measured: the new row got "asdasd")
+  singleSelect: z.object({ choices: z.array(SelectChoice).max(1000).default([]), defaultValue: z.string().optional() }),
   multipleAttachments: z.object({}),
   aiText: z.object({}),
   // precision 1 = airtable.com's default for a new number field (measured "1 (1.0)"); the rest: lesson 41
@@ -53,7 +120,12 @@ export const fieldOptionsSchemas = {
     allowNegative: z.boolean().default(false),
     defaultValue: z.number().finite().optional(),
   }),
-  checkbox: z.object({}),
+  // Lesson 42: icon + colour (default: a green check, measured); defaultValue true = new records start ticked
+  checkbox: z.object({
+    icon: z.enum(CHECKBOX_ICONS).default('check'),
+    color: z.enum(CHECKBOX_COLORS).default('green'),
+    defaultValue: z.boolean().optional(),
+  }),
   date: z.object({ dateFormat: z.enum(['local', 'friendly', 'us', 'european', 'iso']).default('local') }),
   phoneNumber: z.object({}),
   url: z.object({}),
@@ -128,8 +200,23 @@ export function defaultCells(fields: FieldSummary[]): Record<string, unknown> {
     if ((field.type === 'singleLineText' || field.type === 'number') && field.options.defaultValue !== undefined) {
       cells[field.id] = field.options.defaultValue;
     }
+    // Lesson 42: a ticked default box; a default option that still exists (it may have been removed since)
+    if (field.type === 'checkbox' && field.options.defaultValue) cells[field.id] = true;
+    if (field.type === 'singleSelect') {
+      const id = field.options.defaultValue;
+      if (id && field.options.choices.some((c) => c.id === id)) cells[field.id] = id;
+    }
   }
   return cells;
+}
+
+// Lesson 42: the colour a new option gets: the first colour, in the picker's order, that no option uses yet; when
+// all 40 are taken, round again. Measured: options 1 and 2 got blue and cyan, and a third (next to green and
+// redDark) got blue. An option added from a cell got greenMedium on airtable.com: that rule wasn't seen, so the
+// cell uses this one too (ours).
+export function nextChoiceColor(choices: { color: ChoiceColor }[]): ChoiceColor {
+  const used = new Set(choices.map((c) => c.color));
+  return CHOICE_COLOR_NAMES.find((c) => !used.has(c)) ?? CHOICE_COLOR_NAMES[choices.length % CHOICE_COLOR_NAMES.length];
 }
 
 // Lesson 41: a number as its field shows it (the grid's cells, the form's "Example: 3,456.0"). Measured:

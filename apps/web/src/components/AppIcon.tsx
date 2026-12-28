@@ -38,7 +38,9 @@ export type IconName =
     | 'ArrowDown' | 'Chat'
   // the Add-field popup: field agents and the rest of airtable.com's field types (lesson 40)
   | 'Buildings' | 'ImageGlobe' | 'Image' | 'LightbulbFilament' | 'AiAgent' | 'SquaresFour' | 'Formula' | 'Spiral'
-  | 'Calculator' | 'Lookup' | 'CalendarBlankLightning' | 'UserLightning' | 'Autonumber' | 'Barcode' | 'Cursor';
+  | 'Calculator' | 'Lookup' | 'CalendarBlankLightning' | 'UserLightning' | 'Autonumber' | 'Barcode' | 'Cursor'
+  // checkbox styles and the single select form (lesson 42)
+  | 'XBold' | 'HeartFill' | 'ThumbsUpFill' | 'FlagFill' | 'DotBold' | 'PlusCircle';
 
 export function AppIcon({ name, size = 20, className = '' }: { name: IconName; size?: number; className?: string }) {
   return (
