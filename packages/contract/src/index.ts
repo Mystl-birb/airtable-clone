@@ -384,6 +384,20 @@ export const contract = c.router({
       },
       summary: 'Add fake test rows',
     },
+    // Lesson 34: the "+" row under the last record, or the + of the Add pill: one empty record at the end of the
+    // table. Answers the record and the table's new row count: the new record is the last row (index total - 1).
+    addRecord: {
+      method: 'POST',
+      path: '/tables/:id/records',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({}),
+      responses: {
+        201: z.object({ record: RecordRow, total: z.number().int() }),
+        401: Message,
+        404: Message,
+      },
+      summary: 'Add an empty record at the end of a table',
+    },
     // "+ Add or import" → Start from scratch (lesson 29): a new table at the end of the tab bar, named "Table N"
     // (the first unused number, like airtable.com), with the same 6 fields and 3 empty records as a new base.
     // The path starts at the base because the table does not exist yet: it is created INSIDE that base.

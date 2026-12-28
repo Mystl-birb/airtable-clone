@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useIsMutating, useQueries, useQuery } from '@tanstack/react-query';
 import { createColumnHelper, flexRender, getCoreRowModel, useReactTable, type Row } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -11,7 +11,7 @@ import { Skeleton } from './Skeleton';
 import { FIELD_ICON } from '@/lib/fieldIcons';
 import { ROW_PX, useRowHeight } from '@/lib/rowHeight';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
-import { PAGE_SIZE, generateKey, recordPageQuery } from '@/lib/useRecords';
+import { PAGE_SIZE, generateKey, recordPageQuery, useAddRecord } from '@/lib/useRecords';
 import { useTable } from '@/lib/useTable';
 
 const SKELETON_ROWS = [0, 1, 2]; // ours: 3 grey rows while the first page loads (a new base has 3 records)
@@ -19,6 +19,10 @@ const COLUMN_WIDTH = 180; // airtable.com's default column width (lesson 37 make
 const HEAD_HEIGHT = 32; // the sticky header row: the rows start 32px down inside the scroll box
 const OVERSCAN = 10; // ours: rows drawn above and below the visible ones, so a fast scroll doesn't show gaps
 const SETTLE_MS = 150; // ours: fetch pages only once the scroll position has stayed still this long
+// Kept free under a row scrolled into view from below: the + row (31 + its line) and the 80px under it (ours), so
+// after adding a record the + row stays visible above the Add pill
+const BOTTOM_ROOM = 32 + 80;
+const GHOST_TIP = 'You can also insert a new record anywhere by pressing Shift-Enter'; // airtable.com's tooltip
 
 const column = createColumnHelper<RecordRow>();
 
@@ -35,8 +39,10 @@ const pageData = (results: { data?: RecordPage | null }[]) => results.map((r) =>
 //   and until then those rows show grey skeleton cells. Dragging to the bottom loads only the last page.
 // - TanStack Table: columns and cells, as in lesson 32, for the rows that are drawn.
 // Python comparison: like reading a huge file with seek() + read(n) for the part you look at, not read() at once.
+// Lesson 34: the + row under the last record and the Add pill's + add an empty record at the end (useAddRecord),
+// then the new row is scrolled into view if it isn't already.
 // Decorative until their lessons: checkboxes (39), expand button (50), column menu ⌄ (44), + Add field (40),
-// the + row and the bottom buttons (34).
+// the pill's "Add…" menu.
 export function Grid({ tableId }: { tableId: string }) {
   const { data: table } = useTable(tableId);
   const rowHeight = ROW_PX[useRowHeight()];
@@ -46,6 +52,12 @@ export function Grid({ tableId }: { tableId: string }) {
   const firstPage = useQuery(recordPageQuery(tableId, 0));
   const total = firstPage.data?.total ?? 0;
   const adding = useIsMutating({ mutationKey: generateKey(tableId) }) > 0;
+  const addRecord = useAddRecord(tableId);
+  // The row to bring into view after an add. An object, so adding twice to the same index still counts as new.
+  const [scrollTarget, setScrollTarget] = useState<{ index: number } | null>(null);
+  // The + row's tooltip (fixed, so the scroll box can't cut it off): where it is, or null = hidden
+  const [ghostTip, setGhostTip] = useState<{ left: number; top: number } | null>(null);
+  const ghostLeftRef = useRef<HTMLSpanElement>(null);
 
   const virtualizer = useVirtualizer({
     count: total,
@@ -53,11 +65,32 @@ export function Grid({ tableId }: { tableId: string }) {
     estimateSize: () => rowHeight, // every row has the same height: no measuring needed
     overscan: OVERSCAN,
     scrollMargin: HEAD_HEIGHT,
+    scrollPaddingEnd: BOTTOM_ROOM,
   });
   // A new row height (toolbar) = every row's position changes: drop the old positions
   useEffect(() => {
     virtualizer.measure();
   }, [virtualizer, rowHeight]);
+
+  // After an add: align 'auto' = scroll only if the row isn't already in view (then it lands at the bottom, with
+  // BOTTOM_ROOM under it). Runs after the render that already has the new total, so the virtualizer knows the row.
+  useEffect(() => {
+    if (scrollTarget) virtualizer.scrollToIndex(scrollTarget.index, { align: 'auto' });
+  }, [scrollTarget, virtualizer]);
+
+  function add() {
+    setGhostTip(null);
+    addRecord.mutate(undefined, { onSuccess: ({ total }) => setScrollTarget({ index: total - 1 }) });
+  }
+
+  // airtable.com shows one tooltip per half of the + row: at that half's left edge, 5px under the row
+  // (the right half starts where the frozen part ends). Ours: above the row when there's no room below.
+  function showGhostTip(half: 'left' | 'right') {
+    const r = ghostLeftRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const below = r.bottom + 5;
+    setGhostTip({ left: half === 'left' ? r.left : r.right, top: below + 26 > window.innerHeight ? r.top - 31 : below });
+  }
 
   const items = virtualizer.getVirtualItems(); // the rows to draw now, each with its index and pixel position
   const firstIndex = items.length ? items[0].index : 0;
@@ -137,6 +170,7 @@ export function Grid({ tableId }: { tableId: string }) {
         aria-label="Grid view"
         aria-rowcount={total + 1}
         aria-busy={loading}
+        onScroll={() => setGhostTip(null)}
       >
         <div className="grid__inner">
           <div className="grid__head" role="row" aria-rowindex={1}>
@@ -176,15 +210,20 @@ export function Grid({ tableId }: { tableId: string }) {
               <button
                 type="button"
                 className="grid__ghost"
-                aria-label="Add record"
-                title="You can also insert a new record anywhere by pressing Shift-Enter"
+                aria-label="Insert new record in grid"
+                onClick={add}
+                onMouseLeave={() => setGhostTip(null)}
               >
-                <span className="grid__ghost-left">
+                <span ref={ghostLeftRef} className="grid__ghost-left" onMouseEnter={() => showGhostTip('left')}>
                   <span className="grid__ghost-plus">
                     <AppIcon name="Plus" size={16} />
                   </span>
                 </span>
-                <span className="grid__ghost-right" style={{ width: columnsWidth }} />
+                <span
+                  className="grid__ghost-right"
+                  style={{ width: columnsWidth }}
+                  onMouseEnter={() => showGhostTip('right')}
+                />
               </button>
             </>
           )}
@@ -202,8 +241,13 @@ export function Grid({ tableId }: { tableId: string }) {
               : `${total.toLocaleString('en-US')} ${total === 1 ? 'record' : 'records'}`}
         </span>
       </div>
+      {ghostTip && (
+        <div className="grid__ghost-tip" role="tooltip" style={{ left: ghostTip.left, top: ghostTip.top }}>
+          {GHOST_TIP}
+        </div>
+      )}
       <div className="grid__pill">
-        <button type="button" className="grid__pill-add" aria-label="Add record">
+        <button type="button" className="grid__pill-add" aria-label="Add record" disabled={loading} onClick={add}>
           <AppIcon name="Plus" size={16} />
         </button>
         <button type="button" className="grid__pill-more">
