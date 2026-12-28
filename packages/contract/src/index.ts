@@ -398,6 +398,22 @@ export const contract = c.router({
       },
       summary: 'Add an empty record at the end of a table',
     },
+    // Lesson 35: one cell typed into (or a checkbox ticked) in the grid. value null = the cell is emptied; anything
+    // else must fit the field's type (cellSchema in fields.ts) or the answer is 400 with the reason. Answers the
+    // whole record as the API stores it, so the grid can replace its optimistic copy.
+    updateCell: {
+      method: 'PATCH',
+      path: '/records/:id',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({ fieldId: z.string(), value: z.unknown() }),
+      responses: {
+        200: RecordRow,
+        400: Message,
+        401: Message,
+        404: Message,
+      },
+      summary: 'Change one cell of a record',
+    },
     // "+ Add or import" → Start from scratch (lesson 29): a new table at the end of the tab bar, named "Table N"
     // (the first unused number, like airtable.com), with the same 6 fields and 3 empty records as a new base.
     // The path starts at the base because the table does not exist yet: it is created INSIDE that base.
