@@ -414,6 +414,23 @@ export const contract = c.router({
       },
       summary: 'Change one cell of a record',
     },
+    // Lesson 36: right-click a record → Delete record. A list of ids, like airtable.com's destroyMultipleRows, so
+    // deleting several selected records (lesson 39) uses the same route. Ids that aren't in this table are skipped.
+    // Answers how many were deleted and the table's new row count. POST, not DELETE: a DELETE with a body is
+    // something some proxies drop.
+    deleteRecords: {
+      method: 'POST',
+      path: '/tables/:id/records/delete',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({ recordIds: z.array(z.string()).min(1).max(1000) }),
+      responses: {
+        200: z.object({ deleted: z.number().int(), total: z.number().int() }),
+        401: Message,
+        404: Message,
+      },
+      summary: 'Delete records from a table',
+    },
+    
     // "+ Add or import" → Start from scratch (lesson 29): a new table at the end of the tab bar, named "Table N"
     // (the first unused number, like airtable.com), with the same 6 fields and 3 empty records as a new base.
     // The path starts at the base because the table does not exist yet: it is created INSIDE that base.

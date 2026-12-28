@@ -179,6 +179,31 @@ export class TablesController {
     });
   }
 
+  // POST /api/tables/:id/records/delete (lesson 36): the record menu's Delete record (one id for now, several once
+  // rows can be selected). Gone for good: no trash or undo for records (ours; airtable.com has Ctrl+Z).
+  // tableId in the WHERE: an id from another table (or another user's) is simply not deleted.
+  // The positions of the rows after it are left as they are: the grid orders by position, and a gap changes nothing.
+  // Python comparison: Record.objects.filter(id__in=ids, table_id=t).delete() in Django.
+  @TsRestHandler(contract.tables.deleteRecords)
+  deleteRecords(@Req() req: Request) {
+    return tsRestHandler(contract.tables.deleteRecords, async ({ params, body }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+
+      const table = await this.prisma.table.findFirst({
+        where: this.ownedTable(params.id, user.id),
+        select: { id: true },
+      });
+      if (!table) return { status: 404, body: { message: 'Table not found' } };
+
+      const { count } = await this.prisma.record.deleteMany({
+        where: { tableId: table.id, id: { in: body.recordIds } },
+      });
+      const total = await this.prisma.record.count({ where: { tableId: table.id } });
+      return { status: 200, body: { deleted: count, total } };
+    });
+  }
+
   // PATCH /api/records/:id (lesson 35): one cell. The record must be in one of the user's tables (owner in the
   // WHERE, as everywhere), the field must be in that table, and the value must fit the field's type.
   // The write is ONE statement that merges the key into the jsonb (cells || {fieldId: value}), never "read the

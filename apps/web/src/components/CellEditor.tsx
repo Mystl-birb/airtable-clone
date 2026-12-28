@@ -97,7 +97,12 @@ export function CellEditor({
     setText(next);
   }
 
-  const shared = { ref, value: text, onChange, onKeyDown, onBlur: () => finish(false), spellCheck: false };
+  // A blur because the whole window lost focus (Alt+Tab, another app) is not a click elsewhere: the editor stays
+  // open, as on airtable.com, and the browser gives it the focus back when you return
+  const onBlur = () => {
+    if (document.hasFocus()) finish(false);
+  };
+  const shared = { ref, value: text, onChange, onKeyDown, onBlur, spellCheck: false };
   if (field.type === 'multilineText') {
     return <textarea {...shared} className="cell-editor cell-editor--long" aria-label={field.name} />;
   }

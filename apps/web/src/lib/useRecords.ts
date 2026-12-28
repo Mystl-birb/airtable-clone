@@ -109,6 +109,38 @@ export function useUpdateCell(tableId: string) {
   });
 }
 
+
+// Lesson 36: delete records (the record menu's Delete record). Optimistic too, but only for a moment: every row
+// after a deleted one moves up one place, so every later page changes, and fixing them all by hand isn't worth it.
+// - onMutate: stop page loads in flight (they could bring the record back), take the records out of the cached
+//   pages and lower every page's total, so the row disappears at once;
+// - onSettled (after success OR error): reload the table's pages. The API's answer says which row is where; after an
+//   error the record simply comes back.
+// cancelQueries is safe here (lesson 35 avoided it) because onSettled always loads the pages again afterwards.
+export function useDeleteRecords(tableId: string) {
+  const queryClient = useQueryClient();
+  const recordsKey = ['tables', tableId, 'records'];
+  return useMutation({
+    mutationFn: async (recordIds: string[]) => {
+      const res = await browserApi.tables.deleteRecords({ params: { id: tableId }, body: { recordIds } });
+      if (res.status !== 200) throw new Error('Could not delete the records.');
+      return res.body;
+    },
+    onMutate: async (recordIds) => {
+      await queryClient.cancelQueries({ queryKey: recordsKey });
+      const gone = new Set(recordIds); // Python: a set, so "is this id deleted?" is one quick lookup
+      queryClient.setQueriesData<RecordPage | null>({ queryKey: recordsKey }, (page) =>
+        page && {
+          ...page,
+          total: page.total - recordIds.length,
+          records: page.records.filter((r) => !gone.has(r.id)),
+        },
+      );
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: recordsKey }),
+  });
+}
+
 // The generator's mutation key: the grid watches it (useIsMutating) to say "Adding … records" at the bottom
 export const generateKey = (tableId: string | undefined) => ['tables', tableId, 'generate'] as const;
 
