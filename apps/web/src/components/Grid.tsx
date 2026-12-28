@@ -6,12 +6,13 @@ import { createColumnHelper, flexRender, getCoreRowModel, useReactTable, type Ro
 import { useVirtualizer } from '@tanstack/react-virtual';
 import type { FieldSummary, RecordPage, RecordRow } from '@airtable/contract';
 import { AppIcon } from './AppIcon';
+import { CellEditor, NUMBER_TYPING, TEXT_EDITABLE, cellText } from './CellEditor';
 import { GridCell } from './GridCell';
 import { Skeleton } from './Skeleton';
 import { FIELD_ICON } from '@/lib/fieldIcons';
 import { ROW_PX, useRowHeight } from '@/lib/rowHeight';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
-import { PAGE_SIZE, generateKey, recordPageQuery, useAddRecord } from '@/lib/useRecords';
+import { PAGE_SIZE, generateKey, recordPageQuery, useAddRecord, useUpdateCell } from '@/lib/useRecords';
 import { useTable } from '@/lib/useTable';
 
 const SKELETON_ROWS = [0, 1, 2]; // ours: 3 grey rows while the first page loads (a new base has 3 records)
@@ -25,6 +26,9 @@ const BOTTOM_ROOM = 32 + 80;
 const GHOST_TIP = 'You can also insert a new record anywhere by pressing Shift-Enter'; // airtable.com's tooltip
 
 const column = createColumnHelper<RecordRow>();
+
+// A cell by record id + field id: ids, not row numbers, so it stays the same cell while pages load and rows are added
+type CellRef = { recordId: string; fieldId: string };
 
 // useQueries' `combine`: keep only each page's data. Defined once out here (a stable function), so TanStack Query
 // hands back the SAME array until a page actually changes, and the useMemo below doesn't redo its work every render.
@@ -41,8 +45,11 @@ const pageData = (results: { data?: RecordPage | null }[]) => results.map((r) =>
 // Python comparison: like reading a huge file with seek() + read(n) for the part you look at, not read() at once.
 // Lesson 34: the + row under the last record and the Add pill's + add an empty record at the end (useAddRecord),
 // then the new row is scrolled into view if it isn't already.
-// Decorative until their lessons: checkboxes (39), expand button (50), column menu ⌄ (44), + Add field (40),
-// the pill's "Add…" menu.
+// Lesson 35: a click selects a cell (airtable.com calls it the cursor: a blue ring); double-click, Enter or just
+// typing opens its editor (CellEditor.tsx), and the change is saved at once (useUpdateCell, optimistic). A selected
+// checkbox toggles on a click, Enter or Space.
+// Decorative until their lessons: checkboxes (39), expand buttons (50), the cell's fill handle, column menu ⌄ (44),
+// + Add field (40), the pill's "Add…" menu.
 export function Grid({ tableId }: { tableId: string }) {
   const { data: table } = useTable(tableId);
   const rowHeight = ROW_PX[useRowHeight()];
@@ -58,6 +65,11 @@ export function Grid({ tableId }: { tableId: string }) {
   // The + row's tooltip (fixed, so the scroll box can't cut it off): where it is, or null = hidden
   const [ghostTip, setGhostTip] = useState<{ left: number; top: number } | null>(null);
   const ghostLeftRef = useRef<HTMLSpanElement>(null);
+  // The selected cell, and whether it is being edited (only the selected cell can be). startText = what the editor
+  // starts with: the cell's text, plus the key pressed when typing started the edit.
+  const [cursor, setCursor] = useState<CellRef | null>(null);
+  const [editing, setEditing] = useState<{ startText: string } | null>(null);
+  const updateCell = useUpdateCell(tableId);
 
   const virtualizer = useVirtualizer({
     count: total,
@@ -151,6 +163,54 @@ export function Grid({ tableId }: { tableId: string }) {
   });
   const rowsById = grid.getRowModel().rowsById;
   const primaryId = fields?.find((f) => f.isPrimary)?.id;
+  const fieldsById = useMemo(() => new Map((fields ?? []).map((f) => [f.id, f])), [fields]);
+
+  const toggle = (record: RecordRow, fieldId: string) =>
+    updateCell.mutate({ recordId: record.id, fieldId, value: record.cells[fieldId] === true ? null : true });
+  const edit = (record: RecordRow, field: FieldSummary, startText: string) => {
+    setCursor({ recordId: record.id, fieldId: field.id });
+    setEditing({ startText });
+  };
+  // A click: selects the cell, or toggles a checkbox that was already selected (airtable.com: the first click on a
+  // checkbox only selects it)
+  function select(record: RecordRow, field: FieldSummary) {
+    if (cursor?.recordId === record.id && cursor.fieldId === field.id) {
+      if (field.type === 'checkbox') toggle(record, field.id);
+      return;
+    }
+    setCursor({ recordId: record.id, fieldId: field.id });
+    setEditing(null);
+  }
+
+  // Keys pressed on the selected cell (the editor handles its own keys). e.preventDefault stops the key doing its
+  // usual thing too: Space scrolling the grid, or the typed letter landing in the editor a second time.
+  function onKeyDown(e: React.KeyboardEvent) {
+    if (!cursor || editing || (e.target as HTMLElement).getAttribute('role') !== 'gridcell') return;
+    const record = rowsById[cursor.recordId]?.original;
+    const field = fieldsById.get(cursor.fieldId);
+    if (!record || !field) return;
+    if (e.key === 'Escape') {
+      setCursor(null); // ours: Esc lets go of the cell
+      (e.target as HTMLElement).blur();
+    } else if (field.type === 'checkbox') {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        toggle(record, field.id);
+      }
+    } else if (TEXT_EDITABLE.has(field.type)) {
+      const text = cellText(record.cells[field.id]);
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        edit(record, field, text);
+      } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        // A printable key: the edit starts with it ADDED to the cell's text, as on airtable.com (measured).
+        // A number field ignores keys that can't be part of a number.
+        e.preventDefault();
+        const typed = text + e.key;
+        if (field.type !== 'number' || NUMBER_TYPING.test(typed)) edit(record, field, typed);
+      }
+    }
+  }
   const loading = firstPage.isPending || !table;
   // The + row's right part spans the scrolling columns (all but the frozen primary) + 1 for the last right line,
   // like airtable.com (901 = 5 x 180 + 1)
@@ -170,7 +230,12 @@ export function Grid({ tableId }: { tableId: string }) {
         aria-label="Grid view"
         aria-rowcount={total + 1}
         aria-busy={loading}
-        onScroll={() => setGhostTip(null)}
+        onKeyDown={onKeyDown}
+        onScroll={() => {
+          setGhostTip(null);
+          // ours: a scroll closes (and saves) an open editor, so its row can't scroll away with the edit in it
+          if (editing && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        }}
       >
         <div className="grid__inner">
           <div className="grid__head" role="row" aria-rowindex={1}>
@@ -201,7 +266,20 @@ export function Grid({ tableId }: { tableId: string }) {
                 const record = recordAt(item.index);
                 const row = record && rowsById[record.id];
                 return row ? (
-                  <GridRow key={item.key} row={row} index={item.index} height={rowHeight} primaryId={primaryId} />
+                  <GridRow
+                    key={item.key}
+                    row={row}
+                    index={item.index}
+                    height={rowHeight}
+                    primaryId={primaryId}
+                    fieldsById={fieldsById}
+                    cursorFieldId={cursor?.recordId === row.id ? cursor.fieldId : undefined}
+                    editing={cursor?.recordId === row.id ? editing : null}
+                    onSelect={select}
+                    onEdit={edit}
+                    onSave={(field, value) => updateCell.mutate({ recordId: row.id, fieldId: field.id, value })}
+                    onCloseEditor={() => setEditing(null)}
+                  />
                 ) : (
                   <SkeletonRow key={item.key} index={item.index} height={rowHeight} cells={skeletonCells} />
                 );
@@ -259,17 +337,32 @@ export function Grid({ tableId }: { tableId: string }) {
   );
 }
 
-// One record's row: the left block (grab, number / checkbox on hover, expand) + one cell per column
+// One record's row: the left block (grab, number / checkbox on hover, expand) + one cell per column.
+// cursorFieldId = the selected cell's column, when the selected cell is in this row (editing: it is being edited).
 function GridRow({
   row,
   index,
   height,
   primaryId,
+  fieldsById,
+  cursorFieldId,
+  editing,
+  onSelect,
+  onEdit,
+  onSave,
+  onCloseEditor,
 }: {
   row: Row<RecordRow>;
   index: number;
   height: number;
   primaryId: string | undefined;
+  fieldsById: Map<string, FieldSummary>;
+  cursorFieldId: string | undefined;
+  editing: { startText: string } | null;
+  onSelect: (record: RecordRow, field: FieldSummary) => void;
+  onEdit: (record: RecordRow, field: FieldSummary, startText: string) => void;
+  onSave: (field: FieldSummary, value: unknown) => void;
+  onCloseEditor: () => void;
 }) {
   return (
     <div role="row" aria-rowindex={index + 2} className="grid__row" style={{ height }}>
@@ -287,16 +380,54 @@ function GridRow({
           </button>
         </span>
       </div>
-      {row.getVisibleCells().map((cell) => (
-        <div
-          key={cell.id}
-          role="gridcell"
-          className={cell.column.id === primaryId ? 'grid__td is-primary' : 'grid__td'}
-          style={{ width: cell.column.getSize() }}
-        >
-          {flexRender(cell.column.columnDef.cell, cell.getContext())}
-        </div>
-      ))}
+      {row.getVisibleCells().map((cell) => {
+        const field = fieldsById.get(cell.column.id);
+        if (!field) return null;
+        const isCursor = cell.column.id === cursorFieldId;
+        const isEditing = isCursor && editing !== null;
+        const className = [
+          'grid__td',
+          field.id === primaryId && 'is-primary',
+          isCursor && 'is-cursor',
+          isEditing && 'is-editing',
+        ]
+          .filter(Boolean)
+          .join(' ');
+        return (
+          // tabIndex: -1 = focusable by a click (so it gets the keys), 0 = the selected cell is also reached by Tab
+          <div
+            key={cell.id}
+            role="gridcell"
+            aria-selected={isCursor}
+            tabIndex={isCursor ? 0 : -1}
+            className={className}
+            style={{ width: cell.column.getSize() }}
+            onClick={() => onSelect(row.original, field)}
+            onDoubleClick={() => {
+              if (TEXT_EDITABLE.has(field.type)) onEdit(row.original, field, cellText(cell.getValue()));
+            }}
+          >
+            {isEditing ? (
+              <CellEditor
+                field={field}
+                value={cell.getValue()}
+                startText={editing.startText}
+                onSave={(value) => onSave(field, value)}
+                onClose={onCloseEditor}
+              />
+            ) : (
+              flexRender(cell.column.columnDef.cell, cell.getContext())
+            )}
+            {/* decorative until lesson 50 (expand a long text) and the fill handle's own lesson */}
+            {isCursor && field.type === 'multilineText' && (
+              <button type="button" className="grid-cell__expand" aria-label="Expand cell" tabIndex={-1}>
+                <AppIcon name="ArrowsOutSimple" size={16} />
+              </button>
+            )}
+            {isCursor && !isEditing && <span className="grid-cell__fill" aria-hidden="true" />}
+          </div>
+        );
+      })}
     </div>
   );
 }

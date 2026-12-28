@@ -10147,3 +10147,114 @@ a.breadcrumb__link:focus {
 .grid__pill-add:disabled:hover {
   background-color: rgb(255, 255, 255);
 }
+
+/* ---------- Lesson 35: Edit a cell ----------
+   Measured on airtable.com (base14 capture): the selected cell ("cursor") sits 1px right and 1px up, its borders
+   hidden under a 2px rgb(22,110,225) ring with a 1px radius, white even on row hover; while editing the ring is 1px.
+   Long text editor 179x142 over the rows below, padding 7 27 5 6, 13/19.5. Other editors: 179x30, padding 6 5 6 6,
+   radius 3, 13/18, numbers right-aligned. Expand button (long text) 16x16 at top 7 / right 4, blue icon on white,
+   radius 3. Fill handle 8x8, white, 1px blue border, radius 2, crosshair, at right -5 / bottom -4.
+   From pixels: a selected unchecked checkbox shows a 22x22 box with a 2px rgb(229,229,229) border. Ours: its 4px
+   radius, the 1px ring around the long text editor, no focus outline on cells, the layer order (z-index). */
+.grid__head {
+  z-index: 5; /* above a selected cell (z up to 3) and the long text editor under it */
+}
+.grid__td.is-primary {
+  z-index: 2; /* a selected cell of a scrolling column (z 1) passes under the frozen column */
+}
+.grid__td:focus {
+  outline: none; /* the blue ring shows the selected cell */
+}
+.grid__td.is-cursor,
+.grid__row[role='row']:hover .grid__td.is-cursor {
+  position: relative;
+  z-index: 1;
+  overflow: visible; /* the fill handle and the long text editor stick out */
+  border-color: transparent;
+  border-radius: 1px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: rgb(22, 110, 225) 0 0 0 2px;
+  transform: translate(1px, -1px);
+}
+.grid__td.is-primary.is-cursor {
+  position: sticky;
+  z-index: 3;
+}
+.grid__td.is-cursor.is-editing {
+  box-shadow: rgb(22, 110, 225) 0 0 0 1px;
+}
+.cell-editor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 100%; /* the cell inside its 1px left border: 179 */
+  height: calc(100% - 1px); /* 30 in a 32 row */
+  margin: 0;
+  padding: 6px 5px 6px 6px;
+  border: none;
+  border-radius: 3px;
+  outline: none;
+  background-color: rgb(255, 255, 255);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  color: rgb(29, 31, 37);
+}
+.cell-editor--number {
+  text-align: right;
+}
+.cell-editor--long {
+  top: 0;
+  height: 142px;
+  padding: 7px 27px 5px 6px;
+  border-radius: 0;
+  line-height: 19.5px;
+  overflow: hidden auto;
+  resize: none;
+  box-shadow: rgb(22, 110, 225) 0 0 0 1px;
+}
+.grid-cell__expand {
+  position: absolute;
+  top: 7px;
+  right: 4px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-right: 1px;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  background-color: rgb(255, 255, 255);
+  color: rgb(22, 110, 225);
+  cursor: pointer;
+}
+.grid-cell__fill {
+  position: absolute;
+  right: -5px;
+  bottom: -5px; /* 4px past the cell's outer edge (its 1px bottom border sits inside) */
+  z-index: 2;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  border: 1px solid rgb(22, 110, 225);
+  border-radius: 2px;
+  background-color: rgb(255, 255, 255);
+  cursor: crosshair;
+}
+.grid-cell__box {
+  display: none;
+}
+.grid__td.is-cursor .grid-cell__box {
+  display: block;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  margin-top: -2px;
+  border: 2px solid rgb(229, 229, 229);
+  border-radius: 4px;
+}

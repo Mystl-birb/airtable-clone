@@ -1,5 +1,5 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { RecordPage } from '@airtable/contract';
+import type { RecordPage, RecordRow } from '@airtable/contract';
 import { browserApi } from './api';
 
 // Lesson 33: a table's records come in pages of PAGE_SIZE rows (100 = ours; the API allows up to 500).
@@ -55,6 +55,57 @@ export function useAddRecord(tableId: string) {
         void queryClient.invalidateQueries({ queryKey });
       }
     },
+  });
+}
+
+// Lesson 35: one cell typed into, or a checkbox ticked. OPTIMISTIC, unlike adding a row: the cell already shows the
+// new value before the API answers, because the grid has everything it needs (the record id and the value).
+// - onMutate: write the value into whichever cached page holds the record, and remember the old value;
+// - onError: put the old value back (the API said no, or the network failed);
+// - onSuccess: replace the record with the API's copy (its cleanCells version is the truth).
+// No cancelQueries before writing: a page that is loading while you edit would overwrite the new value with the
+// old one, but cancelling it could leave that page stuck as "loading" for rows on screen. Edits come one at a time
+// and pages load in a few ms, so the window is tiny; a reload of that page shows the saved value anyway.
+// Python comparison: try: cache[k] = new; api.save() / except: cache[k] = old.
+type CellChange = { recordId: string; fieldId: string; value: unknown };
+
+function setCell(record: RecordRow, fieldId: string, value: unknown): RecordRow {
+  const cells = { ...record.cells };
+  if (value === null) delete cells[fieldId]; // null = empty: the key is removed, like the API does
+  else cells[fieldId] = value;
+  return { ...record, cells };
+}
+
+export function useUpdateCell(tableId: string) {
+  const queryClient = useQueryClient();
+  const recordsKey = ['tables', tableId, 'records'];
+  // Change the one record (by id) in every cached page that has it; the other pages are returned as they were
+  const patch = (recordId: string, change: (record: RecordRow) => RecordRow) =>
+    queryClient.setQueriesData<RecordPage | null>({ queryKey: recordsKey }, (page) =>
+      page && page.records.some((r) => r.id === recordId)
+        ? { ...page, records: page.records.map((r) => (r.id === recordId ? change(r) : r)) }
+        : page,
+    );
+
+  return useMutation({
+    mutationFn: async ({ recordId, fieldId, value }: CellChange) => {
+      const res = await browserApi.tables.updateCell({ params: { id: recordId }, body: { fieldId, value } });
+      if (res.status !== 200) throw new Error('Could not save the cell.');
+      return res.body;
+    },
+    onMutate: ({ recordId, fieldId, value }) => {
+      let previous: unknown = null;
+      for (const [, page] of queryClient.getQueriesData<RecordPage | null>({ queryKey: recordsKey })) {
+        const record = page?.records.find((r) => r.id === recordId);
+        if (record) previous = record.cells[fieldId] ?? null;
+      }
+      patch(recordId, (r) => setCell(r, fieldId, value));
+      return { previous };
+    },
+    onError: (_error, { recordId, fieldId }, context) => {
+      if (context) patch(recordId, (r) => setCell(r, fieldId, context.previous));
+    },
+    onSuccess: (record) => patch(record.id, () => record),
   });
 }
 

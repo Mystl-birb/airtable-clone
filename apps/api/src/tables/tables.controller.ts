@@ -2,7 +2,7 @@ import { Controller, Req } from '@nestjs/common';
 import { TsRestHandler, tsRestHandler } from '@ts-rest/nest';
 import type { Request } from 'express';
 import { Prisma, type Field } from '@prisma/client';
-import { FieldSummary, cleanCells, contract } from '@airtable/contract';
+import { FieldSummary, cellSchema, cleanCells, contract } from '@airtable/contract';
 import { PrismaService } from '../prisma/prisma.service';
 import { SESSION_COOKIE, SessionService } from '../auth/session.service';
 import { defaultTable } from './default-table';
@@ -70,7 +70,8 @@ export class TablesController {
   // ORDER BY position + OFFSET/LIMIT: Postgres walks the (tableId, position) index and skips `offset` entries, so
   // even the last page of 100k rows took ~15 ms on the local database. Sort by position ALONE: with a second key
   // (position, id) the index no longer gives the order and Postgres sorted all 100k rows instead (~70 ms).
-  // Positions stay unique because only generate (one at a time per table) and table create/duplicate add rows.
+  // Positions stay unique: the two routes that add rows to an existing table (generate, addRecord) take the same
+  // per-table lock before reading MAX(position), and table create/duplicate fill a brand-new table.
   @TsRestHandler(contract.tables.records)
   records(@Req() req: Request) {
     return tsRestHandler(contract.tables.records, async ({ params, query }) => {
@@ -177,6 +178,54 @@ export class TablesController {
       };
     });
   }
+
+  // PATCH /api/records/:id (lesson 35): one cell. The record must be in one of the user's tables (owner in the
+  // WHERE, as everywhere), the field must be in that table, and the value must fit the field's type.
+  // The write is ONE statement that merges the key into the jsonb (cells || {fieldId: value}), never "read the
+  // cells, change one, write them all back": two quick edits to different cells of the same row would otherwise
+  // race, and the second write would put the first cell back. Python comparison: d.update({k: v}) done by Postgres.
+  @TsRestHandler(contract.tables.updateCell)
+  updateCell(@Req() req: Request) {
+    return tsRestHandler(contract.tables.updateCell, async ({ params, body }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+
+      const record = await this.prisma.record.findFirst({
+        where: {
+          id: params.id,
+          table: { deletedAt: null, base: { deletedAt: null, workspace: { ownerId: user.id } } },
+        },
+        select: { id: true, createdAt: true, table: { select: { fields: true } } },
+      });
+      if (!record) return { status: 404, body: { message: 'Record not found' } };
+      const fields = record.table.fields.map(toFieldSummary);
+      const field = fields.find((f) => f.id === body.fieldId);
+      if (!field) return { status: 404, body: { message: 'Field not found' } };
+      if (field.type === 'aiText') return { status: 400, body: { message: 'This field is filled in by AI.' } };
+
+      let sql: Prisma.Sql;
+      if (body.value === null) {
+        sql = Prisma.sql`cells - ${field.id}::text`; // jsonb minus a key = that cell emptied
+      } else {
+        const parsed = cellSchema(field).safeParse(body.value);
+        if (!parsed.success) {
+          return { status: 400, body: { message: parsed.error.issues[0]?.message ?? 'Not a valid value' } };
+        }
+        sql = Prisma.sql`cells || jsonb_build_object(${field.id}::text, ${JSON.stringify(parsed.data)}::jsonb)`;
+      }
+      const [row] = await this.prisma.$queryRaw<{ cells: Prisma.JsonValue }[]>`
+        UPDATE "Record" SET cells = ${sql}, "updatedAt" = now() WHERE id = ${record.id} RETURNING cells`;
+      return {
+        status: 200,
+        body: {
+          id: record.id,
+          cells: cleanCells(fields, toObject(row.cells)),
+          createdAt: record.createdAt.toISOString(),
+        },
+      };
+    });
+  }
+
   // POST /api/bases/:baseId/tables: "+ Add or import" → Start from scratch (lesson 29). The base must be the
   // user's and not in the trash; the new table goes to the end of the tab bar with the first free "Table N" name
   // (Table 1 + Table 2 → "Table 3"; if a table is already called "Table 3", it tries "Table 4"...).
