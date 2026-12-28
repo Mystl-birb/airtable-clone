@@ -141,6 +141,24 @@ export function useDeleteRecords(tableId: string) {
   });
 }
 
+// Lesson 39: "Delete all selected records" (a range of cells over several rows, or ticked rows). The rows are sent
+// by their PLACE in the table (ranges of row numbers), not by record id: "select all" in a 100k table covers rows
+// whose pages never loaded, so their ids aren't known here. Not optimistic: the API deletes them in one statement
+// (about 1 s for 100k rows), then every page of the table loads again with the new total.
+export type RowRange = { from: number; to: number };
+
+export function useDeleteRows(tableId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (ranges: RowRange[]) => {
+      const res = await browserApi.tables.deleteRows({ params: { id: tableId }, body: { ranges } });
+      if (res.status !== 200) throw new Error('Could not delete the records.');
+      return res.body;
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['tables', tableId, 'records'] }),
+  });
+}
+
 // The generator's mutation key: the grid watches it (useIsMutating) to say "Adding … records" at the bottom
 export const generateKey = (tableId: string | undefined) => ['tables', tableId, 'generate'] as const;
 

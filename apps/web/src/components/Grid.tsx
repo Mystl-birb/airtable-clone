@@ -34,7 +34,9 @@ import {
   recordPageQuery,
   useAddRecord,
   useDeleteRecords,
+  useDeleteRows,
   useUpdateCell,
+  type RowRange,
 } from '@/lib/useRecords';
 import { useTable } from '@/lib/useTable';
 
@@ -63,6 +65,23 @@ const column = createColumnHelper<RecordRow>();
 // keyboard can jump to rows whose page hasn't loaded yet (Ctrl+↓ in 100k rows): their record id isn't known.
 type CellPos = { index: number; fieldId: string | null };
 
+// The ticked rows (lesson 39). "Select all" in 100k rows must not build a set of 100k numbers, so it is stored the
+// other way round: all = every row is ticked EXCEPT the ones in rows; otherwise only the ones in rows are ticked.
+// Python comparison: a set, plus a flag that flips its meaning (like "everything but these").
+type Checked = { all: boolean; rows: ReadonlySet<number> };
+const NONE_CHECKED: Checked = { all: false, rows: new Set() };
+
+// Sorted row numbers → ranges of neighbours: [1,2,3,7] → [{1-3},{7-7}] (what the delete route takes)
+function toRanges(sorted: number[]): RowRange[] {
+  const out: RowRange[] = [];
+  for (const i of sorted) {
+    const last = out[out.length - 1];
+    if (last && last.to === i - 1) last.to = i;
+    else out.push({ from: i, to: i });
+  }
+  return out;
+}
+
 // useQueries' `combine`: keep only each page's data. Defined once out here (a stable function), so TanStack Query
 // hands back the SAME array until a page actually changes, and the useMemo below doesn't redo its work every render.
 const pageData = (results: { data?: RecordPage | null }[]) => results.map((r) => r.data);
@@ -87,8 +106,12 @@ const pageData = (results: { data?: RecordPage | null }[]) => results.map((r) =>
 // every column after it move while dragging; the end of the drag saves the width for this view (useResizeColumn).
 // Lesson 38: the keyboard moves the selection (arrows, Tab, Ctrl+arrows, Enter / Tab after an edit), the grid scrolls
 // to keep it in view, and Shift+Enter on the last row adds a row below it. All measured on airtable.com.
-// Decorative until their lessons: checkboxes (39), expand buttons (50), the cell's fill handle, column menu ⌄ (44),
-// + Add field (40), the pill's "Add…" menu.
+// Lesson 39: selecting many cells or rows, as on airtable.com: Shift+click, Shift+arrows or a mouse drag select a
+// range of cells (the selected cell stays its corner); the row checkboxes tick rows (Shift+click ticks every row in
+// between) and the header checkbox ticks them all. The summary bar counts what is selected, and right-clicking
+// inside the selection opens the menu for all of its records ("Delete all selected records", useDeleteRows).
+// Decorative until their lessons: expand buttons (50), the cell's fill handle, column menu ⌄ (44), + Add field (40),
+// the pill's "Add…" menu.
 export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   const { data: table } = useTable(tableId);
   const rowHeight = ROW_PX[useRowHeight()];
@@ -114,9 +137,25 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   const autoScrolledAt = useRef(0);
   const updateCell = useUpdateCell(tableId);
   // The record menu: which record, and where the mouse was (null = closed). menuAnchor = the right-clicked cell.
-  const [menu, setMenu] = useState<{ recordId: string; left: number; top: number } | null>(null);
+  // selection: set when it was opened inside a selection of several records (their count and row ranges)
+  const [menu, setMenu] = useState<{
+    recordId: string;
+    left: number;
+    top: number;
+    selection: { count: number; ranges: RowRange[] } | null;
+  } | null>(null);
   const menuAnchor = useRef<HTMLElement | null>(null);
   const deleteRecords = useDeleteRecords(tableId);
+  const deleteRows = useDeleteRows(tableId);
+  // Lesson 39. rangeEnd: the far corner of a range of cells (the selected cell is the other corner), null = none.
+  // checked: the ticked rows; checkAnchor: the last row ticked by a click, where a Shift+click range starts.
+  // dragging: the mouse button went down on a cell and is still down (moving over cells grows a range).
+  // toggleOnClick: the mousedown was on an already selected checkbox cell, so the click that follows ticks it.
+  const [rangeEnd, setRangeEnd] = useState<CellPos | null>(null);
+  const [checked, setChecked] = useState<Checked>(NONE_CHECKED);
+  const checkAnchor = useRef<number | null>(null);
+  const dragging = useRef(false);
+  const toggleOnClick = useRef(false);
   // Column widths: the saved ones (per view) with the widths changed on this page on top. `draft` is what
   // TanStack Table changes while a column is dragged; it stays, so the column doesn't jump back while saving.
   const { data: savedWidths } = useColumnWidths(viewId);
@@ -256,9 +295,10 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   const navColumns = useMemo(() => [null, ...(fields ?? []).map((f) => f.id)], [fields]);
   const lastRow = total - 1;
 
-  // Every way of selecting a cell goes through here: the editor closes and the last-row hint goes away
+  // Every way of selecting a cell goes through here: the editor closes, the last-row hint and the range go away
   function moveTo(pos: CellPos | null) {
     setCursor(pos);
+    setRangeEnd(null);
     setEditing(null);
     setLastRowHint(false);
   }
@@ -272,15 +312,105 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     return { ...pos, fieldId: navColumns[next] };
   }
 
+  // Lesson 39: the range of cells as row and column numbers (columns in navColumns' order, so the left block is 0).
+  // Only between real cells: a range never starts at or reaches the left block.
+  const colOf = (pos: CellPos) => navColumns.indexOf(pos.fieldId);
+  const range =
+    cursor && rangeEnd
+      ? {
+          top: Math.min(cursor.index, rangeEnd.index),
+          bottom: Math.max(cursor.index, rangeEnd.index),
+          left: Math.min(colOf(cursor), colOf(rangeEnd)),
+          right: Math.max(colOf(cursor), colOf(rangeEnd)),
+        }
+      : null;
+  const rangeFieldIds = range ? new Set(navColumns.slice(range.left, range.right + 1) as string[]) : null;
+  const inRange = (index: number, fieldId: string) =>
+    !!range && index >= range.top && index <= range.bottom && !!rangeFieldIds?.has(fieldId);
+  // The fill handle: at the range's bottom-right cell (measured), or on the selected cell
+  const fill = range ? { index: range.bottom, fieldId: navColumns[range.right] } : cursor;
+
+  // Ticked rows: is row i ticked, and how many are
+  const isChecked = (index: number) => checked.all !== checked.rows.has(index);
+  const checkedCount = checked.all ? total - checked.rows.size : checked.rows.size;
+  const allChecked = total > 0 && checkedCount === total;
+
+  // Grow (or shrink) the range to pos. Back on the selected cell itself = no range.
+  function extendTo(pos: CellPos) {
+    setRangeEnd(cursor && pos.index === cursor.index && pos.fieldId === cursor.fieldId ? null : pos);
+    setChecked(NONE_CHECKED);
+    setEditing(null);
+    setLastRowHint(false);
+  }
+
+  // An open editor saves when it loses the focus (blur). A mousedown that changes the selection runs BEFORE the
+  // browser moves the focus, and could remove the editor first: then it would never blur, and the edit would be lost.
+  // So it is blurred (and saved) by hand first.
+  function blurEditor() {
+    const active = document.activeElement;
+    if (editing && active instanceof HTMLElement && active.closest('.cell-editor')) active.blur();
+  }
+
+  // A row checkbox clicked: ticks or unticks the row; with Shift, ticks every row from the last clicked one to this
+  // one (measured: Shift+click from row 2 to row 5 ticked 2-5). The selected cell goes away (measured).
+  // The new set is a copy (new Set(...)): React state is never changed in place, or React wouldn't see the change.
+  function checkRow(index: number, shift: boolean) {
+    setMenu(null);
+    moveTo(null);
+    const rows = new Set(checked.rows);
+    // tick (or untick) row i, whichever way the "all" flag points: ticked = (all XOR in rows)
+    const set = (i: number, on: boolean) => (on !== checked.all ? rows.add(i) : rows.delete(i));
+    const anchor = checkAnchor.current;
+    if (shift && anchor !== null && anchor < total) {
+      for (let i = Math.min(anchor, index); i <= Math.max(anchor, index); i++) set(i, true);
+    } else {
+      set(index, !isChecked(index));
+    }
+    checkAnchor.current = index;
+    setChecked({ all: checked.all, rows });
+  }
+  // The header checkbox: all ticked → none (measured); otherwise → all (ours when only some are ticked)
+  function checkAll() {
+    setMenu(null);
+    moveTo(null);
+    checkAnchor.current = null;
+    setChecked(allChecked ? NONE_CHECKED : { all: true, rows: new Set() });
+  }
+  // The ticked rows as ranges for the delete route. "All except some" = the gaps between the exceptions.
+  function checkedRanges(): RowRange[] {
+    const sorted = [...checked.rows].sort((a, b) => a - b);
+    if (!checked.all) return toRanges(sorted);
+    const out: RowRange[] = [];
+    let from = 0;
+    for (const i of sorted) {
+      if (i > from) out.push({ from, to: i - 1 });
+      from = i + 1;
+    }
+    if (from <= lastRow) out.push({ from, to: lastRow });
+    return out;
+  }
+
+  // The mouse button is let go anywhere (even outside the grid): the drag is over
+  useEffect(() => {
+    const up = () => {
+      dragging.current = false;
+    };
+    window.addEventListener('mouseup', up);
+    return () => window.removeEventListener('mouseup', up);
+  }, []);
+
   // After the selection moves: bring it into view. Rows: the virtualizer ('auto' = only if it's not already
   // visible). Columns: by hand, because the frozen Name column covers the left part of the scroll box: a column
   // must end up right of it, or inside the right edge. column.getStart() = the column's x among the columns.
+  // Lesson 39: with a range, its moving corner is the part to keep in view (Shift+arrows). Not during a mouse drag
+  // (ours): scrolling would slide other cells under the mouse, grow the range again and keep scrolling.
+  const seen = rangeEnd ?? cursor;
   useEffect(() => {
-    if (!cursor) return;
+    if (!seen || (rangeEnd && dragging.current)) return; // a plain click still scrolls its cell into view
     autoScrolledAt.current = Date.now();
-    virtualizer.scrollToIndex(cursor.index, { align: 'auto' });
+    virtualizer.scrollToIndex(seen.index, { align: 'auto' });
     const el = scrollRef.current;
-    const column = cursor.fieldId && cursor.fieldId !== primaryId ? grid.getColumn(cursor.fieldId) : undefined;
+    const column = seen.fieldId && seen.fieldId !== primaryId ? grid.getColumn(seen.fieldId) : undefined;
     if (!el || !column) return;
     const frozen = ACTIONS_WIDTH + (primaryId ? grid.getColumn(primaryId)?.getSize() ?? 0 : 0);
     const left = ACTIONS_WIDTH + column.getStart();
@@ -288,7 +418,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     if (left < el.scrollLeft + frozen) el.scrollLeft = left - frozen;
     else if (right > el.scrollLeft + el.clientWidth) el.scrollLeft = right - el.clientWidth;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the selection moves, not on every render
-  }, [cursor?.index, cursor?.fieldId]);
+  }, [seen?.index, seen?.fieldId]);
 
   // The keyboard focus follows the selection: on the selected cell once it is drawn, or on the grid itself while
   // its row is still loading (the keys keep working either way). Never taken from a menu, the toolbar or an input
@@ -309,26 +439,65 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     moveTo({ index, fieldId: field.id });
     setEditing({ startText });
   };
-  // A click: selects the cell, or toggles a checkbox that was already selected (airtable.com: the first click on a
-  // checkbox only selects it)
-  function select(index: number, record: RecordRow, field: FieldSummary) {
+  // The mouse button goes down on a cell (lesson 39 moved this from the click to the mousedown, so a drag can start
+  // here): selects the cell and starts a drag. Shift = the range grows to this cell instead. Clicking a cell clears
+  // the ticked rows (measured). A checkbox cell that was already selected is ticked by the click that follows
+  // (airtable.com: the first click on a checkbox only selects it). Only the left button; never inside the editor.
+  function pressCell(index: number, field: FieldSummary, e: React.MouseEvent) {
+    if (e.button !== 0 || (e.target as HTMLElement).closest('.cell-editor')) return;
+    blurEditor();
     setMenu(null); // a click on the right-clicked cell itself closes its menu too
-    setLastRowHint(false);
-    if (cursor?.index === index && cursor.fieldId === field.id) {
-      if (field.type === 'checkbox') toggle(record, field.id);
+    const pos = { index, fieldId: field.id };
+    if (e.shiftKey && cursor?.fieldId) {
+      e.preventDefault(); // no text selected by the Shift+click
+      extendTo(pos);
       return;
     }
-    moveTo({ index, fieldId: field.id });
+    setChecked(NONE_CHECKED);
+    const same = cursor?.index === index && cursor.fieldId === field.id;
+    toggleOnClick.current = same && !rangeEnd && field.type === 'checkbox';
+    dragging.current = true;
+    if (same) {
+      setRangeEnd(null);
+      setLastRowHint(false);
+    } else {
+      moveTo(pos);
+    }
+  }
+  // The mouse moves onto a cell with the button still down (buttons === 1: only the left one): the range grows to it
+  function dragOver(index: number, field: FieldSummary, e: React.MouseEvent) {
+    if (!dragging.current) return;
+    if (e.buttons !== 1) dragging.current = false; // the button was let go outside the window
+    else if (cursor?.fieldId) extendTo({ index, fieldId: field.id });
+  }
+  function clickCell(record: RecordRow, field: FieldSummary) {
+    if (!toggleOnClick.current) return;
+    toggleOnClick.current = false;
+    toggle(record, field.id);
   }
 
   // Right-click: the cell is selected and the record menu opens at the mouse, instead of the browser's own menu.
   // A right-click inside an open editor keeps the browser's menu (copy / paste).
+  // Lesson 39: inside a range over 2+ rows → the menu for those records, the range stays (measured); on a ticked
+  // row while 2+ are ticked → the menu for the ticked records, no selected cell (measured).
   function openMenu(index: number, record: RecordRow, field: FieldSummary, e: React.MouseEvent<HTMLElement>) {
     if ((e.target as HTMLElement).closest('.cell-editor')) return;
     e.preventDefault();
-    moveTo({ index, fieldId: field.id });
     menuAnchor.current = e.currentTarget;
-    setMenu({ recordId: record.id, left: e.clientX, top: e.clientY });
+    const at = { recordId: record.id, left: e.clientX, top: e.clientY };
+    if (range && inRange(index, field.id)) {
+      const count = range.bottom - range.top + 1;
+      setMenu({ ...at, selection: count > 1 ? { count, ranges: [{ from: range.top, to: range.bottom }] } : null });
+      return;
+    }
+    if (checkedCount > 1 && isChecked(index)) {
+      moveTo(null);
+      setMenu({ ...at, selection: { count: checkedCount, ranges: checkedRanges() } });
+      return;
+    }
+    setChecked(NONE_CHECKED); // ours: like a click on a cell
+    moveTo({ index, fieldId: field.id });
+    setMenu({ ...at, selection: null });
   }
 
   // The editor was closed by Enter / Tab: the selection moves on from the cell that was edited
@@ -357,8 +526,16 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     if (!cursor || editing || (target !== scrollRef.current && !target.hasAttribute('data-cell'))) return;
     const toEdge = e.ctrlKey || e.metaKey; // Ctrl+arrow: to the first / last row or column
     const dir = e.key === 'Tab' ? (e.shiftKey ? 'left' : 'right') : ARROWS[e.key];
-    // (Shift+arrows select a range of cells on airtable.com: lesson 39)
-    if (dir && (e.key === 'Tab' || !e.shiftKey)) {
+    // Lesson 39: Shift+arrows grow the range from its moving corner (Ctrl+Shift: to the edge). Never into the left
+    // block: there it stops at the first column.
+    if (dir && e.key !== 'Tab' && e.shiftKey) {
+      e.preventDefault();
+      if (!cursor.fieldId) return;
+      const next = step(rangeEnd ?? cursor, dir, toEdge);
+      extendTo(next.fieldId === null ? { ...next, fieldId: navColumns[1] } : next);
+      return;
+    }
+    if (dir) {
       e.preventDefault();
       if (dir === 'down' && !toEdge && cursor.index === lastRow) {
         setLastRowHint(cursor.fieldId !== null); // already on the last row: the hint instead of a move
@@ -368,7 +545,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
       return;
     }
     if (e.key === 'Escape') {
-      moveTo(null); // airtable.com: Esc lets go of the cell
+      moveTo(null); // airtable.com: Esc lets go of the cell, and of the range
       return;
     }
     if (e.key === 'Enter' && e.shiftKey) {
@@ -438,9 +615,21 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
         }}
       >
         <div className="grid__inner">
-          <div className="grid__head" role="row" aria-rowindex={1}>
+          <div className={allChecked ? 'grid__head is-all-checked' : 'grid__head'} role="row" aria-rowindex={1}>
             <div className="grid__corner">
-              <span className="grid__check" aria-hidden="true" />
+              {/* lesson 39: ticks every row. aria-checked "mixed" = only some are ticked (ours, like the labels) */}
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={allChecked ? true : checkedCount > 0 ? 'mixed' : false}
+                aria-label={allChecked ? 'Deselect all rows' : 'Select all rows'}
+                className={allChecked ? 'grid__check is-checked' : 'grid__check'}
+                tabIndex={-1}
+                disabled={loading}
+                onClick={checkAll}
+              >
+                {allChecked && <AppIcon name="CheckBold" size={9} />}
+              </button>
             </div>
             {grid.getHeaderGroups()[0].headers.map((header) => (
               <div
@@ -485,7 +674,13 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
                     cursorFieldId={cursor?.index === item.index ? cursor.fieldId : undefined}
                     editing={cursor?.index === item.index ? editing : null}
                     hint={cursor?.index === item.index && lastRowHint}
-                    onSelect={select}
+                    rangeFieldIds={range && item.index >= range.top && item.index <= range.bottom ? rangeFieldIds : null}
+                    fillFieldId={fill?.index === item.index ? fill.fieldId : undefined}
+                    checked={isChecked(item.index)}
+                    onCheck={checkRow}
+                    onPress={pressCell}
+                    onDragOver={dragOver}
+                    onClickCell={clickCell}
                     onEdit={edit}
                     onMenu={openMenu}
                     onSave={(field, value) => updateCell.mutate({ recordId: row.id, fieldId: field.id, value })}
@@ -521,13 +716,18 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
       {/* the frozen part's right edge: one line over the whole height, above the cells that scroll under it */}
       <div className="grid__frozen-edge" aria-hidden="true" />
       <div className="grid__summary">
-        {/* "100,003 records": the thousands comma is ours (not checked on airtable.com); "Adding…" is ours too */}
+        {/* "100,003 records": the thousands comma is ours (not checked on airtable.com); "Adding…" is ours too.
+            Lesson 39 (measured): "4 records selected" while rows are ticked, "6 cells selected" for a range. */}
         <span className="grid__count" aria-live="polite">
           {adding
             ? 'Adding records…'
             : loading
               ? ''
-              : `${total.toLocaleString('en-US')} ${total === 1 ? 'record' : 'records'}`}
+              : checkedCount > 0
+                ? `${checkedCount.toLocaleString('en-US')} ${checkedCount === 1 ? 'record' : 'records'} selected`
+                : range
+                  ? `${((range.bottom - range.top + 1) * (range.right - range.left + 1)).toLocaleString('en-US')} cells selected`
+                  : `${total.toLocaleString('en-US')} ${total === 1 ? 'record' : 'records'}`}
         </span>
       </div>
       {ghostTip && (
@@ -539,10 +739,17 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
         <RecordMenu
           at={{ left: menu.left, top: menu.top }}
           anchorRef={menuAnchor}
+          count={menu.selection?.count}
           onClose={() => setMenu(null)}
           onDelete={() => {
             moveTo(null);
-            deleteRecords.mutate([menu.recordId]);
+            if (!menu.selection) {
+              deleteRecords.mutate([menu.recordId]);
+              return;
+            }
+            setChecked(NONE_CHECKED);
+            checkAnchor.current = null;
+            deleteRows.mutate(menu.selection.ranges);
           }}
         />
       )}
@@ -562,6 +769,8 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
 // One record's row: the left block (grab, number / checkbox on hover, expand) + one cell per column.
 // cursorFieldId = the selected cell's column when the selected cell is in this row (null = the left block,
 // undefined = not in this row); editing: it is being edited; hint: the last-row hint shows in it.
+// Lesson 39: rangeFieldIds = the columns of the range when this row is inside it; fillFieldId = the cell with the
+// fill handle; checked = the row is ticked.
 function GridRow({
   row,
   index,
@@ -571,7 +780,13 @@ function GridRow({
   cursorFieldId,
   editing,
   hint,
-  onSelect,
+  rangeFieldIds,
+  fillFieldId,
+  checked,
+  onCheck,
+  onPress,
+  onDragOver,
+  onClickCell,
   onEdit,
   onMenu,
   onSave,
@@ -585,7 +800,13 @@ function GridRow({
   cursorFieldId: string | null | undefined;
   editing: { startText: string } | null;
   hint: boolean;
-  onSelect: (index: number, record: RecordRow, field: FieldSummary) => void;
+  rangeFieldIds: ReadonlySet<string> | null;
+  fillFieldId: string | null | undefined;
+  checked: boolean;
+  onCheck: (index: number, shift: boolean) => void;
+  onPress: (index: number, field: FieldSummary, e: React.MouseEvent) => void;
+  onDragOver: (index: number, field: FieldSummary, e: React.MouseEvent) => void;
+  onClickCell: (record: RecordRow, field: FieldSummary) => void;
   onEdit: (index: number, field: FieldSummary, startText: string) => void;
   onMenu: (index: number, record: RecordRow, field: FieldSummary, e: React.MouseEvent<HTMLElement>) => void;
   onSave: (field: FieldSummary, value: unknown) => void;
@@ -593,7 +814,13 @@ function GridRow({
 }) {
   const actionsSelected = cursorFieldId === null;
   return (
-    <div role="row" aria-rowindex={index + 2} className="grid__row" style={{ height }}>
+    <div
+      role="row"
+      aria-rowindex={index + 2}
+      aria-selected={checked}
+      className={checked ? 'grid__row is-checked' : 'grid__row'}
+      style={{ height }}
+    >
       {/* the left block: selectable by the keyboard (← from the first column), with the same ring as a cell */}
       <div
         role="toolbar"
@@ -608,7 +835,18 @@ function GridRow({
         </span>
         <span className="grid__num">
           <span className="grid__num-text">{index + 1}</span>
-          <span className="grid__check" aria-hidden="true" />
+          {/* lesson 39 (measured): a real checkbox, "Select row N" / "Deselect row N", blue with a white tick */}
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={checked}
+            aria-label={`${checked ? 'Deselect' : 'Select'} row ${index + 1}`}
+            className={checked ? 'grid__check is-checked' : 'grid__check'}
+            tabIndex={-1}
+            onClick={(e) => onCheck(index, e.shiftKey)}
+          >
+            {checked && <AppIcon name="CheckBold" size={9} />}
+          </button>
         </span>
         <span className="grid__expand-box">
           <button type="button" className="grid__expand" aria-label="Expand row">
@@ -621,11 +859,15 @@ function GridRow({
         if (!field) return null;
         const isCursor = cell.column.id === cursorFieldId;
         const isEditing = isCursor && editing !== null;
+        const isInRange = !!rangeFieldIds?.has(field.id);
+        const hasFill = field.id === fillFieldId && !isEditing;
         const className = [
           'grid__td',
           field.id === primaryId && 'is-primary',
           isCursor && 'is-cursor',
           isEditing && 'is-editing',
+          isInRange && 'is-in-range',
+          hasFill && 'has-fill',
         ]
           .filter(Boolean)
           .join(' ');
@@ -634,13 +876,15 @@ function GridRow({
           <div
             key={cell.id}
             role="gridcell"
-            aria-selected={isCursor}
+            aria-selected={isCursor || isInRange}
             tabIndex={isCursor ? 0 : -1}
             className={className}
             style={{ width: cell.column.getSize() }}
             data-cell=""
             data-cursor={isCursor ? '' : undefined}
-            onClick={() => onSelect(index, row.original, field)}
+            onMouseDown={(e) => onPress(index, field, e)}
+            onMouseEnter={(e) => onDragOver(index, field, e)}
+            onClick={() => onClickCell(row.original, field)}
             onContextMenu={(e) => onMenu(index, row.original, field, e)}
             onDoubleClick={() => {
               if (TEXT_EDITABLE.has(field.type)) onEdit(index, field, cellText(cell.getValue()));
@@ -663,7 +907,7 @@ function GridRow({
                 <AppIcon name="ArrowsOutSimple" size={16} />
               </button>
             )}
-            {isCursor && !isEditing && <span className="grid-cell__fill" aria-hidden="true" />}
+            {hasFill && <span className="grid-cell__fill" aria-hidden="true" />}
             {isCursor && !isEditing && hint && <span className="grid-cell__hint">{LAST_ROW_HINT}</span>}
           </div>
         );

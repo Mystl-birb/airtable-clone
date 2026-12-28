@@ -10391,3 +10391,76 @@ a.breadcrumb__link:focus {
 .grid:focus {
   outline: none;
 }
+
+/* ---------- Lesson 39: Selection styles ----------
+   Measured on airtable.com (scratchpad base18/). A range of cells (Shift+click, Shift+arrows, a drag): its cells
+   light blue rgb(241,246,255), the grid lines unchanged; the selected cell keeps its 2px ring, on the same blue;
+   the fill handle moves to the range's bottom-right cell. */
+.grid__row[role='row'] .grid__td.is-in-range,
+.grid__row[role='row']:hover .grid__td.is-in-range,
+.grid__row[role='row']:hover .grid__td.is-cursor.is-in-range:not(.is-primary) {
+  background-color: rgb(241, 246, 255);
+}
+.grid__td.is-primary.is-cursor.is-in-range {
+  background-image: linear-gradient(to right, rgb(241, 246, 255) calc(100% - 3px), transparent calc(100% - 3px));
+}
+/* the cell with the fill handle (a range's corner): the handle sticks out of it. The frozen column's cells are
+   already sticky (positioned), so they keep that. */
+.grid__td.has-fill {
+  overflow: visible;
+}
+.grid__td.has-fill:not(.is-primary) {
+  position: relative;
+  z-index: 1;
+}
+/* ours: dragging over cells (or Shift+clicking) doesn't select their text; the editor's text still can be */
+.grid__row {
+  user-select: none;
+}
+.grid__row .cell-editor {
+  user-select: text;
+}
+
+/* Ticked rows: the left block and every cell light blue, also on hover; the grab and the checkbox stay, the
+   number is hidden. */
+.grid__row[role='row'].is-checked .grid__td,
+.grid__row[role='row'].is-checked .grid__actions,
+.grid__row[role='row'].is-checked:hover .grid__td,
+.grid__row[role='row'].is-checked:hover .grid__actions,
+.grid__row[role='row'].is-checked .grid__actions:hover {
+  background-color: rgb(241, 246, 255);
+}
+.grid__row.is-checked .grid__grab {
+  visibility: visible;
+}
+.grid__row.is-checked .grid__num-text {
+  visibility: hidden;
+}
+.grid__row.is-checked .grid__num .grid__check {
+  display: block;
+}
+/* The checkboxes are buttons now: no button padding; the tick (CheckBold 9x9) 3.5px from the box's top and left (centred).
+   Ticked: blue rgb(22,110,225), no border, a white tick. The header's ticked box keeps its grey border. */
+button.grid__check {
+  padding: 0;
+}
+.grid__check:disabled {
+  cursor: default; /* ours: while the grid is loading */
+}
+.grid__check svg {
+  display: block;
+  margin: 0 auto; /* a button centres it vertically: (14 - 9) / 2 = 2.5 inside the 1px border */
+}
+.grid__check.is-checked {
+  border-color: transparent;
+  background-color: rgb(22, 110, 225);
+  color: rgb(255, 255, 255);
+}
+.grid__corner .grid__check.is-checked {
+  border-color: rgb(145, 149, 156);
+}
+/* every row ticked: the header row light grey-blue */
+.grid__head.is-all-checked .grid__corner,
+.grid__head.is-all-checked .grid__th {
+  background-color: rgb(231, 237, 246);
+}
