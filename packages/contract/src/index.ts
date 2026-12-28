@@ -1,6 +1,6 @@
 import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
-import { FieldSummary } from './fields';
+import { FieldSummary, type FieldType } from './fields';
 
 // Field types, their options and cell values (lesson 27) live in fields.ts; everything there is public too.
 export * from './fields';
@@ -69,6 +69,27 @@ export type RecordPage = z.infer<typeof RecordPage>;
 
 // The test-data generator (lesson 33, ours: airtable.com has no such button): how many fake rows to add at once
 export const GENERATE_MAX = 100_000;
+
+// ---- Lesson 33c: CSV import ("+ Add or import" → CSV file) ----
+// Our own limits (airtable.com's are not visible): the file size, data rows (the tutor's 100k) and columns.
+export const IMPORT_MAX_BYTES = 50 * 1024 * 1024; // 50 MB
+export const IMPORT_MAX_ROWS = 100_000;
+export const IMPORT_MAX_COLUMNS = 200;
+// The field types the API can guess from a CSV column (like airtable.com: true/false → checkbox, numbers → number,
+// 2026-01-05 → date, anything else → long text). satisfies = each one must be a real FieldType.
+export const IMPORT_FIELD_TYPES = ['multilineText', 'number', 'checkbox', 'date'] as const satisfies readonly FieldType[];
+
+// What POST /api/imports answers after the upload: the file's columns with their guessed types, how many data rows
+// it has, and its first rows as text (lesson 33c-2's preview grid). id = the upload, used by imports.createTable.
+// Exported as a VALUE too: the web app checks the upload's answer with it (the upload is not a ts-rest call).
+export const ImportPreview = z.object({
+  id: z.string(),
+  fileName: z.string(),
+  rowCount: z.number().int(),
+  columns: z.array(z.object({ name: z.string(), type: z.enum(IMPORT_FIELD_TYPES) })),
+  rows: z.array(z.array(z.string())),
+});
+export type ImportPreview = z.infer<typeof ImportPreview>;
 
 // The base page (lesson 28): the base itself + its tables for the tab bar, each with its views (lesson 30b).
 const BaseDetail = BaseSummary.extend({ tables: z.array(TableWithViews) });
@@ -460,6 +481,24 @@ export const contract = c.router({
         409: Message, // it is the table's last view
       },
       summary: 'Delete a view',
+    },
+  },
+  imports: {
+    // Lesson 33c. Step 1, the upload itself, is NOT in the contract: POST /api/imports takes the raw CSV file as the
+    // request body (streamed to disk), which ts-rest can't describe. It answers an ImportPreview (above).
+    // Step 2: "Import your file" → Create a new table → Next. The API reads the uploaded file again and adds the
+    // table, its fields and every row. The path starts at the upload: :id is ImportPreview.id.
+    createTable: {
+      method: 'POST',
+      path: '/imports/:id/table',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({ baseId: z.string() }),
+      responses: {
+        201: TableWithViews, // the new table with its "Grid view", like tables.create
+        401: Message,
+        404: Message, // the upload is unknown / expired / someone else's, or the base isn't the user's
+      },
+      summary: 'Turn an uploaded CSV file into a new table',
     },
   },
 });

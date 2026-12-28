@@ -28,7 +28,7 @@ function toFieldSummary(field: Field): FieldSummary {
 // Lesson 30b: create and duplicate answer with the table's views too (the sidebar needs them at once).
 
 // The Prisma select for "a table as the base page shows it": id, name and its views in sidebar order
-const TABLE_WITH_VIEWS = {
+export const TABLE_WITH_VIEWS = {
   id: true,
   name: true,
   views: { orderBy: { position: 'asc' }, select: { id: true, name: true } },

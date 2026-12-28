@@ -27,7 +27,9 @@ export type IconName =
   | 'RowHeightLarge' | 'RowHeightExtraLarge' | 'WrapText' | 'ArrowSquareOut' | 'Lightning' | 'CodeSimple'
   | 'TextAlt' | 'Paragraph' | 'CaretCircleDown' | 'File' | 'ParagraphAi'
   // grid: row expand button, checkbox cells, Add… button (lesson 32)
-  | 'ArrowsOutSimple' | 'CheckBold' | 'MagicWand';
+  | 'ArrowsOutSimple' | 'CheckBold' | 'MagicWand'
+  // CSV import window: its source tabs (lesson 33c)
+  | 'Laptop' | 'GoogleDrive' | 'MicrosoftOnedrive' | 'Box' | 'Dropbox';
   
 
 export function AppIcon({ name, size = 20, className = '' }: { name: IconName; size?: number; className?: string }) {
