@@ -5,15 +5,27 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { parse } from 'csv-parse';
-import { IMPORT_MAX_COLUMNS, IMPORT_MAX_ROWS, type ImportPreview } from '@airtable/contract';
+import { IMPORT_MAX_COLUMNS, IMPORT_MAX_ROWS, type ImportFieldType } from '@airtable/contract';
 
 // Lesson 33c: everything about reading a CSV file, kept apart from the HTTP code (imports.controller.ts).
 
-export type ImportType = ImportPreview['columns'][number]['type'];
-export type ImportColumn = { name: string; type: ImportType; decimals: number };
+// One CSV column after the analysis, in both versions: header line on (the usual) and off (lesson 33c-3's
+// "Use first row as headers" switch: the header line is then one more data row).
+export type ImportColumn = {
+  name: string;
+  header: string;
+  type: ImportFieldType;
+  allowed: ImportFieldType[];
+  decimals: number;
+  headerlessType: ImportFieldType;
+  headerlessAllowed: ImportFieldType[];
+  headerlessDecimals: number;
+};
 
-const PREVIEW_ROWS = 50; // rows sent back for the preview grid (lesson 33c-2); ours
+const PREVIEW_ROWS = 50; // rows sent back for the preview grid; ours
 const MAX_CELL = 100_000; // the long text limit in fields.ts (cellValueSchemas.multilineText)
+const MAX_LINE = 10_000; // single line text and URL
+const MAX_SHORT = 1_000; // phone number / email
 
 /** A problem with the file itself; the controller turns it into an HTTP answer with this status. */
 export class ImportError extends Error {
@@ -40,6 +52,10 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const BOOLEAN = new Set(['true', 'false', 'yes', 'no', 'checked', 'unchecked']);
 const TRUE = new Set(['true', 'yes', 'checked']);
 
+// The types every value fits, so they're always allowed: any text can be kept as text (airtable.com offers phone
+// number / URL / email for any column too)
+const ALWAYS: ImportFieldType[] = ['singleLineText', 'multilineText', 'phoneNumber', 'url', 'email'];
+
 // Guesses one column's type from all its values. It starts by believing "every type is still possible" and crosses
 // types out as values disprove them (one bad value = not a number). Empty cells prove nothing.
 class ColumnGuess {
@@ -61,7 +77,22 @@ class ColumnGuess {
     if (this.date && !isDate(value)) this.date = false;
   }
 
-  get type(): ImportType {
+  /** A copy that can take more values without changing this one (header line off = one more value) */
+  clone() {
+    return Object.assign(new ColumnGuess(), this);
+  }
+
+  // Every type ALL the values fit. An all-empty column "fits" everything, but only text is worth offering for it.
+  get allowed(): ImportFieldType[] {
+    const types = [...ALWAYS];
+    if (!this.seen) return types;
+    if (this.checkbox) types.push('checkbox');
+    if (this.number) types.push('number');
+    if (this.date) types.push('date');
+    return types;
+  }
+
+  get type(): ImportFieldType {
     if (!this.seen) return 'multilineText'; // an all-empty column
     if (this.checkbox) return 'checkbox';
     if (this.number) return 'number';
@@ -77,8 +108,8 @@ function isDate(value: string) {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
 
-/** One CSV value → the cell value for its column's type, or undefined = an empty cell (not stored). */
-export function toCell(type: ImportType, raw: string): unknown {
+/** One CSV value → the cell value for its field's type, or undefined = an empty cell (not stored). */
+export function toCell(type: ImportFieldType, raw: string): unknown {
   const value = raw.trim();
   if (value === '') return undefined;
   switch (type) {
@@ -88,16 +119,23 @@ export function toCell(type: ImportType, raw: string): unknown {
       return TRUE.has(value.toLowerCase()) ? true : undefined; // unchecked = empty, like a new checkbox cell
     case 'date':
       return value;
-    default:
-      return raw.slice(0, MAX_CELL); // text keeps its own spaces and line breaks
+    case 'singleLineText':
+      return raw.trim().replace(/\s*\r?\n\s*/g, ' ').slice(0, MAX_LINE); // one line: line breaks become spaces
+    case 'url':
+      return value.slice(0, MAX_LINE);
+    case 'phoneNumber':
+    case 'email':
+      return value.slice(0, MAX_SHORT);
+    case 'multilineText':
+      return raw.slice(0, MAX_CELL); // long text keeps its own spaces and line breaks
   }
 }
 
-// Header row → field names: trimmed, a blank one becomes "Field 3", and a repeated one gets " 2" (field names in a
-// table must differ). 255 = our name limit.
-function fieldNames(header: string[]): string[] {
+/** Names for the new fields: trimmed, a blank one becomes "Field 3", and a repeated one gets " 2" (field names in a
+ *  table must differ). Used for the header line, and again for the names typed in the preview. 250 = room for " 2". */
+export function fieldNames(names: string[]): string[] {
   const used = new Set<string>();
-  return header.map((raw, i) => {
+  return names.map((raw, i) => {
     const base = raw.trim().slice(0, 250) || `Field ${i + 1}`;
     let name = base;
     for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base} ${n}`;
@@ -106,7 +144,8 @@ function fieldNames(header: string[]): string[] {
   });
 }
 
-/** Reads the whole file once: field names + guessed types, the data row count and the first rows. */
+/** Reads the whole file once: field names, allowed + guessed types (both versions), the data row count and the
+ *  first rows. */
 export async function analyzeCsv(path: string) {
   let header: string[] | null = null;
   let guesses: ColumnGuess[] = [];
@@ -132,12 +171,23 @@ export async function analyzeCsv(path: string) {
   }
   if (!header) throw new ImportError(400, 'This file is empty.');
 
-  const names = fieldNames(header);
-  const columns: ImportColumn[] = guesses.map((guess, i) => ({
-    name: names[i],
-    type: guess.type,
-    decimals: guess.decimals,
-  }));
+  const headerLine = header;
+  const names = fieldNames(headerLine);
+  const columns: ImportColumn[] = guesses.map((guess, i) => {
+    // Header line off: the same column with the header's text as one more value
+    const headerless = guess.clone();
+    headerless.add(headerLine[i] ?? '');
+    return {
+      name: names[i],
+      header: headerLine[i] ?? '',
+      type: guess.type,
+      allowed: guess.allowed,
+      decimals: guess.decimals,
+      headerlessType: headerless.type,
+      headerlessAllowed: headerless.allowed,
+      headerlessDecimals: headerless.decimals,
+    };
+  });
   return { columns, rowCount, rows };
 }
 
@@ -149,11 +199,11 @@ type Upload = {
   expiresAt: number;
 };
 
-const UPLOAD_TTL = 60 * 60 * 1000; // an upload waits 1 hour for "Next" (ours), then its file is deleted
+const UPLOAD_TTL = 60 * 60 * 1000; // an upload waits 1 hour for "Import" (ours), then its file is deleted
 
 // Uploads waiting for step 2, in the API's memory: a Map = a Python dict (upload id → who uploaded it, where the
 // file is, its columns). @Injectable + one provider in TablesModule = ONE store shared by every request.
-// A restart forgets them (the user then uploads again): fine for a file that lives a few seconds.
+// A restart forgets them (the user then uploads again): fine for a file that lives a few minutes.
 @Injectable()
 export class ImportStore {
   private uploads = new Map<string, Upload>();
@@ -171,11 +221,17 @@ export class ImportStore {
     this.uploads.set(id, { ...upload, expiresAt: Date.now() + UPLOAD_TTL });
   }
 
-  /** Takes the upload OUT of the store (so the same upload can't be imported twice), or null if it isn't theirs. */
-  take(id: string, userId: string): Upload | null {
+  /** The upload if it's theirs and still waiting. It STAYS in the store: a refused import can be fixed and sent again. */
+  get(id: string, userId: string): Upload | null {
     const upload = this.uploads.get(id);
     if (!upload || upload.userId !== userId || upload.expiresAt < Date.now()) return null;
-    this.uploads.delete(id);
+    return upload;
+  }
+
+  /** Takes the upload OUT of the store (so the same upload can't be imported twice), or null if it isn't theirs. */
+  take(id: string, userId: string): Upload | null {
+    const upload = this.get(id, userId);
+    if (upload) this.uploads.delete(id);
     return upload;
   }
 

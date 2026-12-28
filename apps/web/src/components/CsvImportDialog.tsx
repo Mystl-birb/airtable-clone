@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import type { TableSummary } from '@airtable/contract';
 import { AppIcon, type IconName } from './AppIcon';
 import { CsvImportTarget } from './CsvImportTarget';
+import { CsvImportPreview, type ImportChoice } from './CsvImportPreview';
 import { useImportCsv, useUploadCsv } from '@/lib/useCsvImport';
 
 // "+ Add or import" → CSV file (lesson 33c; measured on airtable.com, scratchpad base11/). The steps:
@@ -29,11 +30,13 @@ const SOURCES: { label: string; icon: IconName }[] = [
 
 export function CsvImportDialog({
   baseId,
+  baseName,
   tables,
   onClose,
   onImported,
 }: {
   baseId: string;
+  baseName: string;
   tables: TableSummary[];
   onClose: () => void;
   onImported: (tableId: string) => void;
@@ -41,6 +44,7 @@ export function CsvImportDialog({
   const [file, setFile] = useState<File | null>(null);
   const [percent, setPercent] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [previewing, setPreviewing] = useState(false); // Next was pressed on "Import your file"
   const abortRef = useRef<AbortController | null>(null); // the running upload's stop button
   const upload = useUploadCsv();
   const importCsv = useImportCsv(baseId);
@@ -80,21 +84,25 @@ export function CsvImportDialog({
     upload.reset();
   }
 
-  function next() {
+  function startImport(choice: ImportChoice) {
     if (!upload.data) return;
-    importCsv.mutate(upload.data.id, { onSuccess: (table) => onImported(table.id) });
+    importCsv.mutate({ uploadId: upload.data.id, choice }, { onSuccess: (table) => onImported(table.id) });
   }
 
   if (importCsv.isPending) return <LoadingOverlay text="Importing your data…" />;
-  if (upload.data) {
+  if (upload.data && previewing) {
     return (
-      <CsvImportTarget
-        tables={tables}
+      <CsvImportPreview
+        preview={upload.data}
+        baseName={baseName}
         error={importCsv.error?.message ?? null}
-        onCancel={close}
-        onNext={next}
+        onImport={startImport}
+        onStop={close}
       />
     );
+  }
+  if (upload.data) {
+    return <CsvImportTarget tables={tables} onCancel={close} onNext={() => setPreviewing(true)} />;
   }
   // Every byte is out; the server is still reading the file (step 4)
   if (upload.isPending && percent === 100) return <LoadingOverlay text="Loading your data…" />;

@@ -29,8 +29,11 @@ export type IconName =
   // grid: row expand button, checkbox cells, Add… button (lesson 32)
   | 'ArrowsOutSimple' | 'CheckBold' | 'MagicWand'
   // CSV import window: its source tabs (lesson 33c)
-  | 'Laptop' | 'GoogleDrive' | 'MicrosoftOnedrive' | 'Box' | 'Dropbox';
-  
+  | 'Laptop' | 'GoogleDrive' | 'MicrosoftOnedrive' | 'Box' | 'Dropbox'
+  // the import preview: number / checkbox / date field icons and "All Fields" (lesson 33c-2)
+  | 'HashStraight' | 'CheckSquare' | 'CalendarBlank' | 'Multiselect'
+  // the import preview's type menu (lesson 33c-3)
+  | 'Phone' | 'RichText' | 'Clock' | 'CurrencyDollarSimple' | 'Percent' | 'ArrowRightList';
 
 export function AppIcon({ name, size = 20, className = '' }: { name: IconName; size?: number; className?: string }) {
   return (

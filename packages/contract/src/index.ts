@@ -75,18 +75,35 @@ export const GENERATE_MAX = 100_000;
 export const IMPORT_MAX_BYTES = 50 * 1024 * 1024; // 50 MB
 export const IMPORT_MAX_ROWS = 100_000;
 export const IMPORT_MAX_COLUMNS = 200;
-// The field types the API can guess from a CSV column (like airtable.com: true/false → checkbox, numbers → number,
-// 2026-01-05 → date, anything else → long text). satisfies = each one must be a real FieldType.
-export const IMPORT_FIELD_TYPES = ['multilineText', 'number', 'checkbox', 'date'] as const satisfies readonly FieldType[];
+// The field types a CSV column can be imported as. The API guesses one (like airtable.com: true/false → checkbox,
+// numbers → number, 2026-01-05 → date, anything else → long text); the preview's type menu (lesson 33c-3) can pick
+// any other one the column's values fit. satisfies = each one must be a real FieldType.
+export const IMPORT_FIELD_TYPES = [
+  'singleLineText', 'multilineText', 'checkbox', 'date', 'number', 'phoneNumber', 'url', 'email',
+] as const satisfies readonly FieldType[];
+export type ImportFieldType = (typeof IMPORT_FIELD_TYPES)[number];
+const ImportType = z.enum(IMPORT_FIELD_TYPES);
 
-// What POST /api/imports answers after the upload: the file's columns with their guessed types, how many data rows
-// it has, and its first rows as text (lesson 33c-2's preview grid). id = the upload, used by imports.createTable.
+// What POST /api/imports answers after the upload: the file's columns, how many data rows it has, and its first
+// rows as text (the preview grid). id = the upload, used by imports.createTable. Each column comes in TWO versions,
+// for "Use first row as headers" on and off (Other settings, lesson 33c-3): with it off, the header line is one
+// more data row, which can change what the column's values fit. allowed = every type ALL its values fit (checked
+// over the whole file, not just the preview rows); type = the API's guess among them.
 // Exported as a VALUE too: the web app checks the upload's answer with it (the upload is not a ts-rest call).
 export const ImportPreview = z.object({
   id: z.string(),
   fileName: z.string(),
   rowCount: z.number().int(),
-  columns: z.array(z.object({ name: z.string(), type: z.enum(IMPORT_FIELD_TYPES) })),
+  columns: z.array(
+    z.object({
+      name: z.string(), // from the header line (trimmed, "Field 3" when blank, " 2" when repeated)
+      header: z.string(), // the header line's own text for this column (a data cell when headers are off)
+      type: ImportType,
+      allowed: z.array(ImportType),
+      headerlessType: ImportType,
+      headerlessAllowed: z.array(ImportType),
+    }),
+  ),
   rows: z.array(z.array(z.string())),
 });
 export type ImportPreview = z.infer<typeof ImportPreview>;
@@ -374,9 +391,18 @@ export const contract = c.router({
       method: 'POST',
       path: '/bases/:baseId/tables',
       pathParams: z.object({ baseId: z.string() }),
-      body: z.object({}),
+      // What the preview was set to: header line on/off, and the fields to make, in order (the first = the primary
+      // field). column = the CSV column's index; the columns left out (All Fields) are simply not listed.
+      body: z.object({
+        baseId: z.string(),
+        useHeaderRow: z.boolean(),
+        fields: z
+          .array(z.object({ column: z.number().int().min(0), name: z.string().max(255), type: ImportType }))
+          .min(1, 'Pick at least one field'),
+      }),
       responses: {
-        201: TableWithViews, // with its one "Grid view" (lesson 30b)
+        201: TableWithViews, // the new table with its "Grid view", like tables.create
+        400: Message, // a field the file's values don't fit, a column listed twice, a checkbox as primary
         401: Message,
         404: Message, // no such base, someone else's, or in the trash
       },

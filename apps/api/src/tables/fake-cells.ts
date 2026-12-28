@@ -33,6 +33,12 @@ function fakeValue(field: FieldSummary, start: Prisma.Sql): Prisma.Sql | null {
       return Prisma.sql`random() < 0.5`;
     case 'date':
       return Prisma.sql`(date '2026-01-01' + floor(random() * 365)::int)::text`;
+    case 'phoneNumber':
+      return Prisma.sql`'(415) 555-' || lpad(floor(random() * 10000)::int::text, 4, '0')`;
+    case 'url':
+      return Prisma.sql`'https://example.com/' || (${start} + n + 1)`;
+    case 'email':
+      return Prisma.sql`'person' || (${start} + n + 1) || '@example.com'`;
     case 'singleSelect':
       return field.options.choices.length ? pick(field.options.choices.map((c) => c.id)) : null;
     case 'singleCollaborator':

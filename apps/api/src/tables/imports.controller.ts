@@ -10,7 +10,7 @@ import type { Prisma } from '@prisma/client';
 import { IMPORT_MAX_BYTES, contract, type ImportPreview } from '@airtable/contract';
 import { PrismaService } from '../prisma/prisma.service';
 import { SESSION_COOKIE, SessionService } from '../auth/session.service';
-import { ImportError, ImportStore, analyzeCsv, csvRows, toCell } from './csv-import';
+import { ImportError, ImportStore, analyzeCsv, csvRows, fieldNames, toCell } from './csv-import';
 import { TABLE_WITH_VIEWS } from './tables.controller';
 
 const TOO_BIG = `This file is bigger than ${IMPORT_MAX_BYTES / 1024 / 1024} MB.`;
@@ -51,7 +51,7 @@ export class ImportsController {
         id,
         fileName,
         rowCount: csv.rowCount,
-        columns: csv.columns.map(({ name, type }) => ({ name, type })),
+        columns: csv.columns.map(({ decimals, headerlessDecimals, ...column }) => column), // decimals stay here
         rows: csv.rows,
       };
       return res.status(201).json(body);
@@ -78,8 +78,25 @@ export class ImportsController {
       });
       if (!base) return { status: 404, body: { message: 'Base not found' } };
 
-      const upload = this.store.take(params.id, user.id);
-      if (!upload) return { status: 404, body: { message: 'This upload has expired. Upload the file again.' } };
+      const expired = { status: 404 as const, body: { message: 'This upload has expired. Upload the file again.' } };
+      const waiting = this.store.get(params.id, user.id);
+      if (!waiting) return expired;
+
+      // Check the preview's choices against what the API found in the WHOLE file (the browser only saw 50 rows,
+      // and a request can be hand-made): each column once, a type its values fit, no checkbox as the primary.
+      const seen = new Set<number>();
+      for (const [i, field] of body.fields.entries()) {
+        const column = waiting.columns[field.column];
+        if (!column || seen.has(field.column)) return { status: 400, body: { message: 'Unknown or repeated column.' } };
+        seen.add(field.column);
+        const allowed = body.useHeaderRow ? column.allowed : column.headerlessAllowed;
+        if (!allowed.includes(field.type) || (i === 0 && field.type === 'checkbox')) {
+          return { status: 400, body: { message: `The field "${field.name || column.name}" can't be that type.` } };
+        }
+      }
+      const upload = this.store.take(params.id, user.id); // all good: from here on the upload is used up
+      if (!upload) return expired;
+      const names = fieldNames(body.fields.map((field) => field.name));
 
       // The table is named after the file ("people.csv" → "people"; ours, airtable.com's name was not seen).
       // A name already used in the base gets " 2", " 3"...
@@ -97,15 +114,17 @@ export class ImportsController {
               select: { id: true },
             });
 
-            // One field per column, in file order; the first column is the primary field (like airtable.com)
+            // One field per chosen column, in the preview's order; the first one is the primary field
             const fieldIds: string[] = [];
-            for (const [i, column] of upload.columns.entries()) {
+            for (const [i, chosen] of body.fields.entries()) {
+              const column = upload.columns[chosen.column];
+              const decimals = body.useHeaderRow ? column.decimals : column.headerlessDecimals;
               const field = await tx.field.create({
                 data: {
                   tableId: created.id,
-                  name: column.name,
-                  type: column.type,
-                  options: column.type === 'number' ? { precision: column.decimals } : {},
+                  name: names[i],
+                  type: chosen.type,
+                  options: chosen.type === 'number' ? { precision: decimals } : {},
                   isPrimary: i === 0,
                   position: i,
                 },
@@ -117,15 +136,15 @@ export class ImportsController {
             // The rows: read the file again as a stream, and every 5000 rows send them in ONE statement
             let batch: Record<string, unknown>[] = [];
             let start = 0; // the position of the batch's first row
-            let isHeader = true;
+            let isHeader = body.useHeaderRow; // header line off = the first line is a row like the others
             for await (const record of csvRows(upload.path)) {
               if (isHeader) {
                 isHeader = false;
                 continue;
               }
               const cells: Record<string, unknown> = {};
-              upload.columns.forEach((column, i) => {
-                const value = toCell(column.type, record[i] ?? '');
+              body.fields.forEach((chosen, i) => {
+                const value = toCell(chosen.type, record[chosen.column] ?? '');
                 if (value !== undefined) cells[fieldIds[i]] = value;
               });
               batch.push(cells);

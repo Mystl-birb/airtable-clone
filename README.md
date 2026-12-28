@@ -61,7 +61,7 @@ Every colour, size and hover state is measured from airtable.com with Playwright
 - [x] 30. View sidebar
 - [x] 31. Toolbar
 - [x] 32. Read-only grid (TanStack Table)
-- [ ] 33. Virtualization (TanStack Virtual)
+- [x] 33. Virtualization (TanStack Virtual)
 - [ ] 34. Add a row
 - [ ] 35. Edit a cell
 - [ ] 36. Delete rows

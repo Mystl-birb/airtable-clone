@@ -9391,12 +9391,6 @@ a.breadcrumb__link:focus {
   font-weight: 500;
   color: rgb(29, 31, 37);
 }
-.csv-target__error {
-  margin: 8px 0 0;
-  font-size: 11px;
-  line-height: 16.5px;
-  color: rgb(220, 4, 59); /* ours */
-}
 .csv-target__foot {
   display: flex;
   justify-content: flex-end;
@@ -9494,4 +9488,631 @@ a.breadcrumb__link:focus {
 .csv-target-list__option--new {
   gap: 4px;
   font-weight: 500;
+}
+
+/* ---------- Lesson 33c-2: the import preview + "stop importing?" ----------
+   Measured on airtable.com (scratchpad base11/ w069 + w084, 1440x900). */
+
+/* Shared buttons of these two dialogs: 32 tall, padding 0 12, radius 6, 13px/22. Plain = no background (All Fields,
+   Other settings, the preview's Cancel), hover grey .05; white / blue = the low shadow. Labels sit .5px higher. */
+.csv-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  background-color: transparent;
+  font-size: 13px;
+  line-height: 22px;
+  font-weight: 400;
+  color: rgb(29, 31, 37);
+  white-space: nowrap;
+}
+.csv-btn > span {
+  transform: translateY(-0.5px);
+}
+.csv-btn:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.csv-btn--white,
+.csv-btn--white:hover {
+  background-color: #fff;
+  box-shadow: var(--elev-low);
+}
+.csv-btn--blue,
+.csv-btn--blue:hover {
+  background-color: var(--app-blue);
+  box-shadow: var(--elev-low);
+  font-weight: 500;
+  color: #fff;
+}
+.csv-btn:focus-visible {
+  outline: 2px solid var(--app-blue);
+  outline-offset: 1px; /* ours, like the other import buttons */
+}
+
+/* The preview: as wide as the 32px-padded layer allows (1376 at 1440), radius 6, --elev-high, bounceIn. */
+.csv-preview {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 100%;
+  overflow: auto;
+  border-radius: 6px;
+  background-color: #fff;
+  box-shadow: var(--elev-high);
+  pointer-events: auto;
+  animation: create-dialog-bounce-in 240ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .csv-preview {
+    animation: none;
+  }
+}
+.csv-preview__head {
+  padding: 20px 24px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+}
+.csv-preview__title {
+  margin: 0 0 4px;
+  font-family: 'Inter Display', var(--font-app);
+  font-size: 21px;
+  line-height: 26.25px;
+  font-weight: 575;
+  letter-spacing: -0.16px;
+  color: rgb(29, 31, 37);
+}
+.csv-preview__sub {
+  margin: 0;
+  font-family: 'Inter Display', var(--font-app);
+  font-size: 13px;
+  line-height: 16.25px;
+  font-weight: 400;
+  letter-spacing: -0.16px;
+  color: rgb(29, 31, 37);
+}
+.csv-preview__link {
+  font-weight: 475;
+  color: rgb(29, 31, 37);
+  text-decoration: underline;
+  opacity: 0.75;
+}
+.csv-preview__link:hover {
+  opacity: 1; /* ours: Airtable's "link-unquiet" class, hover not captured */
+}
+.csv-preview__body {
+  padding: 20px 24px;
+}
+
+/* The grid: a light-grey box (border .1, radius 6) with a 400px scroll area; columns 120 wide. Cells draw their LEFT
+   and bottom lines (the scroll area starts 1px left, so the first left line hides under the box border); the last
+   column also draws its right line. */
+.csv-preview__grid {
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 6px;
+  background-color: rgb(246, 248, 252);
+}
+.csv-preview__scroll {
+  position: relative;
+  height: 400px;
+  margin-left: -1px;
+  overflow: auto;
+}
+.csv-preview__table {
+  width: max-content;
+}
+.csv-preview__row {
+  display: flex;
+}
+.csv-preview__row--head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.csv-preview__th,
+.csv-preview__td {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 120px;
+  height: 32px;
+  border-left: 1px solid rgb(221, 225, 227);
+  border-bottom: 1px solid rgb(221, 225, 227);
+  font-size: 13px;
+  line-height: 19.5px;
+  color: rgb(29, 31, 37);
+}
+.csv-preview__th:last-child,
+.csv-preview__td:last-child {
+  border-right: 1px solid rgb(221, 225, 227);
+}
+/* Header cell: grey rgb(244,244,244), padding-top 1, a darker bottom line; type icon 16 at 5/8 (grey 145,149,156),
+   name 13px/16 at 26 (22 from the right, ellipsis), ⌄ = a 26-wide button on the right at opacity .4. */
+.csv-preview__th {
+  padding-top: 1px;
+  border-bottom-color: rgb(209, 209, 209);
+  background-color: rgb(244, 244, 244);
+  cursor: pointer;
+}
+.csv-preview__th:focus-visible {
+  outline: 2px solid var(--app-blue);
+  outline-offset: -2px; /* ours */
+}
+.csv-preview__th-icon {
+  position: absolute;
+  top: 8px;
+  left: 5px;
+  color: rgb(145, 149, 156);
+}
+.csv-preview__th-name {
+  position: absolute;
+  top: 6px;
+  left: 26px;
+  right: 22px;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.csv-preview__th-menu {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  width: 26px;
+  padding: 0 6px 0 4px;
+  box-sizing: border-box;
+  color: rgb(97, 102, 112);
+  opacity: 0.4;
+  transition: opacity 0.085s ease-in;
+}
+/* Data cells: white, padding 6, 13px/19.5 one line with an ellipsis; numbers right-aligned with tabular digits;
+   dates padding 6 8; a checkbox = a green ✓ (rgb(4,138,14) from pixels) 17.6px, centred, padding 4 6 5. */
+.csv-preview__td {
+  overflow: hidden;
+  padding: 6px;
+  background-color: #fff;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: default;
+}
+.csv-preview__td--number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.csv-preview__td--date {
+  padding: 6px 8px;
+}
+.csv-preview__td--checkbox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 6px 5px;
+  color: rgb(4, 138, 14);
+}
+.csv-preview__td--checkbox .app-icon {
+  width: 17.6px;
+  height: 17.6px;
+}
+
+/* Under the grid: All Fields ⌄ on the left, Other settings ⌄ on the right (20px gap above) */
+.csv-preview__tools {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 20px;
+}
+/* Footer: a full-width line (.1) 16px under the tools, then Cancel (8px gap) + Import on the right */
+.csv-preview__foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 16px -24px 0;
+  padding: 20px 24px 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+.csv-preview__error {
+  flex: auto;
+  margin: 0;
+  font-size: 11px;
+  line-height: 16.5px;
+  color: rgb(220, 4, 59); /* ours */
+}
+
+/* "Are you sure you want to stop importing?": its own darker layer (.25 over the preview), 400 wide, centred,
+   padding 32, radius 6, --elev-high, no animation seen. Title 22.4px/28 500 (+.224px), text 13px/18, both 16px
+   apart; Cancel (white, 16px gap) + Stop importing (blue). */
+.csv-stop__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1003;
+  background-color: rgba(0, 0, 0, 0.25);
+}
+.csv-stop__layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1004;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.csv-stop {
+  box-sizing: border-box;
+  width: 400px;
+  max-width: 100%;
+  padding: 32px;
+  border-radius: 6px;
+  background-color: #fff;
+  box-shadow: var(--elev-high);
+  pointer-events: auto;
+}
+.csv-stop__title {
+  margin: 0 0 16px;
+  font-size: 22.4px;
+  line-height: 28px;
+  font-weight: 500;
+  letter-spacing: 0.224px;
+  color: rgb(29, 31, 37);
+}
+.csv-stop__text {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 18px;
+  color: rgb(29, 31, 37);
+}
+.csv-stop__foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+}
+
+/* ---------- Lesson 33c-3: the preview's menus (a column's ⌄ type menu, All Fields, Other settings) ----------
+   Measured on airtable.com (scratchpad base12/ w109 + w155 + w236 = type menus, w135 / w137 / w150 = tooltips,
+   w039 = All Fields, w072 = Other settings). */
+
+/* A column's menu: right under its header, left edges lined up. 332 wide (300 + padding 16), radius 6, white with a
+   2px inset line rgba(0,0,0,.05), no drop shadow. 31.3px under the last line: padding 16 + 15.3 that airtable.com fills with a horizontal scrollbar
+   (on Windows: its 304-wide insides overflow the menu). We keep the space, not the scrollbar. */
+.csv-field-menu {
+  position: fixed;
+  z-index: 10004;
+  box-sizing: border-box;
+  width: 332px;
+  padding: 16px 16px 31.3px;
+  border-radius: 6px;
+  box-shadow: rgba(0, 0, 0, 0.05) 0 0 0 2px inset;
+  background-color: #fff;
+  font-size: 13px;
+  line-height: 19.5px;
+  color: rgb(29, 31, 37);
+}
+/* The name: 32 tall, padding 8, a 2px blue border, radius 6, 13px/18; 8px above it, 16px under its wrapper. The
+   wrapper and the types box are 304 wide, 4px wider than the menu's inside (they overhang its right padding). */
+.csv-field-menu__name {
+  width: 304px;
+  margin-bottom: 16px;
+}
+.csv-field-menu__input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  margin-top: 8px;
+  padding: 8px;
+  border: 2px solid rgb(22, 110, 225);
+  border-radius: 6px;
+  outline: none;
+  background-color: #fff;
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  color: rgb(29, 31, 37);
+}
+/* The types box: grey rgb(242,244,248), padding 2, radius 6, fades in over .4s. Search row 38 tall (white .5),
+   its input 26 tall padding 4; then the white list (padding 4, radius 6): 352 tall at most, 266 for the primary. */
+.csv-field-menu__types {
+  display: flex;
+  flex-direction: column;
+  width: 304px;
+  padding: 2px;
+  border-radius: 6px;
+  background-color: rgb(242, 244, 248);
+  animation: csv-fade-in 0.4s ease;
+}
+@keyframes csv-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.csv-field-menu__search {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 38px;
+  padding: 0 8px;
+  border-radius: 3px;
+  background-color: rgba(255, 255, 255, 0.5);
+}
+.csv-field-menu__find {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 26px;
+  padding: 4px;
+  border: 0;
+  border-radius: 2px;
+  outline: none;
+  background-color: transparent;
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  color: rgb(29, 31, 37);
+}
+.csv-field-menu__list {
+  flex: none;
+  max-height: 352px;
+  padding: 4px;
+  box-sizing: border-box;
+  overflow: auto;
+  border-radius: 6px;
+  background-color: #fff;
+}
+.csv-field-menu__list--primary {
+  max-height: 266px;
+}
+/* airtable.com's light scrollbar (types list, All Fields list): a 12px clear track, a grey rgb(166,166,166) thumb
+   8px wide (2px in from the edges, from pixels), no arrows */
+.csv-field-menu__list::-webkit-scrollbar,
+.csv-fields-menu__list::-webkit-scrollbar {
+  width: 12px;
+  background-color: transparent;
+}
+.csv-field-menu__list::-webkit-scrollbar-thumb,
+.csv-fields-menu__list::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 6px; /* ours */
+  background-clip: padding-box;
+  background-color: rgb(166, 166, 166);
+}
+/* A type: padding 8, radius 6 (37.6 tall), icon 16 then 8px, name 14.4px/21.6 500. The current one is grey, the
+   hovered one light blue rgb(196,236,255); the ones the values don't fit are at .5 (and stay grey on hover: ours). */
+.csv-field-menu__option {
+  display: flex;
+  align-items: center;
+  padding: 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.csv-field-menu__option.is-current {
+  background-color: rgb(242, 244, 248);
+}
+.csv-field-menu__option:hover {
+  background-color: rgb(196, 236, 255);
+}
+.csv-field-menu__option.is-disabled {
+  opacity: 0.5;
+  cursor: default; /* ours */
+}
+.csv-field-menu__option.is-disabled:hover {
+  background-color: transparent; /* ours */
+}
+.csv-field-menu__option:focus-visible {
+  outline: 2px solid var(--app-blue); /* ours */
+  outline-offset: -2px;
+}
+.csv-field-menu__label {
+  margin-left: 8px;
+  overflow: hidden;
+  font-size: 14.4px;
+  line-height: 21.6px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Under the box (8px): the primary note (lock 16 at .5 + 8px, then 11px/16.5 500 at .75, its link grey), or
+   "Use as primary field" (13px/19.5 underlined, at .75), or the checkbox note (11px/16.5 at .5 + a ? 8px right: its
+   link is blue but the icon draws dark, from pixels) */
+.csv-field-menu__note {
+  display: flex;
+  align-items: center;
+  margin-top: 8px;
+}
+.csv-field-menu__note > .app-icon {
+  margin-right: 8px;
+  opacity: 0.5;
+}
+.csv-field-menu__note p {
+  flex: auto;
+  margin: 0;
+  font-size: 11px;
+  line-height: 16.5px;
+  font-weight: 500;
+  opacity: 0.75;
+}
+.csv-field-menu__note a {
+  color: rgb(97, 102, 112);
+}
+.csv-field-menu__primary {
+  display: flex;
+  align-items: center;
+  margin-top: 8px;
+  opacity: 0.75;
+}
+.csv-field-menu__primary button {
+  flex: none;
+  padding: 0;
+  font-size: 13px;
+  line-height: 19.5px;
+  color: rgb(29, 31, 37);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.csv-field-menu__cant {
+  margin: 8px 0 0;
+  font-size: 11px;
+  line-height: 16.5px;
+  opacity: 0.5;
+}
+/* the ? sits on the text's baseline, which makes the line 19.8 tall */
+.csv-field-menu__cant a {
+  margin-left: 8px;
+  color: inherit;
+}
+
+/* A type's tooltip: 8px right of the menu, centred on the row. Dark rgb(49,53,62), radius 3, padding 8 12 (airtable.com:
+   4 8 + 4 on an inner box), 216 wide at most, fades in over .15s. Title 13px/18 500 white; the text under it 11px/16.5 at .75, 4px down. */
+.csv-field-tip {
+  position: fixed;
+  z-index: 10005;
+  max-width: 216px;
+  padding: 8px 12px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 3px;
+  background-color: rgb(49, 53, 62);
+  font-size: 13px;
+  line-height: 18px;
+  color: #fff;
+  transform: translateY(-50%);
+  pointer-events: none;
+  animation: csv-fade-in 0.15s ease-out;
+}
+.csv-field-tip__title {
+  font-weight: 500;
+}
+.csv-field-tip__desc {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 16.5px;
+  opacity: 0.75;
+}
+
+/* All Fields + Other settings: fixed, as wide as their text, padding 12, radius 6, --elev-high, 13px/18 */
+.csv-menu {
+  position: fixed;
+  z-index: 10004;
+  padding: 12px;
+  overflow: auto;
+  border-radius: 6px;
+  box-shadow: var(--elev-high);
+  background-color: #fff;
+  font-size: 13px;
+  line-height: 18px;
+  color: rgb(29, 31, 37);
+}
+.csv-menu [role='button']:focus-visible,
+.csv-menu [role='option']:focus-visible,
+.csv-menu [role='switch']:focus-visible {
+  outline: 2px solid var(--app-blue); /* ours */
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+/* All Fields: its own row, padding-bottom 8 and a line rgb(204,204,204) (.667px there, 1px here); then the list 8px
+   down: the primary (its tick 4px down and .5, "Primary field" .5 under the name, 8px under it), rows 18 tall 8 apart.
+   The list always keeps a 12px scrollbar track (invisible until it scrolls); that's why the menu is 12px wider. */
+.csv-fields-menu__all {
+  display: flex;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgb(204, 204, 204);
+}
+.csv-fields-menu__list {
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+  overflow-y: scroll;
+}
+
+.csv-fields-menu__list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.csv-fields-menu__row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 8px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.csv-fields-menu__all .csv-fields-menu__row {
+  margin-bottom: 0;
+}
+.csv-fields-menu__primary {
+  display: flex;
+  margin-bottom: 8px;
+}
+.csv-fields-menu__primary > .csv-tick {
+  margin-top: 4px;
+  opacity: 0.5;
+}
+.csv-fields-menu__name {
+  white-space: nowrap;
+}
+.csv-fields-menu__sub {
+  opacity: 0.5;
+}
+/* A tick: 12x12, a 2px border, radius 3, 8px before the text. On = blue with a white ✓ 16 (it hangs over the
+   edges); off = white with a blue border; All Fields off = a grey border rgb(145,149,156). */
+.csv-tick {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  border: 2px solid rgb(22, 110, 225);
+  border-radius: 3px;
+  background-color: #fff;
+  color: #fff;
+}
+.csv-tick.is-on {
+  background-color: rgb(22, 110, 225);
+}
+.csv-tick.is-muted {
+  border-color: rgb(145, 149, 156);
+}
+/* Other settings: rows padding 8 (34 tall); a switch = a pill 12.8x8 with padding 2, 8px before the text, blue on /
+   grey rgb(145,149,156) off, .085s ease-in; its white 4px knob sits at the end when on, at the start when off. */
+.csv-settings-menu__row {
+  display: flex;
+  align-items: center;
+  padding: 8px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.csv-switch {
+  display: flex;
+  flex: none;
+  justify-content: flex-start;
+  box-sizing: border-box;
+  width: 12.8px;
+  height: 8px;
+  margin-right: 8px;
+  padding: 2px;
+  border-radius: 9999px;
+  background-color: rgb(145, 149, 156);
+  transition: 0.085s ease-in;
+}
+.csv-switch.is-on {
+  justify-content: flex-end;
+  background-color: rgb(22, 110, 225);
+}
+.csv-switch__knob {
+  flex: none;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background-color: #fff;
 }
