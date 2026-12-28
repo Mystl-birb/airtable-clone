@@ -9,10 +9,11 @@ import { z } from 'zod';
 // the web app uses the same schemas for its forms. One source of truth, like a pydantic model shared by both sides.
 
 // Airtable's field types, by the names its public API uses. A new base gets the first six (measured on
-// airtable.com, lesson 26); number / checkbox / date are built in lessons 41-43.
+// airtable.com, lesson 26); number / checkbox / date are built in lessons 41-43; phone number / URL / email came
+// with the CSV import (lesson 33c-3: its type menu offers them).
 export const FIELD_TYPES = [
   'singleLineText', 'multilineText', 'singleCollaborator', 'singleSelect', 'multipleAttachments', 'aiText',
-  'number', 'checkbox', 'date',
+  'number', 'checkbox', 'date', 'phoneNumber', 'url', 'email',
 ] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 
@@ -39,6 +40,9 @@ export const fieldOptionsSchemas = {
   number: z.object({ precision: z.number().int().min(0).max(8).default(0) }),
   checkbox: z.object({}),
   date: z.object({ dateFormat: z.enum(['local', 'friendly', 'us', 'european', 'iso']).default('local') }),
+  phoneNumber: z.object({}),
+  url: z.object({}),
+  email: z.object({}),
 } satisfies Record<FieldType, z.ZodTypeAny>; // satisfies = "every type must have an entry" (a missing one won't compile)
 
 // 2. CELL VALUE per type (an empty cell is simply missing / null, so null isn't listed here).
@@ -54,6 +58,10 @@ export const cellValueSchemas = {
   number: z.number().finite(), // finite = no Infinity / NaN (JSON can't even store them)
   checkbox: z.boolean(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-12-24'), // ISO date, no time
+  // Plain text like airtable.com's: it accepts any text in these too (the import offers them for every column)
+  phoneNumber: z.string().max(1_000),
+  url: z.string().max(10_000),
+  email: z.string().max(1_000),
 } satisfies Record<FieldType, z.ZodTypeAny>;
 export type CellValue<T extends FieldType> = z.infer<(typeof cellValueSchemas)[T]>;
 
@@ -80,7 +88,11 @@ export const FieldSummary = z.discriminatedUnion('type', [
   fieldOf('number'),
   fieldOf('checkbox'),
   fieldOf('date'),
+  fieldOf('phoneNumber'),
+  fieldOf('url'),
+  fieldOf('email'),
 ]);
+
 export type FieldSummary = z.infer<typeof FieldSummary>;
 
 // The schema for ONE cell of this field. Usually just the type's schema; a single select also needs the

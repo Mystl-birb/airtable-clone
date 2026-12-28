@@ -12,7 +12,10 @@ export const FIELD_ICON: Record<FieldType, IconName> = {
   singleSelect: 'CaretCircleDown',
   multipleAttachments: 'File',
   aiText: 'ParagraphAi',
-  number: 'TextAlt',
-  checkbox: 'TextAlt',
-  date: 'TextAlt',
+  number: 'HashStraight',
+  checkbox: 'CheckSquare',
+  date: 'CalendarBlank',
+  phoneNumber: 'Phone', // phone number / URL / email: lesson 33c-3's type menu
+  url: 'Link',
+  email: 'EnvelopeSimple',
 };

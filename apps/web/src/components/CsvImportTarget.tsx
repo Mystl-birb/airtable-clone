@@ -11,12 +11,12 @@ import { AppIcon } from './AppIcon';
 // airtable.com's Cancel closes at once (no "are you sure" at this step).
 export function CsvImportTarget({
   tables,
-  error,
+ 
   onCancel,
   onNext,
 }: {
   tables: TableSummary[];
-  error: string | null; // the import failed (e.g. the upload expired)
+  
   onCancel: () => void;
   onNext: () => void;
 }) {
@@ -71,7 +71,7 @@ export function CsvImportTarget({
             </span>
             <AppIcon name="ChevronDown" size={16} />
           </button>
-          {error && <p className="csv-target__error">{error}</p>}
+
 
           <div className="csv-target__foot">
             <button type="button" className="csv-target__cancel" onClick={onCancel}>

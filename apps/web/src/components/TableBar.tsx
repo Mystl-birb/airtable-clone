@@ -276,6 +276,7 @@ export function TableBar({ baseId, base }: { baseId: string; base: BaseDetail | 
       {importing && (
         <CsvImportDialog
           baseId={baseId}
+          baseName={base.name}
           tables={tables}
           onClose={closeImport}
           onImported={(newTableId) => {

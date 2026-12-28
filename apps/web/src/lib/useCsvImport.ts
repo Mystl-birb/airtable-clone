@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ImportPreview, type BaseDetail } from '@airtable/contract';
+import type { ImportChoice } from '@/components/CsvImportPreview';
 import { browserApi } from './api';
 
 // Lesson 33c: "+ Add or import" → CSV file. Two server calls, each a TanStack mutation.
@@ -50,11 +51,12 @@ export function useUploadCsv() {
 export function useImportCsv(baseId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (uploadId: string) => {
-      const res = await browserApi.imports.createTable({ params: { id: uploadId }, body: { baseId } });
+    mutationFn: async ({ uploadId, choice }: { uploadId: string; choice: ImportChoice }) => {
+      const res = await browserApi.imports.createTable({ params: { id: uploadId }, body: { baseId, ...choice } });
       if (res.status === 201) return res.body;
-      // 401 / 404 carry a message (e.g. "This upload has expired..."); any other status has an unknown body
-      throw new Error(res.status === 401 || res.status === 404 ? res.body.message : 'The table could not be imported.');
+      // 400 / 401 / 404 carry a message (e.g. "This upload has expired..."); any other status has an unknown body
+      const known = res.status === 400 || res.status === 401 || res.status === 404;
+      throw new Error(known ? res.body.message : 'The table could not be imported.');
     },
     onSuccess: (table) => {
       queryClient.setQueryData<BaseDetail | null>(['bases', 'detail', baseId], (old) =>

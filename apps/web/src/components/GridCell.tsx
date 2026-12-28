@@ -11,6 +11,9 @@ export function GridCell({ field, value }: { field: FieldSummary; value: unknown
   switch (field.type) {
     case 'singleLineText':
     case 'multilineText':
+    case 'phoneNumber': // shown as plain text until their own lessons (ours)
+    case 'url':
+    case 'email':
       return typeof value === 'string' ? <div className="grid-cell__text">{value}</div> : null;
     case 'aiText':
       if (typeof value === 'string') return <div className="grid-cell__text">{value}</div>;
