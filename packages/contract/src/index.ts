@@ -391,18 +391,9 @@ export const contract = c.router({
       method: 'POST',
       path: '/bases/:baseId/tables',
       pathParams: z.object({ baseId: z.string() }),
-      // What the preview was set to: header line on/off, and the fields to make, in order (the first = the primary
-      // field). column = the CSV column's index; the columns left out (All Fields) are simply not listed.
-      body: z.object({
-        baseId: z.string(),
-        useHeaderRow: z.boolean(),
-        fields: z
-          .array(z.object({ column: z.number().int().min(0), name: z.string().max(255), type: ImportType }))
-          .min(1, 'Pick at least one field'),
-      }),
+      body: z.object({}),
       responses: {
-        201: TableWithViews, // the new table with its "Grid view", like tables.create
-        400: Message, // a field the file's values don't fit, a column listed twice, a checkbox as primary
+        201: TableWithViews, // with its one "Grid view" (lesson 30b)
         401: Message,
         404: Message, // no such base, someone else's, or in the trash
       },
@@ -518,9 +509,18 @@ export const contract = c.router({
       method: 'POST',
       path: '/imports/:id/table',
       pathParams: z.object({ id: z.string() }),
-      body: z.object({ baseId: z.string() }),
+      // What the preview was set to: header line on/off, and the fields to make, in order (the first = the primary
+      // field). column = the CSV column's index; the columns left out (All Fields) are simply not listed.
+      body: z.object({
+        baseId: z.string(),
+        useHeaderRow: z.boolean(),
+        fields: z
+          .array(z.object({ column: z.number().int().min(0), name: z.string().max(255), type: ImportType }))
+          .min(1, 'Pick at least one field'),
+      }),
       responses: {
         201: TableWithViews, // the new table with its "Grid view", like tables.create
+        400: Message, // a field the file's values don't fit, a column listed twice, a checkbox as primary
         401: Message,
         404: Message, // the upload is unknown / expired / someone else's, or the base isn't the user's
       },
