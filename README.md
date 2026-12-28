@@ -68,7 +68,7 @@ Every colour, size and hover state is measured from airtable.com with Playwright
 - [x] 37. Resize columns
 - [x] 38. Keyboard navigation
 - [x] 39. Selection styles
-- [ ] 40. Add-field menu
+- [x] 40. Add-field menu
 - [ ] 41. Text + number fields
 - [ ] 42. Checkbox + single select fields
 - [ ] 43. Date field

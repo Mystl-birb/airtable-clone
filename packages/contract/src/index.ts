@@ -124,6 +124,15 @@ export type BaseDetail = z.infer<typeof BaseDetail>;
 const TableDetail = TableSummary.extend({ baseId: z.string(), fields: z.array(FieldSummary) });
 export type TableDetail = z.infer<typeof TableDetail>;
 
+// Lesson 40: the field types the + popup (Add field) can create: the ones in airtable.com's "Standard fields" list
+// that we have a FieldType for. aiText is left out: only the new-base template makes one.
+export const CREATABLE_FIELD_TYPES = [
+  'singleLineText', 'multilineText', 'multipleAttachments', 'checkbox', 'singleSelect', 'singleCollaborator', 'date',
+  'phoneNumber', 'email', 'url', 'number',
+] as const satisfies readonly FieldType[];
+export type CreatableFieldType = (typeof CREATABLE_FIELD_TYPES)[number];
+export const FIELD_NAME_MAX = 255; // ours: airtable.com's limit is not visible
+
 // Every API route lives here: the API implements it, the web app calls it, both type-checked.
 // Paths have no /api: NestJS adds that (setGlobalPrefix) and the web client uses baseUrl '/api'.
 export const contract = c.router({
@@ -360,6 +369,24 @@ export const contract = c.router({
         404: Message,
       },
       summary: 'One table with its fields',
+    },
+    // Lesson 40: the + at the end of the header row → a new field (column) after the last one.
+    // An empty name is allowed ("Field name (optional)" on airtable.com): the API picks one.
+    addField: {
+      method: 'POST',
+      path: '/tables/:id/fields',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({
+        name: z.string().trim().max(FIELD_NAME_MAX).default(''),
+        type: z.enum(CREATABLE_FIELD_TYPES),
+      }),
+      responses: {
+        201: FieldSummary,
+        400: Message,
+        401: Message,
+        404: Message,
+      },
+      summary: 'Add a field to a table',
     },
     // Its records (rows), in row order. All of them for now; lesson 33 (virtualization) loads them in pages.
     // One page of its records, in row order (lesson 33). Query values arrive as text (?offset=200&limit=100), so

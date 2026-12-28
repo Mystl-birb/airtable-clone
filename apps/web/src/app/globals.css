@@ -10464,3 +10464,304 @@ button.grid__check {
 .grid__head.is-all-checked .grid__th {
   background-color: rgb(231, 237, 246);
 }
+
+/* ---------- Lesson 40: Add-field menu ----------
+   Measured on airtable.com (scratchpad base19/): the + opens a dialog "Create field" 400 wide, radius 6, the
+   elevation-high shadow, white, 13px/18px rgb(29,31,37); it scrolls when the list is taller than the window. */
+/* A flex column, as on airtable.com: margins inside never collapse into each other (the measured gaps add up) */
+.add-field {
+  position: fixed; /* top / left / max-height from the + button (inline style) */
+  display: flex;
+  flex-direction: column;
+  z-index: 10000;
+  box-sizing: border-box;
+  width: 400px;
+  padding: 0 6px 6px;
+  overflow: auto;
+  border-radius: 6px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: var(--elev-high);
+  color: rgb(29, 31, 37);
+  font-size: 13px;
+  line-height: 18px;
+}
+.add-field > * {
+  flex: none; /* never squeezed by the max-height: the dialog scrolls instead */
+}
+/* :where() = no extra specificity, so every class rule below wins over these resets */
+:where(.add-field) button,
+:where(.add-field) input {
+  font: inherit;
+  color: inherit;
+}
+:where(.add-field) button {
+  margin: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+/* the search row stays at the top while the list scrolls under it */
+.add-field__head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-top: 8px;
+  background-color: rgb(255, 255, 255);
+}
+.add-field__search-row {
+  display: flex;
+  align-items: center;
+  height: 32px;
+}
+/* the search box: light grey, a 1px blue border while it has the focus (none without) */
+.add-field__search {
+  display: flex;
+  flex: auto;
+  align-items: center;
+  box-sizing: border-box;
+  height: 37px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background-color: rgb(246, 248, 252);
+}
+.add-field__search:focus-within {
+  border-color: rgb(22, 110, 225);
+}
+.add-field__search > .app-icon {
+  flex: none;
+  margin: 10px;
+}
+.add-field__search-input {
+  flex: auto;
+  min-width: 0;
+  height: 36px;
+  margin-left: 4px;
+  padding: 4px;
+  border: 0;
+  border-radius: 6px;
+  outline: none;
+  background: transparent;
+}
+.add-field__help {
+  display: flex;
+  flex: none;
+  margin: 10px 10px 10px 14px;
+  padding: 0;
+}
+.add-field__line {
+  height: 0;
+  margin: 4px 0;
+  border: 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.05);
+}
+.add-field__line--head {
+  margin: 8px 0 4px;
+}
+.add-field__body {
+  display: flex;
+  flex-direction: column;
+  margin-top: -6px; /* measured: the list starts 6px above the search row's bottom edge */
+}
+/* "Field agents" / "Standard fields" */
+.add-field__section {
+  margin: 8px 10px;
+  color: rgb(97, 102, 112);
+  line-height: 19.5px;
+}
+/* field agents: 2 per row, each half the width */
+.add-field__agents {
+  display: flex;
+  flex-wrap: wrap;
+}
+.add-field__agent-tile {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 50%;
+  padding: 10px;
+  border-radius: 6px;
+  line-height: 19.5px;
+  text-align: left;
+}
+.add-field__agent-tile > span:first-child {
+  display: flex;
+  flex: none;
+}
+.add-field__agent-label {
+  margin-left: 8px;
+}
+/* the standard field types: 34px rows */
+.add-field__kinds {
+  padding: 4px;
+}
+.add-field__kind {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 34px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  text-align: left;
+}
+.add-field__kind > .app-icon {
+  flex: none;
+}
+.add-field__kind-label {
+  flex: auto;
+  min-width: 0;
+  margin-left: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.add-field__kind:hover,
+.add-field__kind.is-active {
+  background-color: rgb(246, 248, 252);
+}
+/* an agent tile hovers in a pale version of its icon's colour (set per tile as --agent-hover), else grey */
+.add-field__agent-tile:hover {
+  background-color: var(--agent-hover, rgb(246, 248, 252));
+}
+.add-field__none {
+  margin: 8px 10px;
+  color: rgb(97, 102, 112); /* ours: not measured */
+}
+
+/* ---- the form, after a type is picked ---- */
+.add-field--form {
+  padding: 0;
+}
+.add-field__top {
+  padding: 16px 16px 8px;
+}
+/* the field name: 32 high, a blue 1px ring inside and out while focused */
+.add-field__name {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  margin-bottom: 8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  outline: none;
+  background-color: rgb(255, 255, 255);
+  box-shadow: rgba(0, 0, 0, 0.32) 0 0 1px 0, rgba(0, 0, 0, 0.08) 0 0 2px 0, rgba(0, 0, 0, 0.08) 0 1px 3px 0; /* ours */
+}
+.add-field__name:focus {
+  box-shadow: rgb(22, 110, 225) 0 0 0 1px inset, rgb(22, 110, 225) 0 0 0 1px;
+}
+/* the type: a white control with the type's icon, name and a ⌄ at .75 */
+.add-field__type {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  margin-top: 12px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: rgba(0, 0, 0, 0.32) 0 0 1px 0, rgba(0, 0, 0, 0.08) 0 0 2px 0, rgba(0, 0, 0, 0.08) 0 1px 3px 0;
+  text-align: left;
+}
+.add-field__type > .app-icon:first-child {
+  flex: none;
+  margin-right: 8px;
+}
+.add-field__type-label {
+  flex: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.add-field__type-chevron {
+  flex: none;
+  opacity: 0.75;
+}
+.add-field__desc {
+  margin: 4px 0 16px;
+  padding: 0 16px;
+  opacity: 0.75;
+}
+.add-field__error {
+  margin: 0 0 8px;
+  padding: 0 16px;
+  color: rgb(177, 15, 65); /* ours: the record menu's red */
+}
+.add-field__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px 16px;
+}
+.add-field__actions {
+  display: flex;
+}
+/* Add description / Cancel / Create: 32 high, padding 0 12, radius 6, 13px/22px */
+.add-field__button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  line-height: 22px;
+}
+.add-field__button > .app-icon {
+  margin-right: 8px;
+}
+.add-field__button:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+/* Create: blue, white 500, the control shadow (no hover change measured) */
+.add-field__create,
+.add-field__create:hover {
+  margin-left: 8px;
+  background-color: rgb(22, 110, 225);
+  box-shadow: rgba(0, 0, 0, 0.32) 0 0 1px 0, rgba(0, 0, 0, 0.08) 0 0 2px 0, rgba(0, 0, 0, 0.08) 0 1px 3px 0;
+  color: rgb(255, 255, 255);
+  font-weight: 500;
+}
+.add-field__create:disabled {
+  cursor: default;
+  opacity: 0.5; /* ours: while saving */
+}
+/* "Automate this field with an agent": a light box, 4px from the dialog's edges */
+.add-field__agent {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 4px;
+  padding: 12px;
+  border-radius: 3px;
+  background-color: rgb(246, 248, 252);
+}
+.add-field__agent-text {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  line-height: 19.5px;
+}
+.add-field__agent-icon {
+  color: rgb(99, 73, 141); /* from the screenshot's pixels */
+}
+.add-field__convert {
+  height: 24px;
+  margin-left: 16px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: rgba(0, 0, 0, 0.32) 0 0 1px 0, rgba(0, 0, 0, 0.08) 0 0 2px 0, rgba(0, 0, 0, 0.08) 0 1px 3px 0;
+  font-size: 11px;
+  line-height: 20px;
+}
+/* ours: the + stays grey while its popup is open */
+.grid__add-field.is-open {
+  background-color: rgb(248, 248, 248);
+}
+.grid__add-field:disabled {
+  cursor: default;
+}
