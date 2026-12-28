@@ -2,7 +2,7 @@ import { Controller, Req } from '@nestjs/common';
 import { TsRestHandler, tsRestHandler } from '@ts-rest/nest';
 import type { Request } from 'express';
 import { Prisma, type Field } from '@prisma/client';
-import { FieldSummary, cellSchema, cleanCells, contract } from '@airtable/contract';
+import { FieldSummary, cellSchema, cleanCells, contract, fieldOptionsSchemas } from '@airtable/contract';
 import { PrismaService } from '../prisma/prisma.service';
 import { SESSION_COOKIE, SessionService } from '../auth/session.service';
 import { defaultTable } from './default-table';
@@ -63,6 +63,44 @@ export class TablesController {
         status: 200,
         body: { id: table.id, name: table.name, baseId: table.baseId, fields: table.fields.map(toFieldSummary) },
       };
+    });
+  }
+
+  
+  // POST /api/tables/:id/fields (lesson 40): a new field after the last one.
+  // - A blank name → "Field N", the first N from (number of fields + 1) that isn't taken (ours: airtable.com's
+  //   default name wasn't measured).
+  // - A name another field of this table already has (any upper / lower case) → 400 (ours).
+  // - options = the type's defaults: fieldOptionsSchemas[type].parse({}) fills them in ({} or { precision: 0 }...).
+  // No record changes: cells live in one jsonb per record, so a new column is just a key no record has yet.
+  // Python comparison: position = max((f.position for f in fields), default=-1) + 1.
+  @TsRestHandler(contract.tables.addField)
+  addField(@Req() req: Request) {
+    return tsRestHandler(contract.tables.addField, async ({ params, body }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+
+      const table = await this.prisma.table.findFirst({
+        where: this.ownedTable(params.id, user.id),
+        select: { id: true, fields: { select: { name: true, position: true } } },
+      });
+      if (!table) return { status: 404, body: { message: 'Table not found' } };
+
+      const taken = new Set(table.fields.map((f) => f.name.toLowerCase()));
+      let name = body.name;
+      if (!name) {
+        let n = table.fields.length + 1;
+        while (taken.has(`field ${n}`)) n++;
+        name = `Field ${n}`;
+      } else if (taken.has(name.toLowerCase())) {
+        return { status: 400, body: { message: 'A field with this name already exists' } };
+      }
+
+      const position = Math.max(-1, ...table.fields.map((f) => f.position)) + 1;
+      const field = await this.prisma.field.create({
+        data: { tableId: table.id, name, type: body.type, options: fieldOptionsSchemas[body.type].parse({}), position },
+      });
+      return { status: 201, body: toFieldSummary(field) };
     });
   }
 

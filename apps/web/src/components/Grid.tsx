@@ -19,6 +19,7 @@ import {
   type RecordPage,
   type RecordRow,
 } from '@airtable/contract';
+import { AddFieldPopup } from './AddFieldPopup';
 import { AppIcon } from './AppIcon';
 import { CellEditor, NUMBER_TYPING, TEXT_EDITABLE, cellText, type EditorExit } from './CellEditor';
 import { GridCell } from './GridCell';
@@ -156,6 +157,9 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   const checkAnchor = useRef<number | null>(null);
   const dragging = useRef(false);
   const toggleOnClick = useRef(false);
+  // Lesson 40: the Add-field popup, open or not, and the + button it hangs from
+  const [addingField, setAddingField] = useState(false);
+  const addFieldRef = useRef<HTMLButtonElement>(null);
   // Column widths: the saved ones (per view) with the widths changed on this page on top. `draft` is what
   // TanStack Table changes while a column is dragged; it stays, so the column doesn't jump back while saving.
   const { data: savedWidths } = useColumnWidths(viewId);
@@ -650,7 +654,17 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
                 <div className="grid__resize" aria-hidden="true" onMouseDown={header.getResizeHandler()} />
               </div>
             ))}
-            <button type="button" className="grid__add-field" aria-label="Add field" title="Add field">
+            <button
+              ref={addFieldRef}
+              type="button"
+              className={addingField ? 'grid__add-field is-open' : 'grid__add-field'}
+              aria-label="Add field"
+              aria-haspopup="dialog"
+              aria-expanded={addingField}
+              title="Add field"
+              disabled={loading}
+              onClick={() => setAddingField((open) => !open)}
+            >
               <AppIcon name="Plus" size={16} />
             </button>
           </div>
@@ -734,6 +748,9 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
         <div className="grid__ghost-tip" role="tooltip" style={{ left: ghostTip.left, top: ghostTip.top }}>
           {GHOST_TIP}
         </div>
+      )}
+      {addingField && (
+        <AddFieldPopup tableId={tableId} anchorRef={addFieldRef} onClose={() => setAddingField(false)} />
       )}
       {menu && (
         <RecordMenu
