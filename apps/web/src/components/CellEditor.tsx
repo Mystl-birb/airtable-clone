@@ -22,6 +22,9 @@ export function cellText(value: unknown): string {
   return '';
 }
 
+// Lesson 38: where the selection goes when the editor is closed by a key (undefined = it stays on the cell)
+export type EditorExit = 'down' | 'right' | 'left' | undefined;
+
 // What a number editor accepts while typing: digits, one leading "-", one "." (letters are ignored, as on airtable.com)
 export const NUMBER_TYPING = /^-?\d*(\.\d*)?$/;
 
@@ -44,7 +47,9 @@ function toValue(field: FieldSummary, text: string, old: unknown): unknown {
 
 // The editor drawn inside the selected cell: a <textarea> for long text (179 x 142, over the rows below, as on
 // airtable.com), an <input> for the rest. It saves when it closes, however it closes:
-// - Enter (Shift+Enter = a new line in long text, ours), Esc and Tab (ours): save, close, the cell keeps the focus;
+// - Enter (Shift+Enter = a new line in long text, ours), Esc and Tab: save and close. Lesson 38 (measured): Enter then
+//   selects the cell BELOW and Tab the cell to the right (Shift+Tab: left, ours); Esc stays. Long text: Enter stays (ours,
+//   not measured);
 // - a click elsewhere or a scroll of the grid (blur): save and close.
 // Esc doesn't cancel: airtable.com keeps what was typed (measured, lesson 35).
 // `done` makes sure it saves once: closing by keyboard moves the focus to the cell, which blurs the editor too.
@@ -59,7 +64,7 @@ export function CellEditor({
   value: unknown;
   startText: string;
   onSave: (value: unknown) => void;
-  onClose: () => void;
+  onClose: (exit: EditorExit) => void;
 }) {
   const [text, setText] = useState(startText);
   const ref = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
@@ -73,19 +78,25 @@ export function CellEditor({
     el.setSelectionRange(el.value.length, el.value.length);
   }, []);
 
-  function finish(keepFocus: boolean) {
+  function finish(keepFocus: boolean, exit?: EditorExit) {
     if (done.current) return;
     done.current = true;
     const next = toValue(field, text, value);
     if (JSON.stringify(next) !== JSON.stringify(value ?? null)) onSave(next);
     // Python comparison: like a `finally:` that hands the keyboard back to the grid
     if (keepFocus) ref.current?.closest<HTMLElement>('[role="gridcell"]')?.focus({ preventScroll: true });
-    onClose();
+    onClose(exit);
   }
 
   function onKeyDown(e: React.KeyboardEvent) {
     const newLine = e.key === 'Enter' && e.shiftKey && field.type === 'multilineText';
-    if ((e.key === 'Enter' && !newLine) || e.key === 'Escape' || e.key === 'Tab') {
+    if (e.key === 'Enter' && !newLine) {
+      e.preventDefault();
+      finish(true, field.type === 'multilineText' ? undefined : 'down');
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      finish(true, e.shiftKey ? 'left' : 'right');
+    } else if (e.key === 'Escape') {
       e.preventDefault();
       finish(true);
     }

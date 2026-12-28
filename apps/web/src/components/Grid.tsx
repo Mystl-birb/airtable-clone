@@ -20,7 +20,7 @@ import {
   type RecordRow,
 } from '@airtable/contract';
 import { AppIcon } from './AppIcon';
-import { CellEditor, NUMBER_TYPING, TEXT_EDITABLE, cellText } from './CellEditor';
+import { CellEditor, NUMBER_TYPING, TEXT_EDITABLE, cellText, type EditorExit } from './CellEditor';
 import { GridCell } from './GridCell';
 import { RecordMenu } from './RecordMenu';
 import { Skeleton } from './Skeleton';
@@ -47,11 +47,21 @@ const SETTLE_MS = 150; // ours: fetch pages only once the scroll position has st
 // after adding a record the + row stays visible above the Add pill
 const BOTTOM_ROOM = 32 + 80;
 const GHOST_TIP = 'You can also insert a new record anywhere by pressing Shift-Enter'; // airtable.com's tooltip
+const LAST_ROW_HINT = 'To add a new row, press Shift-Enter'; // airtable.com: shown in the cell on ↓ at the last row
+// The arrow keys → the direction the selection moves (Python comparison: a dict lookup instead of an if / elif chain)
+const ARROWS: Partial<Record<string, 'up' | 'down' | 'left' | 'right'>> = {
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+};
 
 const column = createColumnHelper<RecordRow>();
 
-// A cell by record id + field id: ids, not row numbers, so it stays the same cell while pages load and rows are added
-type CellRef = { recordId: string; fieldId: string };
+// The selected cell (lesson 38): the row's place in the table + the column's field id. fieldId null = the row's left
+// block (number, checkbox, expand), which ← can reach on airtable.com. A row number, not a record id, because the
+// keyboard can jump to rows whose page hasn't loaded yet (Ctrl+↓ in 100k rows): their record id isn't known.
+type CellPos = { index: number; fieldId: string | null };
 
 // useQueries' `combine`: keep only each page's data. Defined once out here (a stable function), so TanStack Query
 // hands back the SAME array until a page actually changes, and the useMemo below doesn't redo its work every render.
@@ -75,6 +85,8 @@ const pageData = (results: { data?: RecordPage | null }[]) => results.map((r) =>
 // (useDeleteRecords) and the selection goes away, as on airtable.com.
 // Lesson 37: drag a header's right edge to resize its column (TanStack Table's column resizing). The column and
 // every column after it move while dragging; the end of the drag saves the width for this view (useResizeColumn).
+// Lesson 38: the keyboard moves the selection (arrows, Tab, Ctrl+arrows, Enter / Tab after an edit), the grid scrolls
+// to keep it in view, and Shift+Enter on the last row adds a row below it. All measured on airtable.com.
 // Decorative until their lessons: checkboxes (39), expand buttons (50), the cell's fill handle, column menu ⌄ (44),
 // + Add field (40), the pill's "Add…" menu.
 export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
@@ -94,8 +106,12 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   const ghostLeftRef = useRef<HTMLSpanElement>(null);
   // The selected cell, and whether it is being edited (only the selected cell can be). startText = what the editor
   // starts with: the cell's text, plus the key pressed when typing started the edit.
-  const [cursor, setCursor] = useState<CellRef | null>(null);
+  const [cursor, setCursor] = useState<CellPos | null>(null);
   const [editing, setEditing] = useState<{ startText: string } | null>(null);
+  // ↓ on the last row: the hint in the cell (cleared by any move)
+  const [lastRowHint, setLastRowHint] = useState(false);
+  // When the grid last scrolled to the selection by itself: such a scroll must not close a just-opened editor
+  const autoScrolledAt = useRef(0);
   const updateCell = useUpdateCell(tableId);
   // The record menu: which record, and where the mouse was (null = closed). menuAnchor = the right-clicked cell.
   const [menu, setMenu] = useState<{ recordId: string; left: number; top: number } | null>(null);
@@ -114,6 +130,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     estimateSize: () => rowHeight, // every row has the same height: no measuring needed
     overscan: OVERSCAN,
     scrollMargin: HEAD_HEIGHT,
+    scrollPaddingStart: HEAD_HEIGHT, // a row scrolled into view from above stops under the sticky header
     scrollPaddingEnd: BOTTOM_ROOM,
   });
   // A new row height (toolbar) = every row's position changes: drop the old positions
@@ -235,46 +252,137 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   const primaryId = fields?.find((f) => f.isPrimary)?.id;
   const fieldsById = useMemo(() => new Map((fields ?? []).map((f) => [f.id, f])), [fields]);
 
+  // The columns in keyboard order: the left block (null), then the fields
+  const navColumns = useMemo(() => [null, ...(fields ?? []).map((f) => f.id)], [fields]);
+  const lastRow = total - 1;
+
+  // Every way of selecting a cell goes through here: the editor closes and the last-row hint goes away
+  function moveTo(pos: CellPos | null) {
+    setCursor(pos);
+    setEditing(null);
+    setLastRowHint(false);
+  }
+  // One step from the selected cell, stopping at the edges (airtable.com doesn't wrap: Tab on the last column stays)
+  function step(pos: CellPos, dir: 'up' | 'down' | 'left' | 'right', toEdge = false): CellPos {
+    const col = navColumns.indexOf(pos.fieldId);
+    const lastCol = navColumns.length - 1;
+    if (dir === 'up') return { ...pos, index: toEdge ? 0 : Math.max(pos.index - 1, 0) };
+    if (dir === 'down') return { ...pos, index: toEdge ? lastRow : Math.min(pos.index + 1, lastRow) };
+    const next = dir === 'left' ? (toEdge ? 0 : Math.max(col - 1, 0)) : toEdge ? lastCol : Math.min(col + 1, lastCol);
+    return { ...pos, fieldId: navColumns[next] };
+  }
+
+  // After the selection moves: bring it into view. Rows: the virtualizer ('auto' = only if it's not already
+  // visible). Columns: by hand, because the frozen Name column covers the left part of the scroll box: a column
+  // must end up right of it, or inside the right edge. column.getStart() = the column's x among the columns.
+  useEffect(() => {
+    if (!cursor) return;
+    autoScrolledAt.current = Date.now();
+    virtualizer.scrollToIndex(cursor.index, { align: 'auto' });
+    const el = scrollRef.current;
+    const column = cursor.fieldId && cursor.fieldId !== primaryId ? grid.getColumn(cursor.fieldId) : undefined;
+    if (!el || !column) return;
+    const frozen = ACTIONS_WIDTH + (primaryId ? grid.getColumn(primaryId)?.getSize() ?? 0 : 0);
+    const left = ACTIONS_WIDTH + column.getStart();
+    const right = left + column.getSize();
+    if (left < el.scrollLeft + frozen) el.scrollLeft = left - frozen;
+    else if (right > el.scrollLeft + el.clientWidth) el.scrollLeft = right - el.clientWidth;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the selection moves, not on every render
+  }, [cursor?.index, cursor?.fieldId]);
+
+  // The keyboard focus follows the selection: on the selected cell once it is drawn, or on the grid itself while
+  // its row is still loading (the keys keep working either way). Never taken from a menu, the toolbar or an input
+  // outside the grid, and never while editing (the editor has it).
+  useEffect(() => {
+    const box = scrollRef.current;
+    if (!cursor || editing || !box) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && !box.contains(active)) return;
+    const cell = box.querySelector<HTMLElement>('[data-cursor]');
+    if (cell && active !== cell) cell.focus({ preventScroll: true });
+    else if (!cell && active !== box) box.focus({ preventScroll: true });
+  });
+
   const toggle = (record: RecordRow, fieldId: string) =>
     updateCell.mutate({ recordId: record.id, fieldId, value: record.cells[fieldId] === true ? null : true });
-  const edit = (record: RecordRow, field: FieldSummary, startText: string) => {
-    setCursor({ recordId: record.id, fieldId: field.id });
+  const edit = (index: number, field: FieldSummary, startText: string) => {
+    moveTo({ index, fieldId: field.id });
     setEditing({ startText });
   };
   // A click: selects the cell, or toggles a checkbox that was already selected (airtable.com: the first click on a
   // checkbox only selects it)
-  function select(record: RecordRow, field: FieldSummary) {
+  function select(index: number, record: RecordRow, field: FieldSummary) {
     setMenu(null); // a click on the right-clicked cell itself closes its menu too
-    if (cursor?.recordId === record.id && cursor.fieldId === field.id) {
+    setLastRowHint(false);
+    if (cursor?.index === index && cursor.fieldId === field.id) {
       if (field.type === 'checkbox') toggle(record, field.id);
       return;
     }
-    setCursor({ recordId: record.id, fieldId: field.id });
-    setEditing(null);
+    moveTo({ index, fieldId: field.id });
   }
 
   // Right-click: the cell is selected and the record menu opens at the mouse, instead of the browser's own menu.
   // A right-click inside an open editor keeps the browser's menu (copy / paste).
-  function openMenu(record: RecordRow, field: FieldSummary, e: React.MouseEvent<HTMLElement>) {
+  function openMenu(index: number, record: RecordRow, field: FieldSummary, e: React.MouseEvent<HTMLElement>) {
     if ((e.target as HTMLElement).closest('.cell-editor')) return;
     e.preventDefault();
-    setCursor({ recordId: record.id, fieldId: field.id });
-    setEditing(null);
+    moveTo({ index, fieldId: field.id });
     menuAnchor.current = e.currentTarget;
     setMenu({ recordId: record.id, left: e.clientX, top: e.clientY });
   }
 
-  // Keys pressed on the selected cell (the editor handles its own keys). e.preventDefault stops the key doing its
-  // usual thing too: Space scrolling the grid, or the typed letter landing in the editor a second time.
+  // The editor was closed by Enter / Tab: the selection moves on from the cell that was edited
+  function closeEditor(exit: EditorExit) {
+    setEditing(null);
+    if (cursor && exit) moveTo(step(cursor, exit));
+  }
+
+  // Shift+Enter on the last row: a new empty row at the end, selected in the same column, its editor open
+  // (airtable.com inserts below ANY row; inserting in the middle comes with "Insert record below", ours)
+  function addBelow(pos: CellPos) {
+    const field = pos.fieldId ? fieldsById.get(pos.fieldId) : undefined;
+    addRecord.mutate(undefined, {
+      onSuccess: ({ total }) => {
+        moveTo({ index: total - 1, fieldId: pos.fieldId });
+        if (field && TEXT_EDITABLE.has(field.type)) setEditing({ startText: '' });
+      },
+    });
+  }
+
+  // Keys pressed on the selected cell or the grid (the editor handles its own keys). Keys typed into anything else
+  // inside the grid (a header's menu button…) are left alone. e.preventDefault stops the key doing its usual thing
+  // too: arrows / Space scrolling the grid, Tab leaving it, or the typed letter landing in the editor a second time.
   function onKeyDown(e: React.KeyboardEvent) {
-    if (!cursor || editing || (e.target as HTMLElement).getAttribute('role') !== 'gridcell') return;
-    const record = rowsById[cursor.recordId]?.original;
-    const field = fieldsById.get(cursor.fieldId);
-    if (!record || !field) return;
+    const target = e.target as HTMLElement;
+    if (!cursor || editing || (target !== scrollRef.current && !target.hasAttribute('data-cell'))) return;
+    const toEdge = e.ctrlKey || e.metaKey; // Ctrl+arrow: to the first / last row or column
+    const dir = e.key === 'Tab' ? (e.shiftKey ? 'left' : 'right') : ARROWS[e.key];
+    // (Shift+arrows select a range of cells on airtable.com: lesson 39)
+    if (dir && (e.key === 'Tab' || !e.shiftKey)) {
+      e.preventDefault();
+      if (dir === 'down' && !toEdge && cursor.index === lastRow) {
+        setLastRowHint(cursor.fieldId !== null); // already on the last row: the hint instead of a move
+        return;
+      }
+      moveTo(step(cursor, dir, toEdge && e.key !== 'Tab'));
+      return;
+    }
     if (e.key === 'Escape') {
-      setCursor(null); // ours: Esc lets go of the cell
-      (e.target as HTMLElement).blur();
-    } else if (field.type === 'checkbox') {
+      moveTo(null); // airtable.com: Esc lets go of the cell
+      return;
+    }
+    if (e.key === 'Enter' && e.shiftKey) {
+      e.preventDefault();
+      if (cursor.index === lastRow) addBelow(cursor);
+      return;
+    }
+    // Space opens the expanded record on airtable.com (lesson 50). Until then it only toggles a checkbox, and never
+    // scrolls the grid (the browser's own Space)
+    if (e.key === ' ') e.preventDefault();
+    const record = recordAt(cursor.index);
+    const field = cursor.fieldId ? fieldsById.get(cursor.fieldId) : undefined;
+    if (!record || !field) return; // the left block, or a row still loading
+    if (field.type === 'checkbox') {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         toggle(record, field.id);
@@ -283,13 +391,13 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
       const text = cellText(record.cells[field.id]);
       if (e.key === 'Enter') {
         e.preventDefault();
-        edit(record, field, text);
+        edit(cursor.index, field, text);
       } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
         // A printable key: the edit starts with it ADDED to the cell's text, as on airtable.com (measured).
         // A number field ignores keys that can't be part of a number.
         e.preventDefault();
         const typed = text + e.key;
-        if (field.type !== 'number' || NUMBER_TYPING.test(typed)) edit(record, field, typed);
+        if (field.type !== 'number' || NUMBER_TYPING.test(typed)) edit(cursor.index, field, typed);
       }
     }
   }
@@ -316,14 +424,17 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
         ref={scrollRef}
         className={resizingId ? 'grid is-resizing' : 'grid'}
         role="grid"
+        tabIndex={-1} // lesson 38: holds the keyboard focus while the selected row is still loading
         aria-label="Grid view"
         aria-rowcount={total + 1}
         aria-busy={loading}
         onKeyDown={onKeyDown}
         onScroll={() => {
           setGhostTip(null);
-          // ours: a scroll closes (and saves) an open editor, so its row can't scroll away with the edit in it
-          if (editing && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+          // ours: a scroll closes (and saves) an open editor, so its row can't scroll away with the edit in it.
+          // Not the grid's own scroll to the selection (lesson 38: Shift+Enter opens an editor, then scrolls to it).
+          const own = Date.now() - autoScrolledAt.current < 300;
+          if (editing && !own && document.activeElement instanceof HTMLElement) document.activeElement.blur();
         }}
       >
         <div className="grid__inner">
@@ -371,13 +482,14 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
                     height={rowHeight}
                     primaryId={primaryId}
                     fieldsById={fieldsById}
-                    cursorFieldId={cursor?.recordId === row.id ? cursor.fieldId : undefined}
-                    editing={cursor?.recordId === row.id ? editing : null}
+                    cursorFieldId={cursor?.index === item.index ? cursor.fieldId : undefined}
+                    editing={cursor?.index === item.index ? editing : null}
+                    hint={cursor?.index === item.index && lastRowHint}
                     onSelect={select}
                     onEdit={edit}
                     onMenu={openMenu}
                     onSave={(field, value) => updateCell.mutate({ recordId: row.id, fieldId: field.id, value })}
-                    onCloseEditor={() => setEditing(null)}
+                    onCloseEditor={closeEditor}
                   />
                 ) : (
                   <SkeletonRow key={item.key} index={item.index} height={rowHeight} widths={skeletonWidths} />
@@ -429,7 +541,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
           anchorRef={menuAnchor}
           onClose={() => setMenu(null)}
           onDelete={() => {
-            setCursor(null);
+            moveTo(null);
             deleteRecords.mutate([menu.recordId]);
           }}
         />
@@ -448,7 +560,8 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
 }
 
 // One record's row: the left block (grab, number / checkbox on hover, expand) + one cell per column.
-// cursorFieldId = the selected cell's column, when the selected cell is in this row (editing: it is being edited).
+// cursorFieldId = the selected cell's column when the selected cell is in this row (null = the left block,
+// undefined = not in this row); editing: it is being edited; hint: the last-row hint shows in it.
 function GridRow({
   row,
   index,
@@ -457,6 +570,7 @@ function GridRow({
   fieldsById,
   cursorFieldId,
   editing,
+  hint,
   onSelect,
   onEdit,
   onMenu,
@@ -468,17 +582,27 @@ function GridRow({
   height: number;
   primaryId: string | undefined;
   fieldsById: Map<string, FieldSummary>;
-  cursorFieldId: string | undefined;
+  cursorFieldId: string | null | undefined;
   editing: { startText: string } | null;
-  onSelect: (record: RecordRow, field: FieldSummary) => void;
-  onEdit: (record: RecordRow, field: FieldSummary, startText: string) => void;
-  onMenu: (record: RecordRow, field: FieldSummary, e: React.MouseEvent<HTMLElement>) => void;
+  hint: boolean;
+  onSelect: (index: number, record: RecordRow, field: FieldSummary) => void;
+  onEdit: (index: number, field: FieldSummary, startText: string) => void;
+  onMenu: (index: number, record: RecordRow, field: FieldSummary, e: React.MouseEvent<HTMLElement>) => void;
   onSave: (field: FieldSummary, value: unknown) => void;
-  onCloseEditor: () => void;
+  onCloseEditor: (exit: EditorExit) => void;
 }) {
+  const actionsSelected = cursorFieldId === null;
   return (
     <div role="row" aria-rowindex={index + 2} className="grid__row" style={{ height }}>
-      <div className="grid__actions">
+      {/* the left block: selectable by the keyboard (← from the first column), with the same ring as a cell */}
+      <div
+        role="toolbar"
+        aria-label={`Row ${index + 1} actions`}
+        className={actionsSelected ? 'grid__actions is-cursor' : 'grid__actions'}
+        tabIndex={actionsSelected ? 0 : undefined}
+        data-cell=""
+        data-cursor={actionsSelected ? '' : undefined}
+      >
         <span className="grid__grab" aria-hidden="true">
           <AppIcon name="DotsSixVertical" size={12} />
         </span>
@@ -514,10 +638,12 @@ function GridRow({
             tabIndex={isCursor ? 0 : -1}
             className={className}
             style={{ width: cell.column.getSize() }}
-            onClick={() => onSelect(row.original, field)}
-            onContextMenu={(e) => onMenu(row.original, field, e)}
+            data-cell=""
+            data-cursor={isCursor ? '' : undefined}
+            onClick={() => onSelect(index, row.original, field)}
+            onContextMenu={(e) => onMenu(index, row.original, field, e)}
             onDoubleClick={() => {
-              if (TEXT_EDITABLE.has(field.type)) onEdit(row.original, field, cellText(cell.getValue()));
+              if (TEXT_EDITABLE.has(field.type)) onEdit(index, field, cellText(cell.getValue()));
             }}
           >
             {isEditing ? (
@@ -538,6 +664,7 @@ function GridRow({
               </button>
             )}
             {isCursor && !isEditing && <span className="grid-cell__fill" aria-hidden="true" />}
+            {isCursor && !isEditing && hint && <span className="grid-cell__hint">{LAST_ROW_HINT}</span>}
           </div>
         );
       })}
