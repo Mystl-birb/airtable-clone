@@ -1,8 +1,17 @@
+import { randomUUID } from 'node:crypto';
 import { Controller, Req } from '@nestjs/common';
 import { TsRestHandler, tsRestHandler } from '@ts-rest/nest';
 import type { Request } from 'express';
 import { Prisma, type Field } from '@prisma/client';
-import { FieldSummary, cellSchema, cleanCells, contract, defaultCells, fieldOptionsSchemas } from '@airtable/contract';
+import {
+  FieldSummary,
+  cellSchema,
+  cleanCells,
+  contract,
+  defaultCells,
+  fieldOptionsSchemas,
+  nextChoiceColor,
+} from '@airtable/contract';
 import { PrismaService } from '../prisma/prisma.service';
 import { SESSION_COOKIE, SessionService } from '../auth/session.service';
 import { defaultTable } from './default-table';
@@ -100,6 +109,16 @@ export class TablesController {
       const options = fieldOptionsSchemas[body.type].safeParse(body.options);
       if (!options.success) {
         return { status: 400, body: { message: options.error.issues[0]?.message ?? 'Invalid field options' } };
+      }
+
+      // Lesson 42: what a schema can't check alone: every option id once, and a default that is one of them
+      if (body.type === 'singleSelect') {
+        const { choices, defaultValue } = fieldOptionsSchemas.singleSelect.parse(options.data);
+        const ids = new Set(choices.map((c) => c.id));
+        if (ids.size !== choices.length) return { status: 400, body: { message: 'Two options have the same id' } };
+        if (defaultValue !== undefined && !ids.has(defaultValue)) {
+          return { status: 400, body: { message: 'The default must be one of the options' } };
+        }
       }
 
       const position = Math.max(-1, ...table.fields.map((f) => f.position)) + 1;
@@ -330,6 +349,70 @@ export class TablesController {
           createdAt: record.createdAt.toISOString(),
         },
       };
+    });
+  }
+
+  // POST /api/records/:id/choices (lesson 42): a select cell's "Add option: X". The option is added to the field and
+  // put in the cell in ONE transaction. SELECT ... FOR UPDATE locks the field's row until the transaction ends: two
+  // people adding options at the same moment take turns, so the second one reads the list WITH the first one's
+  // option (read the list, add one, write it back would otherwise lose one of them). An option of that exact name
+  // already there is used instead of a second one (ours). Python comparison: with transaction.atomic():
+  // Field.objects.select_for_update().get(id=...) in Django.
+  @TsRestHandler(contract.tables.addChoice)
+  addChoice(@Req() req: Request) {
+    return tsRestHandler(contract.tables.addChoice, async ({ params, body }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+
+      const record = await this.prisma.record.findFirst({
+        where: {
+          id: params.id,
+          table: { deletedAt: null, base: { deletedAt: null, workspace: { ownerId: user.id } } },
+        },
+        select: { id: true, tableId: true, createdAt: true },
+      });
+      if (!record) return { status: 404, body: { message: 'Record not found' } };
+
+      return this.prisma.$transaction(async (tx) => {
+        // FOR UPDATE: two options added at the same moment wait for each other, so neither overwrites the other
+        await tx.$queryRaw`
+          SELECT id FROM "Field" WHERE id = ${body.fieldId} AND "tableId" = ${record.tableId} FOR UPDATE`;
+        const row = await tx.field.findFirst({ where: { id: body.fieldId, tableId: record.tableId } });
+        const field = row && toFieldSummary(row);
+        if (!field) return { status: 404 as const, body: { message: 'Field not found' } };
+        if (field.type !== 'singleSelect') {
+          return { status: 400 as const, body: { message: 'Only a single select field has options' } };
+        }
+
+        let choice = field.options.choices.find((c) => c.name === body.name);
+        if (!choice) {
+          choice = {
+            id: `sel${randomUUID().replace(/-/g, '').slice(0, 14)}`,
+            name: body.name,
+            color: nextChoiceColor(field.options.choices),
+          };
+          const options = { ...field.options, choices: [...field.options.choices, choice] };
+          await tx.field.update({ where: { id: field.id }, data: { options } });
+          field.options = options;
+        }
+        const [updated] = await tx.$queryRaw<{ cells: Prisma.JsonValue }[]>`
+          UPDATE "Record"
+          SET cells = cells || jsonb_build_object(${field.id}::text, ${JSON.stringify(choice.id)}::jsonb),
+            "updatedAt" = now()
+          WHERE id = ${record.id} RETURNING cells`;
+        const fields = (await tx.field.findMany({ where: { tableId: record.tableId } })).map(toFieldSummary);
+        return {
+          status: 200 as const,
+          body: {
+            field,
+            record: {
+              id: record.id,
+              cells: cleanCells(fields, toObject(updated.cells)),
+              createdAt: record.createdAt.toISOString(),
+            },
+          },
+        };
+      });
     });
   }
 

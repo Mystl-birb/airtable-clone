@@ -1,6 +1,6 @@
 import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
-import { FieldSummary, type FieldType } from './fields';
+import { CHOICE_NAME_MAX, FieldSummary, type FieldType } from './fields';
 
 // Field types, their options and cell values (lesson 27) live in fields.ts; everything there is public too.
 export * from './fields';
@@ -452,6 +452,24 @@ export const contract = c.router({
       },
       summary: 'Change one cell of a record',
     },
+
+    // Lesson 42: a select cell's "Add option: X" (airtable.com: createChoiceAndUpdateCellInRow). One request makes the
+    // option AND puts it in the cell, so the cell never points at an option that failed to save. Answers both: the
+    // field (with its new option) and the record.
+    addChoice: {
+      method: 'POST',
+      path: '/records/:id/choices',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({ fieldId: z.string(), name: z.string().trim().min(1).max(CHOICE_NAME_MAX) }),
+      responses: {
+        200: z.object({ field: FieldSummary, record: RecordRow }),
+        400: Message,
+        401: Message,
+        404: Message,
+      },
+      summary: 'Add an option to a single select field and put it in a cell',
+    },
+
     // Lesson 36: right-click a record → Delete record. A list of ids, like airtable.com's destroyMultipleRows, so
     // deleting several selected records (lesson 39) uses the same route. Ids that aren't in this table are skipped.
     // Answers how many were deleted and the table's new row count. POST, not DELETE: a DELETE with a body is

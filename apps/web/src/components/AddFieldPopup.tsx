@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { FIELD_NAME_MAX, fieldOptionsSchemas, type CreatableFieldType } from '@airtable/contract';
+import { FIELD_NAME_MAX, fieldOptionsSchemas, type CreatableFieldType, type SelectChoice } from '@airtable/contract';
 import { AppIcon, type IconName } from './AppIcon';
 import { FieldOptions } from './FieldOptions';
 import { useAddField } from '@/lib/useTable';
@@ -61,6 +61,7 @@ const DESCRIPTIONS: Partial<Record<CreatableFieldType, string>> = {
   singleLineText: 'Enter text, or prefill each new cell with a default value.',
   multilineText: 'Enter multiple lines of text.', // lesson 41
   number: 'Enter a number, or prefill each new cell with a default value.',
+  checkbox: 'Check or uncheck to indicate status.', // lesson 42
   singleSelect: 'Select one predefined option from a list, or prefill each new cell with a default option.',
 };
 
@@ -127,6 +128,12 @@ export function AddFieldPopup({
       const n = Number(defaultText);
       const { precision } = fieldOptionsSchemas.number.parse(options);
       if (/\d/.test(defaultText) && Number.isFinite(n)) sent.defaultValue = Number(n.toFixed(precision));
+    }
+    // Lesson 42: options left without a name are dropped (ours), and the default with them if it was one
+    if (chosen.type === 'singleSelect') {
+      const choices = ((options.choices as SelectChoice[] | undefined) ?? []).filter((c) => c.name.trim());
+      sent.choices = choices.map((c) => ({ ...c, name: c.name.trim() }));
+      if (!choices.some((c) => c.id === options.defaultValue)) delete sent.defaultValue;
     }
     addField.mutate({ name: name.trim(), type: chosen.type, options: sent }, { onSuccess: onClose });
   }
