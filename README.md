@@ -66,7 +66,7 @@ Every colour, size and hover state is measured from airtable.com with Playwright
 - [x] 35. Edit a cell
 - [x] 36. Delete rows
 - [x] 37. Resize columns
-- [ ] 38. Keyboard navigation
+- [x] 38. Keyboard navigation
 - [ ] 39. Selection styles
 - [ ] 40. Add-field menu
 - [ ] 41. Text + number fields

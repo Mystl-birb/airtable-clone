@@ -10345,3 +10345,49 @@ a.breadcrumb__link:focus {
 .grid__th.is-primary {
   z-index: 3;
 }
+
+/* ---------- Lesson 38: Keyboard navigation ----------
+   Measured on airtable.com (scratchpad base17/): the row's left block can be the selected cell too (← from the
+   first column): .rowActionsCell.cursor = the cell ring, white, moved 1px up, its hover contents shown. */
+.grid__row[role='row'] .grid__actions.is-cursor,
+.grid__row[role='row']:hover .grid__actions.is-cursor,
+.grid__row[role='row'] .grid__actions.is-cursor:hover {
+  z-index: 4; /* ours: its ring's right side stays above the frozen Name cell (z 2-3) */
+  border-bottom-color: transparent;
+  border-radius: 1px;
+  outline: none;
+  background-color: rgb(255, 255, 255);
+  box-shadow: rgb(22, 110, 225) 0 0 0 2px;
+  transform: translateY(-1px);
+}
+.grid__actions.is-cursor .grid__grab {
+  visibility: visible;
+}
+.grid__actions.is-cursor .grid__num-text {
+  visibility: hidden;
+}
+.grid__actions.is-cursor .grid__num .grid__check {
+  display: block;
+}
+.grid__actions.is-cursor .grid__expand {
+  opacity: 1;
+}
+/* ↓ on the last row: "To add a new row, press Shift-Enter" inside the selected cell, 11px at .75, 8px from the
+   top and 4px from the right (.suggestionMsg). Ours: absolute + a white backing, so it sits over long text. */
+.grid-cell__hint {
+  position: absolute;
+  top: 8px;
+  right: 4px;
+  padding-left: 4px;
+  background-color: rgb(255, 255, 255);
+  color: rgb(29, 31, 37);
+  font-size: 11px;
+  line-height: 16.5px;
+  white-space: nowrap;
+  opacity: 0.75;
+  pointer-events: none;
+}
+/* ours: the grid itself can hold the focus (while the selected row's page loads): no browser outline on it */
+.grid:focus {
+  outline: none;
+}
