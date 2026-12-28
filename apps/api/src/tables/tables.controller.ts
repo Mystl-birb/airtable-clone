@@ -2,7 +2,7 @@ import { Controller, Req } from '@nestjs/common';
 import { TsRestHandler, tsRestHandler } from '@ts-rest/nest';
 import type { Request } from 'express';
 import { Prisma, type Field } from '@prisma/client';
-import { FieldSummary, cellSchema, cleanCells, contract, fieldOptionsSchemas } from '@airtable/contract';
+import { FieldSummary, cellSchema, cleanCells, contract, defaultCells, fieldOptionsSchemas } from '@airtable/contract';
 import { PrismaService } from '../prisma/prisma.service';
 import { SESSION_COOKIE, SessionService } from '../auth/session.service';
 import { defaultTable } from './default-table';
@@ -71,7 +71,8 @@ export class TablesController {
   // - A blank name → "Field N", the first N from (number of fields + 1) that isn't taken (ours: airtable.com's
   //   default name wasn't measured).
   // - A name another field of this table already has (any upper / lower case) → 400 (ours).
-  // - options = the type's defaults: fieldOptionsSchemas[type].parse({}) fills them in ({} or { precision: 0 }...).
+  // - options = the form's settings checked by the type's schema; what's missing gets its default (lesson 41).
+  //   Wrong settings (precision 12, a text default for a number...) → 400.
   // No record changes: cells live in one jsonb per record, so a new column is just a key no record has yet.
   // Python comparison: position = max((f.position for f in fields), default=-1) + 1.
   @TsRestHandler(contract.tables.addField)
@@ -96,9 +97,14 @@ export class TablesController {
         return { status: 400, body: { message: 'A field with this name already exists' } };
       }
 
+      const options = fieldOptionsSchemas[body.type].safeParse(body.options);
+      if (!options.success) {
+        return { status: 400, body: { message: options.error.issues[0]?.message ?? 'Invalid field options' } };
+      }
+
       const position = Math.max(-1, ...table.fields.map((f) => f.position)) + 1;
       const field = await this.prisma.field.create({
-        data: { tableId: table.id, name, type: body.type, options: fieldOptionsSchemas[body.type].parse({}), position },
+        data: { tableId: table.id, name, type: body.type, options: options.data, position },
       });
       return { status: 201, body: toFieldSummary(field) };
     });
@@ -185,7 +191,8 @@ export class TablesController {
       return { status: 201, body: { added } };
     });
   }
-  // POST /api/tables/:id/records (lesson 34): the "+" row / the Add pill's +. One empty record at the end.
+  // POST /api/tables/:id/records (lesson 34): the "+" row / the Add pill's +. One record at the end, empty except
+  // for the fields with a default value (lesson 41: measured, a new row got "5.00" and "hello"; old rows don't).
   // Same lock as generate: two quick clicks (or a click during a generate) wait their turn here, so each new row
   // reads a MAX(position) nobody else is using. The count afterwards tells the grid the new row's index.
   @TsRestHandler(contract.tables.addRecord)
@@ -196,15 +203,16 @@ export class TablesController {
 
       const table = await this.prisma.table.findFirst({
         where: this.ownedTable(params.id, user.id),
-        select: { id: true },
+        select: { id: true, fields: true },
       });
       if (!table) return { status: 404, body: { message: 'Table not found' } };
+      const cells = defaultCells(table.fields.map(toFieldSummary)) as Prisma.InputJsonObject;
 
       const { record, total } = await this.prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${table.id}))`;
         const last = await tx.record.aggregate({ where: { tableId: table.id }, _max: { position: true } });
         const record = await tx.record.create({
-          data: { tableId: table.id, position: (last._max.position ?? -1) + 1 }, // cells: the {} default = all empty
+          data: { tableId: table.id, position: (last._max.position ?? -1) + 1, cells },
           select: { id: true, createdAt: true },
         });
         const total = await tx.record.count({ where: { tableId: table.id } });
@@ -212,7 +220,7 @@ export class TablesController {
       });
       return {
         status: 201,
-        body: { record: { id: record.id, cells: {}, createdAt: record.createdAt.toISOString() }, total },
+        body: { record: { id: record.id, cells, createdAt: record.createdAt.toISOString() }, total },
       };
     });
   }
@@ -304,6 +312,11 @@ export class TablesController {
         const parsed = cellSchema(field).safeParse(body.value);
         if (!parsed.success) {
           return { status: 400, body: { message: parsed.error.issues[0]?.message ?? 'Not a valid value' } };
+        }
+        // Lesson 41: "Allow negative numbers" off → a negative is refused. Checked here and not in cellSchema, so
+        // cells that already hold a negative (imported, or saved before the setting) still show (ours).
+        if (field.type === 'number' && !field.options.allowNegative && (parsed.data as number) < 0) {
+          return { status: 400, body: { message: 'Negative numbers are not allowed in this field' } };
         }
         sql = Prisma.sql`cells || jsonb_build_object(${field.id}::text, ${JSON.stringify(parsed.data)}::jsonb)`;
       }

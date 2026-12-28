@@ -26,7 +26,8 @@ export function useTable(id: string | undefined) {
 export function useAddField(tableId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (body: { name: string; type: CreatableFieldType }) => {
+    // options (lesson 41): the form's settings; the API checks them against the type's schema
+    mutationFn: async (body: { name: string; type: CreatableFieldType; options?: Record<string, unknown> }) => {
       const res = await browserApi.tables.addField({ params: { id: tableId }, body });
       if (res.status === 400) throw new Error(res.body.message);
       if (res.status !== 201) throw new Error('Could not create the field.');

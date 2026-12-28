@@ -10765,3 +10765,261 @@ button.grid__check {
 .grid__add-field:disabled {
   cursor: default;
 }
+
+/* ---------- Lesson 41: Text + number fields ----------
+   The settings part of the "Create field" form, measured on airtable.com (scratchpad base20/): a "Formatting"
+   heading, small grey labels over 32px dropdowns, on / off switches, the example line, a "Default" box. The number
+   settings scroll inside a box 400px tall at most. */
+.field-options {
+  margin-bottom: 4px; /* the 4px airtable.com keeps between the settings and the buttons */
+  padding: 0 16px;
+}
+.field-options--scroll {
+  max-height: 400px;
+  overflow: auto;
+}
+/* its scrollbar: airtable.com's light one (12px, a grey thumb 2px in), as in the CSV import menus */
+.field-options--scroll::-webkit-scrollbar {
+  width: 12px;
+  background-color: transparent;
+}
+.field-options--scroll::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 6px; /* ours */
+  background-clip: padding-box;
+  background-color: rgb(166, 166, 166);
+}
+.field-options__number {
+  padding-bottom: 16px;
+}
+:where(.field-options) h2,
+:where(.field-options) p {
+  margin: 0;
+}
+/* "Formatting" / "Default": 13px/16.25 500, 8px above what follows */
+.field-options__heading {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16.25px;
+}
+/* each setting: 16px under it; the separators' list only 8 (its switch sits close under it) */
+.field-options__block {
+  margin-bottom: 16px;
+}
+.field-options__block--tight {
+  margin-bottom: 8px;
+}
+/* the abbreviation's button sits in a box 1px taller on airtable.com (margin -1, padding 1): 1px more under it */
+.field-options__block--abbr {
+  margin-bottom: 17px;
+}
+.field-options__example {
+  padding-top: 8px;
+  color: rgb(97, 102, 112);
+  line-height: 19.5px;
+}
+/* Default (number): a line above, 16px around */
+.field-options__default {
+  padding: 16px 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+/* Default (single line text): a small label at .75 and the box 8px under it */
+.field-options__text-default {
+  display: block;
+  padding-bottom: 8px; /* ours */
+}
+.field-options__small {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 11px;
+  line-height: 18px;
+  opacity: 0.75;
+}
+/* the Default box: 32 high, padding 8, a 2px border that is clear until focused (then blue), the control shadow */
+.field-options__input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  padding: 8px;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  outline: none;
+  background-color: rgb(255, 255, 255);
+  box-shadow: rgba(0, 0, 0, 0.32) 0 0 1px 0, rgba(0, 0, 0, 0.08) 0 0 2px 0, rgba(0, 0, 0, 0.08) 0 1px 3px 0;
+}
+.field-options__input:hover,
+.option-select__button:hover {
+  box-shadow: rgba(0, 0, 0, 0.32) 0 0 1px 0, rgba(0, 0, 0, 0.11) 0 0 3px 0, rgba(0, 0, 0, 0.12) 0 1px 4px 0;
+}
+.field-options__input:focus {
+  border-color: rgb(22, 110, 225);
+}
+/* long text: the rich text switch (decorative), 12px between the switch and its text, a grey ? after it */
+.field-options__rich {
+  display: flex;
+  align-items: center;
+  padding: 2px 0;
+}
+.field-options__help {
+  display: flex;
+  margin-left: 4px;
+  color: rgb(97, 102, 112);
+  opacity: 0.5;
+  cursor: pointer;
+}
+
+/* The on / off switch: a 19.2 × 12 pill (padding 2), blue when on, grey when off; the 8px white knob slides to
+   the end in 0.085s */
+.toggle {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 18px;
+  padding: 0;
+  text-align: left;
+}
+.toggle--inline {
+  display: inline-flex;
+  width: auto;
+  margin-bottom: 8px;
+}
+.toggle--rich {
+  display: inline-flex;
+  gap: 12px;
+  width: auto;
+  height: 26px;
+}
+.toggle__pill {
+  display: flex;
+  flex: none;
+  justify-content: flex-start;
+  box-sizing: border-box;
+  width: 19.2px;
+  height: 12px;
+  padding: 2px;
+  border-radius: 9999px;
+  background-color: rgb(145, 149, 156);
+  transition: 0.085s ease-in;
+}
+.toggle__pill.is-on {
+  justify-content: flex-end;
+  background-color: rgb(22, 110, 225);
+}
+.toggle__knob {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: rgb(255, 255, 255);
+}
+.toggle__label {
+  margin-left: 8px;
+}
+.toggle--rich .toggle__label {
+  margin-left: 0; /* the gap does it */
+  padding: 4px 0;
+}
+
+/* A dropdown of the form: a small grey label, 8px, then the 32px button */
+.option-select__label {
+  display: block;
+  margin-bottom: 8px;
+  color: rgb(97, 102, 112);
+  font-size: 11px;
+  line-height: 16.5px;
+}
+.option-select__button {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: rgba(0, 0, 0, 0.32) 0 0 1px 0, rgba(0, 0, 0, 0.08) 0 0 2px 0, rgba(0, 0, 0, 0.08) 0 1px 3px 0;
+  text-align: left;
+}
+.option-select__button.is-open {
+  box-shadow: rgb(22, 110, 225) 0 0 0 2px inset;
+}
+.option-select__value {
+  flex: auto;
+  overflow: hidden;
+  line-height: 19.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.option-select__chevron {
+  flex: none;
+  margin-left: 8px;
+}
+/* its list: as wide as the button, 4px under it (top / left / width inline), radius 6, the high elevation */
+.option-select__panel {
+  position: fixed;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-height: 280px; /* measured: the 9 decimal places scroll in 280px */
+  border-radius: 6px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: var(--elev-high);
+}
+.option-select__search {
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  padding: 8px 20px 4px;
+  border: 0;
+  outline: none;
+  background: transparent;
+}
+.option-select__line {
+  flex: none;
+  margin: 0 12px 8px;
+  border: 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+.option-select__list {
+  flex: auto;
+  margin: 0;
+  padding: 0 12px 12px;
+  overflow: auto;
+  list-style: none;
+}
+/* a choice: 36 high, padding 8, radius 3, its hint on the right at .5; shaded (.05) under the mouse / keys */
+.option-select__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 8px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.option-select__option.is-active {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.option-select__option-label,
+.option-select__hint {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.option-select__hint {
+  margin-left: 8px; /* ours */
+  opacity: 0.5;
+}
+.option-select__none {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 8px;
+  opacity: 0.5;
+}

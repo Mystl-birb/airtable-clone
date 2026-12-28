@@ -379,6 +379,9 @@ export const contract = c.router({
       body: z.object({
         name: z.string().trim().max(FIELD_NAME_MAX).default(''),
         type: z.enum(CREATABLE_FIELD_TYPES),
+        // Lesson 41: the form's settings (a number's decimals, a default value...). Any object here: the API checks
+        // it against the chosen type's options schema (fieldOptionsSchemas), which zod can't pick before it knows the type.
+        options: z.record(z.string(), z.unknown()).default({}),
       }),
       responses: {
         201: FieldSummary,

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { FieldSummary } from '@airtable/contract';
+import { numberTyping } from './FieldOptions';
 
 // Lesson 35: the field types that are edited by typing. Checkboxes toggle instead (Grid.tsx); select, user,
 // attachment and AI cells get their own editors in later lessons (or none: AI fills its own cells).
@@ -25,8 +26,11 @@ export function cellText(value: unknown): string {
 // Lesson 38: where the selection goes when the editor is closed by a key (undefined = it stays on the cell)
 export type EditorExit = 'down' | 'right' | 'left' | undefined;
 
-// What a number editor accepts while typing: digits, one leading "-", one "." (letters are ignored, as on airtable.com)
-export const NUMBER_TYPING = /^-?\d*(\.\d*)?$/;
+// What a number editor accepts while typing: digits, one "." and (lesson 41: only if the field allows negative
+// numbers) one leading "-". Letters are ignored, as on airtable.com. Other types take anything.
+export function fitsTyping(field: FieldSummary, text: string) {
+  return field.type !== 'number' || numberTyping(text, field.options.allowNegative);
+}
 
 // The text typed → the value saved. Empty = null (the cell is emptied). A number is rounded to the field's
 // decimals; a date must be a real yyyy-mm-dd day. Text that isn't a valid number or date keeps the old value (ours).
@@ -104,7 +108,7 @@ export function CellEditor({
 
   function onChange(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) {
     const next = e.target.value;
-    if (field.type === 'number' && !NUMBER_TYPING.test(next)) return; // a letter: nothing changes
+    if (!fitsTyping(field, next)) return; // a letter (or a "-" the field doesn't allow): nothing changes
     setText(next);
   }
 

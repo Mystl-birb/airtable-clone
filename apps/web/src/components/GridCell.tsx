@@ -1,4 +1,4 @@
-import type { FieldSummary } from '@airtable/contract';
+import { formatNumber, type FieldSummary } from '@airtable/contract';
 import { AppIcon } from './AppIcon';
 
 // What one cell shows, by field type (editing it is CellEditor.tsx, lesson 35). The API already checked each value
@@ -36,7 +36,10 @@ export function GridCell({ field, value }: { field: FieldSummary; value: unknown
       ) : null;
     }
     case 'number':
-      return typeof value === 'number' ? <div className="grid-cell__text grid-cell__number">{value}</div> : null;
+    // Lesson 41: shown with the field's formatting (1234567 → "1,234,567.00"); the cell keeps the plain number
+    return typeof value === 'number' ? (
+      <div className="grid-cell__text grid-cell__number">{formatNumber(value, field.options)}</div>
+    ) : null;
     case 'checkbox':
       // Unchecked: an empty box that the CSS shows only in the selected cell (.is-cursor), as on airtable.com
       return (
