@@ -2,9 +2,23 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useIsMutating, useQueries, useQuery } from '@tanstack/react-query';
-import { createColumnHelper, flexRender, getCoreRowModel, useReactTable, type Row } from '@tanstack/react-table';
+import {
+  createColumnHelper,
+  flexRender,
+  getCoreRowModel,
+  useReactTable,
+  type ColumnSizingState,
+  type Row,
+} from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import type { FieldSummary, RecordPage, RecordRow } from '@airtable/contract';
+import {
+  DEFAULT_COLUMN_WIDTH,
+  MAX_COLUMN_WIDTH,
+  MIN_COLUMN_WIDTH,
+  type FieldSummary,
+  type RecordPage,
+  type RecordRow,
+} from '@airtable/contract';
 import { AppIcon } from './AppIcon';
 import { CellEditor, NUMBER_TYPING, TEXT_EDITABLE, cellText } from './CellEditor';
 import { GridCell } from './GridCell';
@@ -12,6 +26,7 @@ import { RecordMenu } from './RecordMenu';
 import { Skeleton } from './Skeleton';
 import { FIELD_ICON } from '@/lib/fieldIcons';
 import { ROW_PX, useRowHeight } from '@/lib/rowHeight';
+import { useColumnWidths, useResizeColumn } from '@/lib/useColumnWidths';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
 import {
   PAGE_SIZE,
@@ -24,7 +39,7 @@ import {
 import { useTable } from '@/lib/useTable';
 
 const SKELETON_ROWS = [0, 1, 2]; // ours: 3 grey rows while the first page loads (a new base has 3 records)
-const COLUMN_WIDTH = 180; // airtable.com's default column width (lesson 37 makes it resizable)
+const ACTIONS_WIDTH = 84; // the left block of each row (grab, number, expand): the frozen part = this + Name
 const HEAD_HEIGHT = 32; // the sticky header row: the rows start 32px down inside the scroll box
 const OVERSCAN = 10; // ours: rows drawn above and below the visible ones, so a fast scroll doesn't show gaps
 const SETTLE_MS = 150; // ours: fetch pages only once the scroll position has stayed still this long
@@ -58,9 +73,11 @@ const pageData = (results: { data?: RecordPage | null }[]) => results.map((r) =>
 // checkbox toggles on a click, Enter or Space.
 // Lesson 36: right-click a cell → the record menu (RecordMenu.tsx); Delete record removes the row at once
 // (useDeleteRecords) and the selection goes away, as on airtable.com.
+// Lesson 37: drag a header's right edge to resize its column (TanStack Table's column resizing). The column and
+// every column after it move while dragging; the end of the drag saves the width for this view (useResizeColumn).
 // Decorative until their lessons: checkboxes (39), expand buttons (50), the cell's fill handle, column menu ⌄ (44),
 // + Add field (40), the pill's "Add…" menu.
-export function Grid({ tableId }: { tableId: string }) {
+export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   const { data: table } = useTable(tableId);
   const rowHeight = ROW_PX[useRowHeight()];
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -84,6 +101,12 @@ export function Grid({ tableId }: { tableId: string }) {
   const [menu, setMenu] = useState<{ recordId: string; left: number; top: number } | null>(null);
   const menuAnchor = useRef<HTMLElement | null>(null);
   const deleteRecords = useDeleteRecords(tableId);
+  // Column widths: the saved ones (per view) with the widths changed on this page on top. `draft` is what
+  // TanStack Table changes while a column is dragged; it stays, so the column doesn't jump back while saving.
+  const { data: savedWidths } = useColumnWidths(viewId);
+  const resizeColumn = useResizeColumn(viewId);
+  const [draft, setDraft] = useState<ColumnSizingState>({});
+  const columnSizing = useMemo(() => ({ ...savedWidths, ...draft }), [savedWidths, draft]);
 
   const virtualizer = useVirtualizer({
     count: total,
@@ -160,7 +183,9 @@ export function Grid({ tableId }: { tableId: string }) {
       (fields ?? []).map((field) =>
         column.accessor((record) => record.cells[field.id], {
           id: field.id,
-          size: COLUMN_WIDTH,
+          size: DEFAULT_COLUMN_WIDTH, // a column not in the saved widths
+          minSize: MIN_COLUMN_WIDTH,
+          maxSize: MAX_COLUMN_WIDTH,
           header: () => <GridHeader field={field} />,
           cell: (ctx) => <GridCell field={field} value={ctx.getValue()} />,
         }),
@@ -168,13 +193,44 @@ export function Grid({ tableId }: { tableId: string }) {
     [fields],
   );
 
-  // getRowId: rows are found by record id (rowsById) because a drawn row's place in windowRecords isn't its index
+  // getRowId: rows are found by record id (rowsById) because a drawn row's place in windowRecords isn't its index.
+  // Column sizing: 'onChange' = the widths change while dragging (not only when the mouse is let go), like
+  // airtable.com. state.columnSizing = the widths we give it; onColumnSizingChange = TanStack asking to change them
+  // (an updater function, like React's setState(old => new)), which goes into the draft.
   const grid = useReactTable({
     data: windowRecords,
     columns,
     getCoreRowModel: getCoreRowModel(),
     getRowId: (record) => record.id,
+    columnResizeMode: 'onChange',
+    state: { columnSizing },
+    onColumnSizingChange: (updater) =>
+      setDraft((old) => (typeof updater === 'function' ? updater({ ...savedWidths, ...old }) : updater)),
   });
+  // The end of a drag: TanStack's columnSizingInfo.isResizingColumn goes from the column's id back to false.
+  // The ref remembers the id from the render before, so this effect sees that change and saves the width once.
+  // getSize() keeps it between the min and max (the raw drag value can go past them); whole pixels, as saved.
+  const resizingId = grid.getState().columnSizingInfo.isResizingColumn;
+  const lastResizingId = useRef<string | false>(false);
+  useEffect(() => {
+    const endedId = lastResizingId.current;
+    lastResizingId.current = resizingId;
+    if (!endedId || resizingId) return;
+    const width = Math.round(grid.getColumn(endedId)?.getSize() ?? DEFAULT_COLUMN_WIDTH);
+    if (width === (savedWidths?.[endedId] ?? DEFAULT_COLUMN_WIDTH)) return; // a click, or dragged back
+    resizeColumn.mutate(
+      { fieldId: endedId, width },
+      // not saved: drop it from the draft, so the column goes back to the saved width
+      {
+        onError: () =>
+          setDraft((old) => {
+            const next = { ...old };
+            delete next[endedId];
+            return next;
+          }),
+      },
+    );
+  }, [resizingId, grid, savedWidths, resizeColumn]);
   const rowsById = grid.getRowModel().rowsById;
   const primaryId = fields?.find((f) => f.isPrimary)?.id;
   const fieldsById = useMemo(() => new Map((fields ?? []).map((f) => [f.id, f])), [fields]);
@@ -241,17 +297,24 @@ export function Grid({ tableId }: { tableId: string }) {
   // The + row's right part spans the scrolling columns (all but the frozen primary) + 1 for the last right line,
   // like airtable.com (901 = 5 x 180 + 1)
   const primarySize = primaryId ? grid.getColumn(primaryId)?.getSize() ?? 0 : 0;
+  // Where the frozen part ends (its right line, the + row's left part, the summary bar's line): globals.css reads it
+  // as var(--frozen-edge). 263 = 84 + 180 - 1 for a Name column of the default width.
+  const frozenEdge = ACTIONS_WIDTH + (primaryId ? primarySize : DEFAULT_COLUMN_WIDTH) - 1;
   const columnsWidth = grid.getTotalSize() - primarySize + 1;
   // Spacers: the height of the rows above and below the drawn ones (item.start counts the header's 32px)
   const topSpace = items.length ? items[0].start - HEAD_HEIGHT : 0;
   const bottomSpace = items.length ? virtualizer.getTotalSize() - (items[items.length - 1].end - HEAD_HEIGHT) : 0;
-  const skeletonCells = fields ?? [undefined, undefined, undefined];
+  // The skeleton's cells: the columns' widths, or 3 default ones before the fields have loaded
+  const visibleColumns = grid.getVisibleLeafColumns();
+  const skeletonWidths = visibleColumns.length
+    ? visibleColumns.map((c) => c.getSize())
+    : [DEFAULT_COLUMN_WIDTH, DEFAULT_COLUMN_WIDTH, DEFAULT_COLUMN_WIDTH];
 
   return (
-    <div className="grid-wrap">
+    <div className="grid-wrap" style={{ '--frozen-edge': `${frozenEdge}px` } as React.CSSProperties}>
       <div
         ref={scrollRef}
-        className="grid"
+        className={resizingId ? 'grid is-resizing' : 'grid'}
         role="grid"
         aria-label="Grid view"
         aria-rowcount={total + 1}
@@ -272,10 +335,19 @@ export function Grid({ tableId }: { tableId: string }) {
               <div
                 key={header.id}
                 role="columnheader"
-                className={header.column.id === primaryId ? 'grid__th is-primary' : 'grid__th'}
+                className={[
+                  'grid__th',
+                  header.column.id === primaryId && 'is-primary',
+                  header.column.getIsResizing() && 'is-resizing',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
                 style={{ width: header.getSize() }}
               >
                 {flexRender(header.column.columnDef.header, header.getContext())}
+                {/* the drag handle: 16px wide over the header's right line (8px each side), with a blue line in it
+                    on hover and while dragging (CSS). getResizeHandler() starts TanStack's drag on mousedown. */}
+                <div className="grid__resize" aria-hidden="true" onMouseDown={header.getResizeHandler()} />
               </div>
             ))}
             <button type="button" className="grid__add-field" aria-label="Add field" title="Add field">
@@ -284,7 +356,7 @@ export function Grid({ tableId }: { tableId: string }) {
           </div>
 
           {loading ? (
-            SKELETON_ROWS.map((i) => <SkeletonRow key={i} height={rowHeight} cells={skeletonCells} />)
+            SKELETON_ROWS.map((i) => <SkeletonRow key={i} height={rowHeight} widths={skeletonWidths} />)
           ) : (
             <>
               <div style={{ height: topSpace }} />
@@ -308,7 +380,7 @@ export function Grid({ tableId }: { tableId: string }) {
                     onCloseEditor={() => setEditing(null)}
                   />
                 ) : (
-                  <SkeletonRow key={item.key} index={item.index} height={rowHeight} cells={skeletonCells} />
+                  <SkeletonRow key={item.key} index={item.index} height={rowHeight} widths={skeletonWidths} />
                 );
               })}
               <div style={{ height: bottomSpace }} />
@@ -474,7 +546,7 @@ function GridRow({
 }
 
 // A row whose page hasn't loaded yet (or the first load): its number if known, grey bars in the cells
-function SkeletonRow({ index, height, cells }: { index?: number; height: number; cells: unknown[] }) {
+function SkeletonRow({ index, height, widths }: { index?: number; height: number; widths: number[] }) {
   return (
     <div className="grid__row" style={{ height }} aria-hidden="true">
       <div className="grid__actions">
@@ -487,8 +559,8 @@ function SkeletonRow({ index, height, cells }: { index?: number; height: number;
           </>
         )}
       </div>
-      {cells.map((_, j) => (
-        <div key={j} className={j === 0 ? 'grid__td is-primary' : 'grid__td'} style={{ width: COLUMN_WIDTH }}>
+      {widths.map((width, j) => (
+        <div key={j} className={j === 0 ? 'grid__td is-primary' : 'grid__td'} style={{ width }}>
           <Skeleton width="60%" height={12} />
         </div>
       ))}

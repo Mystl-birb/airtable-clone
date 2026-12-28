@@ -49,6 +49,14 @@ export type ViewSummary = z.infer<typeof ViewSummary>;
 const TableWithViews = TableSummary.extend({ views: z.array(ViewSummary) });
 export type TableWithViews = z.infer<typeof TableWithViews>;
 
+// Lesson 37: column widths in px. 180 = airtable.com's default; 61 = the narrowest it let a column get (measured);
+// 2000 = our own upper limit. A view stores only the widths that were changed: { fieldId: width }.
+export const DEFAULT_COLUMN_WIDTH = 180;
+export const MIN_COLUMN_WIDTH = 61;
+export const MAX_COLUMN_WIDTH = 2000;
+const ColumnWidths = z.record(z.string(), z.number().int());
+export type ColumnWidths = z.infer<typeof ColumnWidths>;
+
 // A view name: trimmed, 1–255 like table names (255 = our own limit)
 const ViewName = z.string().trim().min(1, 'Enter a name').max(255, 'That name is too long');
 
@@ -545,6 +553,36 @@ export const contract = c.router({
         409: Message, // it is the table's last view
       },
       summary: 'Delete a view',
+    },
+    // Lesson 37: the grid's column widths for this view (only the changed ones; the rest are 180)
+    columnWidths: {
+      method: 'GET',
+      path: '/views/:id/column-widths',
+      pathParams: z.object({ id: z.string() }),
+      responses: {
+        200: z.object({ columnWidths: ColumnWidths }),
+        401: Message,
+        404: Message,
+      },
+      summary: "A view's column widths",
+    },
+    // Lesson 37: a column header's right edge was dragged. Saves one column's width in this view (airtable.com:
+    // view/resizeColumn). Answers all the view's widths.
+    resizeColumn: {
+      method: 'POST',
+      path: '/views/:id/resize-column',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({
+        fieldId: z.string(),
+        width: z.number().int().min(MIN_COLUMN_WIDTH).max(MAX_COLUMN_WIDTH),
+      }),
+      responses: {
+        200: z.object({ columnWidths: ColumnWidths }),
+        400: Message,
+        401: Message,
+        404: Message, // no such view, or the field isn't in its table
+      },
+      summary: 'Change the width of one column in a view',
     },
   },
   imports: {

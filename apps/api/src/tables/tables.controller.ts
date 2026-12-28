@@ -370,9 +370,22 @@ export class TablesController {
         }
 
         // The views, same names and order (lesson 30b). A table always has one, but just in case: "Grid view".
-        const views = source.views.length > 0 ? source.views : [{ name: 'Grid view', position: 0 }];
+        // Their column widths (lesson 37) are keyed by field id, so each old id is swapped for its copy's id.
+        const views = source.views.length > 0 ? source.views : [{ name: 'Grid view', position: 0, columnWidths: {} }];
+        const copyWidths = (json: Prisma.JsonValue) => {
+          const widths: Record<string, number> = {};
+          for (const [fieldId, width] of Object.entries(toObject(json))) {
+            if (newFieldId[fieldId] && typeof width === 'number') widths[newFieldId[fieldId]] = width;
+          }
+          return widths;
+        };
         await tx.view.createMany({
-          data: views.map((v) => ({ tableId: table.id, name: v.name, position: v.position })),
+          data: views.map((v) => ({
+            tableId: table.id,
+            name: v.name,
+            position: v.position,
+            columnWidths: copyWidths(v.columnWidths),
+          })),
         });
         return tx.table.findUniqueOrThrow({ where: { id: table.id }, select: TABLE_WITH_VIEWS });
       });

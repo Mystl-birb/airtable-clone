@@ -8741,7 +8741,7 @@ a.breadcrumb__link:focus {
   display: flex;
   flex: none;
   box-sizing: border-box;
-  width: 263px;
+  width: var(--frozen-edge, 263px); /* lesson 37: follows the Name column's width (Grid.tsx sets it) */
   height: 31px;
   padding-right: 5px;
   border-bottom: 1px solid rgb(221, 225, 227);
@@ -8768,12 +8768,13 @@ a.breadcrumb__link:focus {
   background-color: rgb(242, 244, 248);
 }
 
-/* the frozen part's right edge: a line over the whole grid height at 263 (from pixels) */
+/* the frozen part's right edge: a line over the whole grid height at 263 (from pixels); lesson 37: wherever the
+   Name column ends (--frozen-edge, set by Grid.tsx) */
 .grid__frozen-edge {
   position: absolute;
   top: 32px;
   bottom: 34px;
-  left: 263px;
+  left: var(--frozen-edge, 263px);
   z-index: 1;
   width: 1px;
   background-color: rgb(221, 225, 227);
@@ -8797,7 +8798,7 @@ a.breadcrumb__link:focus {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 263px;
+  left: var(--frozen-edge, 263px);
   width: 1px;
   background-color: rgb(204, 204, 204);
   content: '';
@@ -10297,4 +10298,50 @@ a.breadcrumb__link:focus {
 }
 .record-menu__delete .record-menu__label {
   color: rgb(177, 15, 65);
+}
+
+/* ---------- Lesson 37: Resize columns ----------
+   A header's right edge is a 16px drag handle (8px each side of the line), with a 3px blue line in it that shows
+   on hover and while dragging. All measured on airtable.com (.resizeHandle / .draggingLine) except where "ours". */
+.grid__resize {
+  position: absolute;
+  top: 0;
+  right: -8px;
+  z-index: 2;
+  width: 16px;
+  height: 31px;
+  cursor: ew-resize;
+}
+.grid__resize::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 7px;
+  width: 3px;
+  border-radius: 2px;
+  background-color: rgb(22, 110, 225);
+  opacity: 0;
+  content: '';
+}
+.grid__resize:hover::after,
+.grid__th.is-resizing .grid__resize::after {
+  opacity: 1;
+}
+/* the dragged column keeps its hover grey while the mouse is elsewhere */
+.grid__th.is-resizing {
+  background-color: rgb(248, 248, 248);
+}
+/* ours: while dragging, the ew-resize cursor everywhere in the grid, no text selection, no name tooltips */
+.grid.is-resizing,
+.grid.is-resizing * {
+  cursor: ew-resize !important;
+  user-select: none;
+}
+.grid.is-resizing .grid__th-tip {
+  visibility: hidden;
+}
+/* ours: the corner and the frozen Name header stay above the handles of columns scrolled under them */
+.grid__corner,
+.grid__th.is-primary {
+  z-index: 3;
 }
