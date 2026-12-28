@@ -22,6 +22,8 @@ export function usePopup({
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
+        // Lesson 41: already handled inside the popup (a dropdown in the field form closed itself): stay open
+        if (e.defaultPrevented) return;
         e.preventDefault();
         onClose();
         anchorRef.current?.focus();

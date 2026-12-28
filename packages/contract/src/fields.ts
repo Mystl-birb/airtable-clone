@@ -26,18 +26,33 @@ const SelectChoice = z.object({
 });
 export type SelectChoice = z.infer<typeof SelectChoice>;
 
+// Lesson 41: a number's formatting, as airtable.com's Number form offers it (measured, scratchpad base20/).
+// separators: which characters group thousands and mark decimals ("local" = the browser's own, en-US: 1,000,000.00).
+// abbreviation: divide by a thousand / million / billion and add K / M / B (1234567 with K → 1,234.6K).
+export const NUMBER_SEPARATORS = ['local', 'commaPeriod', 'periodComma', 'spaceComma', 'spacePeriod'] as const;
+export const NUMBER_ABBREVIATIONS = ['none', 'thousand', 'million', 'billion'] as const;
+
 // 1. OPTIONS per type. Option names follow Airtable's public API (number "precision" 0-8 decimals, date
 // "dateFormat"); their defaults are measured with each type's lesson. Every option has a .default(), so an
 // empty {} (what lesson 26 stored for every field) is valid for every type and gets the defaults filled in.
 // z.object() drops keys it doesn't know, so junk saved in the jsonb never reaches the app.
 export const fieldOptionsSchemas = {
-  singleLineText: z.object({}),
+  // Lesson 41: defaultValue = what a NEW record gets in this cell (measured: existing rows stay empty)
+  singleLineText: z.object({ defaultValue: z.string().max(10_000).optional() }),
   multilineText: z.object({}),
   singleCollaborator: z.object({}),
   singleSelect: z.object({ choices: z.array(SelectChoice).default([]) }),
   multipleAttachments: z.object({}),
   aiText: z.object({}),
-  number: z.object({ precision: z.number().int().min(0).max(8).default(0) }),
+  // precision 1 = airtable.com's default for a new number field (measured "1 (1.0)"); the rest: lesson 41
+  number: z.object({
+    precision: z.number().int().min(0).max(8).default(1),
+    separators: z.enum(NUMBER_SEPARATORS).default('local'),
+    showThousandsSeparator: z.boolean().default(true),
+    abbreviation: z.enum(NUMBER_ABBREVIATIONS).default('none'),
+    allowNegative: z.boolean().default(false),
+    defaultValue: z.number().finite().optional(),
+  }),
   checkbox: z.object({}),
   date: z.object({ dateFormat: z.enum(['local', 'friendly', 'us', 'european', 'iso']).default('local') }),
   phoneNumber: z.object({}),
@@ -103,6 +118,52 @@ export function cellSchema(field: FieldSummary): z.ZodTypeAny {
     return cellValueSchemas.singleSelect.refine((id) => ids.includes(id), 'Not one of the choices');
   }
   return cellValueSchemas[field.type];
+}
+
+// Lesson 41: the cells a new record starts with: every field's defaultValue (fields without one stay empty).
+// Python comparison: {f.id: f.options.default_value for f in fields if f.options.default_value is not None}
+export function defaultCells(fields: FieldSummary[]): Record<string, unknown> {
+  const cells: Record<string, unknown> = {};
+  for (const field of fields) {
+    if ((field.type === 'singleLineText' || field.type === 'number') && field.options.defaultValue !== undefined) {
+      cells[field.id] = field.options.defaultValue;
+    }
+  }
+  return cells;
+}
+
+// Lesson 41: a number as its field shows it (the grid's cells, the form's "Example: 3,456.0"). Measured:
+// 1234567 with 2 decimals → "1,234,567.00"; -3.456 → "-3.46"; 1234567 with Thousand → "1,234.6K".
+// toFixed rounds to the decimals; the thousands are grouped by hand with the chosen characters.
+const SEPARATOR_CHARS: Record<Exclude<NumberOptions['separators'], 'local'>, [string, string]> = {
+  commaPeriod: [',', '.'],
+  periodComma: ['.', ','],
+  spaceComma: [' ', ','],
+  spacePeriod: [' ', '.'],
+};
+const ABBREVIATION: Record<NumberOptions['abbreviation'], [number, string]> = {
+  none: [1, ''],
+  thousand: [1e3, 'K'],
+  million: [1e6, 'M'],
+  billion: [1e9, 'B'],
+};
+type NumberOptions = z.infer<(typeof fieldOptionsSchemas)['number']>;
+
+// The browser's own separators for "Local": Intl formats 1000.5 and we read back which characters it used
+function localSeparators(): [string, string] {
+  const parts = new Intl.NumberFormat().formatToParts(1000.5);
+  return [parts.find((p) => p.type === 'group')?.value ?? ',', parts.find((p) => p.type === 'decimal')?.value ?? '.'];
+}
+
+export function formatNumber(value: number, options: NumberOptions): string {
+  const [divisor, suffix] = ABBREVIATION[options.abbreviation];
+  const fixed = (Math.abs(value) / divisor).toFixed(options.precision);
+  const [whole, decimals] = fixed.split('.');
+  const [group, point] = options.separators === 'local' ? localSeparators() : SEPARATOR_CHARS[options.separators];
+  // \B(?=(\d{3})+$) = every spot inside the digits with a multiple of 3 digits after it: 1234567 → 1,234,567
+  const grouped = options.showThousandsSeparator ? whole.replace(/\B(?=(\d{3})+$)/g, group) : whole;
+  const sign = value < 0 && Number(fixed) !== 0 ? '-' : ''; // -0.001 with 2 decimals shows 0.00, not -0.00
+  return sign + grouped + (decimals ? point + decimals : '') + suffix;
 }
 
 // A record's cells, cleaned for these fields: keys of fields that no longer exist are dropped, and so is a

@@ -2,8 +2,9 @@
 
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { FIELD_NAME_MAX, type CreatableFieldType } from '@airtable/contract';
+import { FIELD_NAME_MAX, fieldOptionsSchemas, type CreatableFieldType } from '@airtable/contract';
 import { AppIcon, type IconName } from './AppIcon';
+import { FieldOptions } from './FieldOptions';
 import { useAddField } from '@/lib/useTable';
 import { usePopup } from '@/lib/usePopup';
 
@@ -58,6 +59,7 @@ const AGENTS: { label: string; icon: IconName; color?: string; hover?: string }[
 // The line under the type in the form: measured for these three; the other types show none until their lessons
 const DESCRIPTIONS: Partial<Record<CreatableFieldType, string>> = {
   singleLineText: 'Enter text, or prefill each new cell with a default value.',
+  multilineText: 'Enter multiple lines of text.', // lesson 41
   number: 'Enter a number, or prefill each new cell with a default value.',
   singleSelect: 'Select one predefined option from a list, or prefill each new cell with a default option.',
 };
@@ -69,7 +71,7 @@ const DESCRIPTIONS: Partial<Record<CreatableFieldType, string>> = {
 // - clicking a type turns the same dialog into a form: field name (focused), the type, a line about it,
 //   Cancel / Create; Esc or a click outside closes it.
 // Ours: ↑ / ↓ / Enter in the search, Enter in the name = Create, the type button goes back to the list, the error
-// line. Default values and each type's options come with lessons 41-43.
+// line. Lesson 41: the settings of single line text, long text and number (FieldOptions); the others: lessons 42-43.
 export function AddFieldPopup({
   tableId,
   anchorRef,
@@ -85,6 +87,8 @@ export function AddFieldPopup({
   const [active, setActive] = useState(-1); // the highlighted row of the list (keyboard), -1 = none
   const [chosen, setChosen] = useState<Kind & { type: CreatableFieldType } | null>(null);
   const [name, setName] = useState('');
+  const [options, setOptions] = useState<Record<string, unknown>>({}); // only what the user changed (lesson 41)
+  const [defaultText, setDefaultText] = useState(''); // the Default box, as typed
   const addField = useAddField(tableId);
   usePopup({ popupRef, anchorRef, onClose });
 
@@ -104,6 +108,8 @@ export function AddFieldPopup({
     if (!kind.type) return; // a type we don't build
     setChosen({ ...kind, type: kind.type });
     setName('');
+    setOptions({}); // another type: its own settings, all at their defaults
+    setDefaultText('');
     addField.reset(); // no error left over from an earlier try
   }
   function backToList() {
@@ -113,7 +119,16 @@ export function AddFieldPopup({
   }
   function create() {
     if (!chosen || addField.isPending) return;
-    addField.mutate({ name: name.trim(), type: chosen.type }, { onSuccess: onClose });
+    // The Default box → defaultValue: text as typed; a number rounded to the chosen decimals, like a cell.
+    // Empty (or just "-" / ".") = no default.
+    const sent: Record<string, unknown> = { ...options };
+    if (chosen.type === 'singleLineText' && defaultText.trim()) sent.defaultValue = defaultText;
+    if (chosen.type === 'number') {
+      const n = Number(defaultText);
+      const { precision } = fieldOptionsSchemas.number.parse(options);
+      if (/\d/.test(defaultText) && Number.isFinite(n)) sent.defaultValue = Number(n.toFixed(precision));
+    }
+    addField.mutate({ name: name.trim(), type: chosen.type, options: sent }, { onSuccess: onClose });
   }
 
   // ↑ / ↓ move the highlight (wrapping around), Enter picks it
@@ -145,13 +160,17 @@ export function AddFieldPopup({
     </button>
   );
 
+  // Lesson 41 fix: nothing until the place is known. Mounted hidden (visibility: hidden), the search box couldn't
+  // take the focus: autoFocus runs once, when the input mounts, and a hidden input can't be focused.
+  if (!pos) return null;
+
   return createPortal(
     <div
       ref={popupRef}
       className={chosen ? 'add-field add-field--form' : 'add-field'}
       role="dialog"
       aria-label="Create field"
-      style={pos ? { top: pos.top, left: pos.left, maxHeight: pos.maxHeight } : { visibility: 'hidden' }}
+      style={{ top: pos.top, left: pos.left, maxHeight: pos.maxHeight }}
     >
       {chosen ? (
         <>
@@ -175,6 +194,13 @@ export function AddFieldPopup({
             </button>
           </div>
           {DESCRIPTIONS[chosen.type] && <p className="add-field__desc">{DESCRIPTIONS[chosen.type]}</p>}
+          <FieldOptions
+            type={chosen.type}
+            options={options}
+            onChange={(patch) => setOptions((old) => ({ ...old, ...patch }))}
+            defaultText={defaultText}
+            onDefaultText={setDefaultText}
+          />
           {addField.error && (
             <p className="add-field__error" role="alert">
               {addField.error.message}

@@ -21,7 +21,7 @@ import {
 } from '@airtable/contract';
 import { AddFieldPopup } from './AddFieldPopup';
 import { AppIcon } from './AppIcon';
-import { CellEditor, NUMBER_TYPING, TEXT_EDITABLE, cellText, type EditorExit } from './CellEditor';
+import { CellEditor, TEXT_EDITABLE, cellText, fitsTyping, type EditorExit } from './CellEditor';
 import { GridCell } from './GridCell';
 import { RecordMenu } from './RecordMenu';
 import { Skeleton } from './Skeleton';
@@ -578,7 +578,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
         // A number field ignores keys that can't be part of a number.
         e.preventDefault();
         const typed = text + e.key;
-        if (field.type !== 'number' || NUMBER_TYPING.test(typed)) edit(cursor.index, field, typed);
+        if (fitsTyping(field, typed)) edit(cursor.index, field, typed);
       }
     }
   }

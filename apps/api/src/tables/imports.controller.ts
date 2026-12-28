@@ -124,7 +124,8 @@ export class ImportsController {
                   tableId: created.id,
                   name: names[i],
                   type: chosen.type,
-                  options: chosen.type === 'number' ? { precision: decimals } : {},
+                  // allowNegative: a CSV can hold negatives, so imported numbers allow them (ours, lesson 41)
+                  options: chosen.type === 'number' ? { precision: decimals, allowNegative: true } : {},
                   isPrimary: i === 0,
                   position: i,
                 },
