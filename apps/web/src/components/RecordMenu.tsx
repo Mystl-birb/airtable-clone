@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { AppIcon, type IconName } from './AppIcon';
 import { usePopup } from '@/lib/usePopup';
 
-type Item = { icon: IconName; label: string };
+type Item = { icon: IconName; label: string; danger?: boolean }; // danger: the delete item (red label)
 
 // airtable.com's record menu (right-click a cell), its groups between dividers in order (lesson 36 capture).
 // Delete record works; the rest are decorative for now (they only close the menu): Insert above / below and
@@ -26,7 +26,15 @@ const GROUPS: Item[][] = [
     { icon: 'Link', label: 'Copy cell URL' },
     { icon: 'EnvelopeSimple', label: 'Send record' },
   ],
-  [{ icon: 'Trash', label: 'Delete record' }],
+  [{ icon: 'Trash', label: 'Delete record', danger: true }],
+];
+
+// Lesson 39: right-click inside a selection of several records (a range over 2+ rows, or ticked rows) → this
+// shorter menu instead (measured: "Ask Omni about 2 records", then the two items, same look). Delete works.
+const selectionGroups = (count: number): Item[][] => [
+  [{ icon: 'Omni', label: `Ask Omni about ${count.toLocaleString('en-US')} records` }],
+  [{ icon: 'EnvelopeSimple', label: 'Send all selected records' }],
+  [{ icon: 'Trash', label: 'Delete all selected records', danger: true }],
 ];
 
 // Measured on airtable.com: role=menu, 240 wide, padding 12, radius 6, elevation-high shadow (the .base-menu look);
@@ -36,14 +44,17 @@ const GROUPS: Item[][] = [
 export function RecordMenu({
   at,
   anchorRef,
+  count,
   onClose,
   onDelete,
 }: {
   at: { left: number; top: number }; // the mouse position of the right-click
   anchorRef: RefObject<HTMLElement | null>; // the cell: Esc puts the focus back on it
+  count?: number; // lesson 39: how many records are selected (undefined = the one right-clicked record)
   onClose: () => void;
-  onDelete: () => void;
+  onDelete: () => void; // the record, or every selected record
 }) {
+  const groups = count === undefined ? GROUPS : selectionGroups(count);
   const menuRef = useRef<HTMLUListElement>(null);
   const [pos, setPos] = useState(at);
   usePopup({ popupRef: menuRef, anchorRef, onClose, itemSelector: '[role="menuitem"]' });
@@ -66,11 +77,11 @@ export function RecordMenu({
       ref={menuRef}
       className="base-menu record-menu"
       role="menu"
-      aria-label="Record actions"
+      aria-label={count === undefined ? 'Record actions' : 'Selected records actions'}
       style={{ top: pos.top, left: pos.left }}
       onContextMenu={(e) => e.preventDefault()} // a right-click on the menu itself doesn't open the browser's menu
     >
-      {GROUPS.map((group, g) => (
+      {groups.map((group, g) => (
         <Fragment key={g}>
           {g > 0 && <li className="base-menu__divider" role="separator" />}
           {group.map((item) => (
@@ -79,11 +90,11 @@ export function RecordMenu({
                 type="button"
                 role="menuitem"
                 tabIndex={-1}
-                className={item.label === 'Delete record' ? 'base-menu__item record-menu__delete' : 'base-menu__item'}
+                className={item.danger ? 'base-menu__item record-menu__delete' : 'base-menu__item'}
                 onMouseEnter={(e) => e.currentTarget.focus()}
                 onClick={() => {
                   onClose();
-                  if (item.label === 'Delete record') onDelete();
+                  if (item.danger) onDelete();
                 }}
               >
                 <AppIcon name={item.icon} size={16} />

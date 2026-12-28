@@ -438,6 +438,32 @@ export const contract = c.router({
       },
       summary: 'Delete records from a table',
     },
+        // Right-click a selection → "Delete all selected records" (lesson 39). The rows are given by their PLACE in the
+    // table (row 0 = the first, in position order), as ranges: a selection can cover rows whose page was never
+    // loaded (Shift+click far down, or the header checkbox on 100k rows), so the browser doesn't know their ids.
+    // { from: 0, to: 99999 } = every row of a 100k table in one small request. Overlapping ranges are fine.
+    deleteRows: {
+      method: 'POST',
+      path: '/tables/:id/records/delete-rows',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({
+        ranges: z
+          .array(
+            z
+              .object({ from: z.number().int().min(0), to: z.number().int().min(0) })
+              .refine((r) => r.from <= r.to, 'A range ends before it starts'),
+          )
+          .min(1)
+          .max(10000),
+      }),
+      responses: {
+        200: z.object({ deleted: z.number().int(), total: z.number().int() }),
+        400: Message,
+        401: Message,
+        404: Message,
+      },
+      summary: 'Delete rows by their place in the table',
+    },
     
     // "+ Add or import" → Start from scratch (lesson 29): a new table at the end of the tab bar, named "Table N"
     // (the first unused number, like airtable.com), with the same 6 fields and 3 empty records as a new base.
