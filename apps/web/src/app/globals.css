@@ -10165,8 +10165,7 @@ a.breadcrumb__link:focus {
 .grid__td:focus {
   outline: none; /* the blue ring shows the selected cell */
 }
-.grid__td.is-cursor,
-.grid__row[role='row']:hover .grid__td.is-cursor {
+.grid__td.is-cursor {
   position: relative;
   z-index: 1;
   overflow: visible; /* the fill handle and the long text editor stick out */
@@ -10176,20 +10175,37 @@ a.breadcrumb__link:focus {
   box-shadow: rgb(22, 110, 225) 0 0 0 2px;
   transform: translate(1px, -1px);
 }
+.grid__row[role='row']:hover .grid__td.is-cursor:not(.is-primary) {
+  background-color: rgb(255, 255, 255); /* white even on row hover */
+}
+/* The frozen (primary) column's selected cell: airtable.com draws no ring on its right side, the frozen column's
+   grey divider is there instead (base14 screenshots), and its text turns blue (from pixels: exactly the ring's
+   rgb(22,110,225)). The ring = two shadows moved 2px left (one up, one down): together they cover the left, top
+   and bottom, and stop before the right edge. The last 3px (under the divider, sticking out because of the 1px
+   shift) stay see-through: the next column (or its grey row hover) shows there, as on airtable.com. */
 .grid__td.is-primary.is-cursor {
   position: sticky;
   z-index: 3;
+  background-color: transparent;
+  background-image: linear-gradient(to right, rgb(255, 255, 255) calc(100% - 3px), transparent calc(100% - 3px));
+  box-shadow: rgb(22, 110, 225) -2px -2px 0 0, rgb(22, 110, 225) -2px 2px 0 0;
+}
+.grid__td.is-primary.is-cursor .grid-cell__text {
+  color: rgb(22, 110, 225);
 }
 .grid__td.is-cursor.is-editing {
   box-shadow: rgb(22, 110, 225) 0 0 0 1px;
 }
+.grid__td.is-primary.is-cursor.is-editing {
+  box-shadow: rgb(22, 110, 225) -1px -1px 0 0, rgb(22, 110, 225) -1px 1px 0 0;
+}
 .cell-editor {
   position: absolute;
   top: 0;
-  left: 0;
+  left: -1px; /* on the cell's own left edge, as on airtable.com: next to the frozen column its left side is hidden */
   z-index: 1;
   box-sizing: border-box;
-  width: 100%; /* the cell inside its 1px left border: 179 */
+  width: calc(100% + 1px);
   height: calc(100% - 1px); /* 30 in a 32 row */
   margin: 0;
   padding: 6px 5px 6px 6px;
@@ -10214,6 +10230,13 @@ a.breadcrumb__link:focus {
   overflow: hidden auto;
   resize: none;
   box-shadow: rgb(22, 110, 225) 0 0 0 1px;
+}
+/* in the frozen column the editor also stops at the divider, with no right side (base14 screenshot) */
+.grid__td.is-primary .cell-editor {
+  width: calc(100% - 1px);
+}
+.grid__td.is-primary .cell-editor--long {
+  box-shadow: rgb(22, 110, 225) -1px -1px 0 0, rgb(22, 110, 225) -1px 1px 0 0;
 }
 .grid-cell__expand {
   position: absolute;
@@ -10257,4 +10280,21 @@ a.breadcrumb__link:focus {
   margin-top: -2px;
   border: 2px solid rgb(229, 229, 229);
   border-radius: 4px;
+}
+
+/* ---------- Lesson 36: Delete rows ----------
+   The record menu (right-click a cell) uses the .base-menu look (240 wide, padding 12, radius 6, 34px items, 1px
+   dividers with 8px around: 432 tall, measured). Its label sits 4px further right than our other menus (ml-half
+   on airtable.com: icon 16 + 12 + 4). The focus follows the mouse, and the focused item is the highlighted one
+   (rgba(0,0,0,.05), the first item when it opens). "Delete record": red label rgb(177,15,65), dark icon. */
+.record-menu__label {
+  margin-left: 4px;
+}
+.record-menu .base-menu__item:focus,
+.record-menu .base-menu__item:focus-visible {
+  outline: none; /* the grey highlight shows the focused item, for the mouse and the keyboard alike */
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.record-menu__delete .record-menu__label {
+  color: rgb(177, 15, 65);
 }

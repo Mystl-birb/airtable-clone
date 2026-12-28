@@ -8,11 +8,19 @@ import type { FieldSummary, RecordPage, RecordRow } from '@airtable/contract';
 import { AppIcon } from './AppIcon';
 import { CellEditor, NUMBER_TYPING, TEXT_EDITABLE, cellText } from './CellEditor';
 import { GridCell } from './GridCell';
+import { RecordMenu } from './RecordMenu';
 import { Skeleton } from './Skeleton';
 import { FIELD_ICON } from '@/lib/fieldIcons';
 import { ROW_PX, useRowHeight } from '@/lib/rowHeight';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
-import { PAGE_SIZE, generateKey, recordPageQuery, useAddRecord, useUpdateCell } from '@/lib/useRecords';
+import {
+  PAGE_SIZE,
+  generateKey,
+  recordPageQuery,
+  useAddRecord,
+  useDeleteRecords,
+  useUpdateCell,
+} from '@/lib/useRecords';
 import { useTable } from '@/lib/useTable';
 
 const SKELETON_ROWS = [0, 1, 2]; // ours: 3 grey rows while the first page loads (a new base has 3 records)
@@ -48,6 +56,8 @@ const pageData = (results: { data?: RecordPage | null }[]) => results.map((r) =>
 // Lesson 35: a click selects a cell (airtable.com calls it the cursor: a blue ring); double-click, Enter or just
 // typing opens its editor (CellEditor.tsx), and the change is saved at once (useUpdateCell, optimistic). A selected
 // checkbox toggles on a click, Enter or Space.
+// Lesson 36: right-click a cell → the record menu (RecordMenu.tsx); Delete record removes the row at once
+// (useDeleteRecords) and the selection goes away, as on airtable.com.
 // Decorative until their lessons: checkboxes (39), expand buttons (50), the cell's fill handle, column menu ⌄ (44),
 // + Add field (40), the pill's "Add…" menu.
 export function Grid({ tableId }: { tableId: string }) {
@@ -70,6 +80,10 @@ export function Grid({ tableId }: { tableId: string }) {
   const [cursor, setCursor] = useState<CellRef | null>(null);
   const [editing, setEditing] = useState<{ startText: string } | null>(null);
   const updateCell = useUpdateCell(tableId);
+  // The record menu: which record, and where the mouse was (null = closed). menuAnchor = the right-clicked cell.
+  const [menu, setMenu] = useState<{ recordId: string; left: number; top: number } | null>(null);
+  const menuAnchor = useRef<HTMLElement | null>(null);
+  const deleteRecords = useDeleteRecords(tableId);
 
   const virtualizer = useVirtualizer({
     count: total,
@@ -174,12 +188,24 @@ export function Grid({ tableId }: { tableId: string }) {
   // A click: selects the cell, or toggles a checkbox that was already selected (airtable.com: the first click on a
   // checkbox only selects it)
   function select(record: RecordRow, field: FieldSummary) {
+    setMenu(null); // a click on the right-clicked cell itself closes its menu too
     if (cursor?.recordId === record.id && cursor.fieldId === field.id) {
       if (field.type === 'checkbox') toggle(record, field.id);
       return;
     }
     setCursor({ recordId: record.id, fieldId: field.id });
     setEditing(null);
+  }
+
+  // Right-click: the cell is selected and the record menu opens at the mouse, instead of the browser's own menu.
+  // A right-click inside an open editor keeps the browser's menu (copy / paste).
+  function openMenu(record: RecordRow, field: FieldSummary, e: React.MouseEvent<HTMLElement>) {
+    if ((e.target as HTMLElement).closest('.cell-editor')) return;
+    e.preventDefault();
+    setCursor({ recordId: record.id, fieldId: field.id });
+    setEditing(null);
+    menuAnchor.current = e.currentTarget;
+    setMenu({ recordId: record.id, left: e.clientX, top: e.clientY });
   }
 
   // Keys pressed on the selected cell (the editor handles its own keys). e.preventDefault stops the key doing its
@@ -277,6 +303,7 @@ export function Grid({ tableId }: { tableId: string }) {
                     editing={cursor?.recordId === row.id ? editing : null}
                     onSelect={select}
                     onEdit={edit}
+                    onMenu={openMenu}
                     onSave={(field, value) => updateCell.mutate({ recordId: row.id, fieldId: field.id, value })}
                     onCloseEditor={() => setEditing(null)}
                   />
@@ -324,6 +351,17 @@ export function Grid({ tableId }: { tableId: string }) {
           {GHOST_TIP}
         </div>
       )}
+      {menu && (
+        <RecordMenu
+          at={{ left: menu.left, top: menu.top }}
+          anchorRef={menuAnchor}
+          onClose={() => setMenu(null)}
+          onDelete={() => {
+            setCursor(null);
+            deleteRecords.mutate([menu.recordId]);
+          }}
+        />
+      )}
       <div className="grid__pill">
         <button type="button" className="grid__pill-add" aria-label="Add record" disabled={loading} onClick={add}>
           <AppIcon name="Plus" size={16} />
@@ -349,6 +387,7 @@ function GridRow({
   editing,
   onSelect,
   onEdit,
+  onMenu,
   onSave,
   onCloseEditor,
 }: {
@@ -361,6 +400,7 @@ function GridRow({
   editing: { startText: string } | null;
   onSelect: (record: RecordRow, field: FieldSummary) => void;
   onEdit: (record: RecordRow, field: FieldSummary, startText: string) => void;
+  onMenu: (record: RecordRow, field: FieldSummary, e: React.MouseEvent<HTMLElement>) => void;
   onSave: (field: FieldSummary, value: unknown) => void;
   onCloseEditor: () => void;
 }) {
@@ -403,6 +443,7 @@ function GridRow({
             className={className}
             style={{ width: cell.column.getSize() }}
             onClick={() => onSelect(row.original, field)}
+            onContextMenu={(e) => onMenu(row.original, field, e)}
             onDoubleClick={() => {
               if (TEXT_EDITABLE.has(field.type)) onEdit(row.original, field, cellText(cell.getValue()));
             }}

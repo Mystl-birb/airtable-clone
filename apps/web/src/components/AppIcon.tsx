@@ -33,7 +33,9 @@ export type IconName =
   // the import preview: number / checkbox / date field icons and "All Fields" (lesson 33c-2)
   | 'HashStraight' | 'CheckSquare' | 'CalendarBlank' | 'Multiselect'
   // the import preview's type menu (lesson 33c-3)
-  | 'Phone' | 'RichText' | 'Clock' | 'CurrencyDollarSimple' | 'Percent' | 'ArrowRightList';
+  | 'Phone' | 'RichText' | 'Clock' | 'CurrencyDollarSimple' | 'Percent' | 'ArrowRightList'
+  // the record menu (right-click a cell, lesson 36)
+  | 'ArrowDown' | 'Chat';
 
 export function AppIcon({ name, size = 20, className = '' }: { name: IconName; size?: number; className?: string }) {
   return (
