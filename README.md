@@ -35,7 +35,7 @@ Every colour, size and hover state is measured from airtable.com with Playwright
 - [x] 13b. AI Plays page (`/ai-plays`, with a working filter)
 - [x] 14. Sign-up page
 - [x] 15. Login page
-- -----------------------------------------------------------------------------------Day 1 progress-----------------------------------------------------
+- -------------------------------------------------------------------Day 1 progress---------------------------------------------------------------------
 - [x] 16. Google login + dev login
 - [x] 17. Current user (me) + logout
 
@@ -57,7 +57,7 @@ Every colour, size and hover state is measured from airtable.com with Playwright
 - [x] 27. Field zod schemas
 - [x] 28. Base header
 - [x] 29. Table tabs
-- -----------------------------------------------------------------------------------Day 2 progress-----------------------------------------------------
+- -------------------------------------------------------------------Day 2 progress---------------------------------------------------------------------
 - [x] 30. View sidebar
 - [x] 31. Toolbar
 - [x] 32. Read-only grid (TanStack Table)
