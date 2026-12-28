@@ -10116,3 +10116,34 @@ a.breadcrumb__link:focus {
   border-radius: 50%;
   background-color: #fff;
 }
+
+/* ---------- Lesson 34: add a row (the + row and the Add pill's + work) ----------
+   Measured on airtable.com (scratchpad base13/: headed watch run, the user hovered and added rows).
+   The + row's tooltip: white, padding 4 8, radius 3, a 2px ring rgba(0,0,0,.1) instead of a shadow, 13px/18 on
+   one line (392.5 x 26). It sits at the hovered half's left edge (the right half starts where the frozen part
+   ends), 5px under the row; fixed, so the grid's scroll box can't cut it off. The fade-in is ours (.2s). */
+.grid__ghost-tip {
+  position: fixed;
+  z-index: 10;
+  padding: 4px 8px;
+  border-radius: 3px;
+  box-shadow: rgba(0, 0, 0, 0.1) 0 0 0 2px;
+  background-color: rgb(255, 255, 255);
+  font-size: 13px;
+  line-height: 18px;
+  color: rgb(29, 31, 37);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: csv-fade-in 0.2s ease-out; /* the opacity 0 → 1 keyframes from lesson 33c-3 */
+}
+/* The Add pill: both halves go grey-blue on hover (rgb(229,233,240) from pixels; .085s ease-in is already set) */
+.grid__pill-add:hover,
+.grid__pill-more:hover {
+  background-color: rgb(229, 233, 240);
+}
+.grid__pill-add:disabled {
+  cursor: default; /* ours: while the table is still loading */
+}
+.grid__pill-add:disabled:hover {
+  background-color: rgb(255, 255, 255);
+}

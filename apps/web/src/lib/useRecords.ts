@@ -1,4 +1,5 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import type { RecordPage } from '@airtable/contract';
 import { browserApi } from './api';
 
 // Lesson 33: a table's records come in pages of PAGE_SIZE rows (100 = ours; the API allows up to 500).
@@ -22,6 +23,38 @@ export function recordPageQuery(tableId: string, page: number) {
       return res.body;
     },
     staleTime: 30_000, // ours: scrolling back to a page within 30 s reuses it without asking the API again
+  });
+}
+
+// "+" under the last record / the Add pill's + (lesson 34): one empty record at the end of the table.
+// Not optimistic: the API answers in a few ms and the row needs its real id anyway. Instead of reloading pages,
+// the answer is written into the cache by hand:
+// - every cached page gets the new total, so the grid (and its scrollbar) grows by one row;
+// - the page the new row falls in gets the record added at its end, if that page is cached and ends right before
+//   the new row. Otherwise (not cached, or out of step after quick clicks) that page is marked stale and loads
+//   again when it's on screen.
+export function useAddRecord(tableId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const res = await browserApi.tables.addRecord({ params: { id: tableId }, body: {} });
+      if (res.status !== 201) throw new Error('Could not add the record.');
+      return res.body;
+    },
+    onSuccess: ({ record, total }) => {
+      const index = total - 1; // the new record is the last row
+      queryClient.setQueriesData<RecordPage | null>(
+        { queryKey: ['tables', tableId, 'records'] },
+        (page) => page && { ...page, total },
+      );
+      const { queryKey } = recordPageQuery(tableId, Math.floor(index / PAGE_SIZE));
+      const page = queryClient.getQueryData(queryKey);
+      if (page && page.offset + page.records.length === index) {
+        queryClient.setQueryData(queryKey, { ...page, records: [...page.records, record] });
+      } else {
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    },
   });
 }
 

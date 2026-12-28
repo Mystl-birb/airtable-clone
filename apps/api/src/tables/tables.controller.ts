@@ -146,7 +146,37 @@ export class TablesController {
       return { status: 201, body: { added } };
     });
   }
+  // POST /api/tables/:id/records (lesson 34): the "+" row / the Add pill's +. One empty record at the end.
+  // Same lock as generate: two quick clicks (or a click during a generate) wait their turn here, so each new row
+  // reads a MAX(position) nobody else is using. The count afterwards tells the grid the new row's index.
+  @TsRestHandler(contract.tables.addRecord)
+  addRecord(@Req() req: Request) {
+    return tsRestHandler(contract.tables.addRecord, async ({ params }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
 
+      const table = await this.prisma.table.findFirst({
+        where: this.ownedTable(params.id, user.id),
+        select: { id: true },
+      });
+      if (!table) return { status: 404, body: { message: 'Table not found' } };
+
+      const { record, total } = await this.prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${table.id}))`;
+        const last = await tx.record.aggregate({ where: { tableId: table.id }, _max: { position: true } });
+        const record = await tx.record.create({
+          data: { tableId: table.id, position: (last._max.position ?? -1) + 1 }, // cells: the {} default = all empty
+          select: { id: true, createdAt: true },
+        });
+        const total = await tx.record.count({ where: { tableId: table.id } });
+        return { record, total };
+      });
+      return {
+        status: 201,
+        body: { record: { id: record.id, cells: {}, createdAt: record.createdAt.toISOString() }, total },
+      };
+    });
+  }
   // POST /api/bases/:baseId/tables: "+ Add or import" → Start from scratch (lesson 29). The base must be the
   // user's and not in the trash; the new table goes to the end of the tab bar with the first free "Table N" name
   // (Table 1 + Table 2 → "Table 3"; if a table is already called "Table 3", it tries "Table 4"...).
