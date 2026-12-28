@@ -2,11 +2,15 @@ import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { TablesController } from './tables.controller';
 import { ViewsController } from './views.controller';
+import { ImportsController } from './imports.controller';
+import { ImportStore } from './csv-import';
 
-// Tables, fields and records (lesson 26), and their views (lesson 30b). AuthModule is imported for SessionService,
-// like BasesModule.
+// Tables, fields and records (lesson 26), their views (lesson 30b) and the CSV import (lesson 33c). AuthModule is
+// imported for SessionService, like BasesModule. providers = classes Nest creates ONCE and hands to every controller
+// that asks for them in its constructor: both import routes get the same ImportStore.
 @Module({
   imports: [AuthModule],
-  controllers: [TablesController, ViewsController],
+  controllers: [TablesController, ViewsController, ImportsController],
+  providers: [ImportStore],
 })
 export class TablesModule {}

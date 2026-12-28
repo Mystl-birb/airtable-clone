@@ -6,13 +6,13 @@ import { AppIcon, type IconName } from './AppIcon';
 import { usePopup } from '@/lib/usePopup';
 
 // One row of "Add from other sources". icon = a sprite icon; logo = one of airtable.com's colour logos
-// (Google Calendar, Sheets, Excel, Salesforce are <img>s there: not captured yet, so an empty 16px slot until
-// lesson 33, which builds the CSV import). pill = a plan badge on the right.
-type Source = { label: string; icon?: IconName; logo?: true; mark?: true; pill?: 'business'; more?: true };
+// (Google Calendar, Sheets, Excel, Salesforce are <img>s there: not captured, so an empty 16px slot).
+// pill = a plan badge on the right. csv = the one source that works: CSV file (lesson 33c).
+type Source = { label: string; icon?: IconName; logo?: true; mark?: true; pill?: 'business'; more?: true; csv?: true };
 
 const SOURCES: Source[] = [
   { label: 'Airtable base', mark: true },
-  { label: 'CSV file', icon: 'FileCsv' },
+  { label: 'CSV file', icon: 'FileCsv', csv: true },
   { label: 'Google Calendar', logo: true },
   { label: 'Google Sheets', logo: true },
   { label: 'Microsoft Excel', logo: true },
@@ -21,18 +21,20 @@ const SOURCES: Source[] = [
 ];
 
 // "+ Add or import" (airtable.com: role=menu, 280 wide, padding 8, 8px under the button, left edges lined up).
-// Focus starts on "Start from scratch", the only working item in lesson 29a: it creates "Table N" at once
-// and opens the name popover. Everything else only closes the menu for now.
+// Focus starts on "Start from scratch": it creates "Table N" at once and opens the name popover. Since lesson 33c
+// "CSV file" works too (it opens the import window). Everything else only closes the menu.
 export function AddTableMenu({
   at,
   anchorRef,
   onClose,
   onStartFromScratch,
+  onImportCsv,
 }: {
   at: { top: number; left: number };
   anchorRef: RefObject<HTMLElement | null>;
   onClose: () => void;
   onStartFromScratch: () => void;
+  onImportCsv: () => void;
 }) {
   const menuRef = useRef<HTMLUListElement>(null);
   const firstRef = useRef<HTMLButtonElement>(null);
@@ -88,7 +90,16 @@ export function AddTableMenu({
       </li>
       {SOURCES.map((s) => (
         <li key={s.label} role="none">
-          <button type="button" role="menuitem" tabIndex={-1} className="base-menu__item" onClick={onClose}>
+          <button
+            type="button"
+            role="menuitem"
+            tabIndex={-1}
+            className="base-menu__item"
+            onClick={() => {
+              onClose();
+              if (s.csv) onImportCsv();
+            }}
+          >
             {s.icon && <AppIcon name={s.icon} size={16} />}
             {s.mark && <AppIcon name="AirtableMark" size={16} className="add-menu__mark" />}
             {s.logo && <span className="add-menu__logo" aria-hidden="true" />}

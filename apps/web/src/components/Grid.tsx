@@ -1,37 +1,97 @@
 'use client';
 
-import { useMemo } from 'react';
-import { createColumnHelper, flexRender, getCoreRowModel, useReactTable } from '@tanstack/react-table';
-import type { FieldSummary, RecordRow } from '@airtable/contract';
+import { useEffect, useMemo, useRef } from 'react';
+import { useIsMutating, useQueries, useQuery } from '@tanstack/react-query';
+import { createColumnHelper, flexRender, getCoreRowModel, useReactTable, type Row } from '@tanstack/react-table';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import type { FieldSummary, RecordPage, RecordRow } from '@airtable/contract';
 import { AppIcon } from './AppIcon';
 import { GridCell } from './GridCell';
 import { Skeleton } from './Skeleton';
 import { FIELD_ICON } from '@/lib/fieldIcons';
 import { ROW_PX, useRowHeight } from '@/lib/rowHeight';
-import { useRecords } from '@/lib/useRecords';
+import { useDebouncedValue } from '@/lib/useDebouncedValue';
+import { PAGE_SIZE, generateKey, recordPageQuery } from '@/lib/useRecords';
 import { useTable } from '@/lib/useTable';
 
-// One empty array made once: `records ?? []` inside the component would be a NEW array on every render, and
-// TanStack Table would rebuild all its rows each time (it compares data by reference).
-const EMPTY: RecordRow[] = [];
-const SKELETON_ROWS = [0, 1, 2]; // ours: 3 grey rows while loading (a new base has 3 records)
+const SKELETON_ROWS = [0, 1, 2]; // ours: 3 grey rows while the first page loads (a new base has 3 records)
 const COLUMN_WIDTH = 180; // airtable.com's default column width (lesson 37 makes it resizable)
+const HEAD_HEIGHT = 32; // the sticky header row: the rows start 32px down inside the scroll box
+const OVERSCAN = 10; // ours: rows drawn above and below the visible ones, so a fast scroll doesn't show gaps
+const SETTLE_MS = 150; // ours: fetch pages only once the scroll position has stayed still this long
 
 const column = createColumnHelper<RecordRow>();
 
-// The read-only grid (lesson 32) with TanStack Table v8. TanStack Table is "headless": it draws nothing. We give it
-// the data (records) and the columns (one per field); it gives back header groups, rows and cells, already in
-// order, and we draw them with our own divs. Python comparison: like a pandas DataFrame that knows its columns and
-// rows but leaves the printing to you.
-// Layout = one scroll box (.grid) for both directions: the header row sticks to the top, the left block (row number,
-// 84 wide) and the primary column stick to the left, like airtable.com. All rows are in the DOM for now; lesson 33
-// keeps only the visible ones (TanStack Virtual) so 100k rows scroll smoothly.
+// useQueries' `combine`: keep only each page's data. Defined once out here (a stable function), so TanStack Query
+// hands back the SAME array until a page actually changes, and the useMemo below doesn't redo its work every render.
+const pageData = (results: { data?: RecordPage | null }[]) => results.map((r) => r.data);
+
+// The grid (lesson 32) made fast for 100k rows (lesson 33). Three TanStack libraries, each with one job:
+// - TanStack Virtual: from the scroll position and the row height it works out WHICH rows are on screen (about 30
+//   at a time + OVERSCAN). Only those are in the DOM; two empty spacer divs above and below give the scroll box the
+//   height of ALL rows, so the scrollbar looks and drags like a real 100k-row list.
+// - TanStack Query: loads the pages (100 rows each) under those rows and keeps them cached. While the scrollbar is
+//   being dragged nothing is fetched; once it settles (SETTLE_MS), only the pages under the rows now on screen load,
+//   and until then those rows show grey skeleton cells. Dragging to the bottom loads only the last page.
+// - TanStack Table: columns and cells, as in lesson 32, for the rows that are drawn.
+// Python comparison: like reading a huge file with seek() + read(n) for the part you look at, not read() at once.
 // Decorative until their lessons: checkboxes (39), expand button (50), column menu ⌄ (44), + Add field (40),
 // the + row and the bottom buttons (34).
 export function Grid({ tableId }: { tableId: string }) {
   const { data: table } = useTable(tableId);
-  const { data: records, isPending } = useRecords(tableId);
   const rowHeight = ROW_PX[useRowHeight()];
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Page 0 is always loaded: it carries `total`, the row count the scrollbar is sized for
+  const firstPage = useQuery(recordPageQuery(tableId, 0));
+  const total = firstPage.data?.total ?? 0;
+  const adding = useIsMutating({ mutationKey: generateKey(tableId) }) > 0;
+
+  const virtualizer = useVirtualizer({
+    count: total,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => rowHeight, // every row has the same height: no measuring needed
+    overscan: OVERSCAN,
+    scrollMargin: HEAD_HEIGHT,
+  });
+  // A new row height (toolbar) = every row's position changes: drop the old positions
+  useEffect(() => {
+    virtualizer.measure();
+  }, [virtualizer, rowHeight]);
+
+  const items = virtualizer.getVirtualItems(); // the rows to draw now, each with its index and pixel position
+  const firstIndex = items.length ? items[0].index : 0;
+  const lastIndex = items.length ? items[items.length - 1].index : -1;
+  const firstPageNo = Math.floor(firstIndex / PAGE_SIZE);
+  const lastPageNo = Math.floor(Math.max(lastIndex, 0) / PAGE_SIZE);
+
+  // The pages under the drawn rows (usually 1, at most 2). All of them are READ from the cache at once, but only
+  // fetched when they are still the visible pages SETTLE_MS later (enabled: false still returns cached data).
+  const pagesKey = lastIndex < 0 ? '' : `${firstPageNo}-${lastPageNo}`;
+  const settledKey = useDebouncedValue(pagesKey, SETTLE_MS);
+  const pages = useMemo(() => {
+    if (!pagesKey) return [];
+    const [from, to] = pagesKey.split('-').map(Number);
+    return Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  }, [pagesKey]);
+  const loaded = useQueries({
+    queries: pages.map((page) => ({ ...recordPageQuery(tableId, page), enabled: pagesKey === settledKey })),
+    combine: pageData,
+  });
+
+  // The records of the drawn rows that have loaded. Only these ~50 go to TanStack Table, never all 100k.
+  const recordAt = useMemo(() => {
+    const byPage = new Map(pages.map((page, i) => [page, loaded[i]?.records]));
+    return (index: number): RecordRow | undefined => byPage.get(Math.floor(index / PAGE_SIZE))?.[index % PAGE_SIZE];
+  }, [pages, loaded]);
+  const windowRecords = useMemo(() => {
+    const list: RecordRow[] = [];
+    for (let i = firstIndex; i <= lastIndex; i++) {
+      const record = recordAt(i);
+      if (record) list.push(record);
+    }
+    return list;
+  }, [recordAt, firstIndex, lastIndex]);
 
   // useMemo: a new columns array on every render would make TanStack Table rebuild its columns every time.
   // Each column closes over its field, so the header and the cells know the field's name, type and options.
@@ -49,20 +109,37 @@ export function Grid({ tableId }: { tableId: string }) {
     [fields],
   );
 
-  const grid = useReactTable({ data: records ?? EMPTY, columns, getCoreRowModel: getCoreRowModel() });
+  // getRowId: rows are found by record id (rowsById) because a drawn row's place in windowRecords isn't its index
+  const grid = useReactTable({
+    data: windowRecords,
+    columns,
+    getCoreRowModel: getCoreRowModel(),
+    getRowId: (record) => record.id,
+  });
+  const rowsById = grid.getRowModel().rowsById;
   const primaryId = fields?.find((f) => f.isPrimary)?.id;
-  const loading = isPending || !table;
-  const count = records?.length ?? 0;
+  const loading = firstPage.isPending || !table;
   // The + row's right part spans the scrolling columns (all but the frozen primary) + 1 for the last right line,
   // like airtable.com (901 = 5 x 180 + 1)
   const primarySize = primaryId ? grid.getColumn(primaryId)?.getSize() ?? 0 : 0;
   const columnsWidth = grid.getTotalSize() - primarySize + 1;
+  // Spacers: the height of the rows above and below the drawn ones (item.start counts the header's 32px)
+  const topSpace = items.length ? items[0].start - HEAD_HEIGHT : 0;
+  const bottomSpace = items.length ? virtualizer.getTotalSize() - (items[items.length - 1].end - HEAD_HEIGHT) : 0;
+  const skeletonCells = fields ?? [undefined, undefined, undefined];
 
   return (
     <div className="grid-wrap">
-      <div className="grid" role="grid" aria-label="Grid view" aria-rowcount={count + 1} aria-busy={loading}>
+      <div
+        ref={scrollRef}
+        className="grid"
+        role="grid"
+        aria-label="Grid view"
+        aria-rowcount={total + 1}
+        aria-busy={loading}
+      >
         <div className="grid__inner">
-          <div className="grid__head" role="row">
+          <div className="grid__head" role="row" aria-rowindex={1}>
             <div className="grid__corner">
               <span className="grid__check" aria-hidden="true" />
             </div>
@@ -81,67 +158,49 @@ export function Grid({ tableId }: { tableId: string }) {
             </button>
           </div>
 
-          {loading
-            ? SKELETON_ROWS.map((i) => (
-                <div key={i} className="grid__row" style={{ height: rowHeight }} aria-hidden="true">
-                  <div className="grid__actions" />
-                  {(fields ?? [undefined, undefined, undefined]).map((f, j) => (
-                    <div key={j} className={j === 0 ? 'grid__td is-primary' : 'grid__td'} style={{ width: COLUMN_WIDTH }}>
-                      <Skeleton width="60%" height={12} />
-                    </div>
-                  ))}
-                </div>
-              ))
-            : grid.getRowModel().rows.map((row) => (
-                <div key={row.id} role="row" className="grid__row" style={{ height: rowHeight }}>
-                  <div className="grid__actions">
-                    <span className="grid__grab" aria-hidden="true">
-                      <AppIcon name="DotsSixVertical" size={12} />
-                    </span>
-                    <span className="grid__num">
-                      <span className="grid__num-text">{row.index + 1}</span>
-                      <span className="grid__check" aria-hidden="true" />
-                    </span>
-                    <span className="grid__expand-box">
-                      <button type="button" className="grid__expand" aria-label="Expand row">
-                        <AppIcon name="ArrowsOutSimple" size={16} />
-                      </button>
-                    </span>
-                  </div>
-                  {row.getVisibleCells().map((cell) => (
-                    <div
-                      key={cell.id}
-                      role="gridcell"
-                      className={cell.column.id === primaryId ? 'grid__td is-primary' : 'grid__td'}
-                      style={{ width: cell.column.getSize() }}
-                    >
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </div>
-                  ))}
-                </div>
-              ))}
-
-          {!loading && (
-            <button
-              type="button"
-              className="grid__ghost"
-              aria-label="Add record"
-              title="You can also insert a new record anywhere by pressing Shift-Enter"
-            >
-              <span className="grid__ghost-left">
-                <span className="grid__ghost-plus">
-                  <AppIcon name="Plus" size={16} />
+          {loading ? (
+            SKELETON_ROWS.map((i) => <SkeletonRow key={i} height={rowHeight} cells={skeletonCells} />)
+          ) : (
+            <>
+              <div style={{ height: topSpace }} />
+              {items.map((item) => {
+                const record = recordAt(item.index);
+                const row = record && rowsById[record.id];
+                return row ? (
+                  <GridRow key={item.key} row={row} index={item.index} height={rowHeight} primaryId={primaryId} />
+                ) : (
+                  <SkeletonRow key={item.key} index={item.index} height={rowHeight} cells={skeletonCells} />
+                );
+              })}
+              <div style={{ height: bottomSpace }} />
+              <button
+                type="button"
+                className="grid__ghost"
+                aria-label="Add record"
+                title="You can also insert a new record anywhere by pressing Shift-Enter"
+              >
+                <span className="grid__ghost-left">
+                  <span className="grid__ghost-plus">
+                    <AppIcon name="Plus" size={16} />
+                  </span>
                 </span>
-              </span>
-              <span className="grid__ghost-right" style={{ width: columnsWidth }} />
-            </button>
+                <span className="grid__ghost-right" style={{ width: columnsWidth }} />
+              </button>
+            </>
           )}
         </div>
       </div>
       {/* the frozen part's right edge: one line over the whole height, above the cells that scroll under it */}
       <div className="grid__frozen-edge" aria-hidden="true" />
       <div className="grid__summary">
-        <span className="grid__count">{loading ? '' : `${count} ${count === 1 ? 'record' : 'records'}`}</span>
+        {/* "100,003 records": the thousands comma is ours (not checked on airtable.com); "Adding…" is ours too */}
+        <span className="grid__count" aria-live="polite">
+          {adding
+            ? 'Adding records…'
+            : loading
+              ? ''
+              : `${total.toLocaleString('en-US')} ${total === 1 ? 'record' : 'records'}`}
+        </span>
       </div>
       <div className="grid__pill">
         <button type="button" className="grid__pill-add" aria-label="Add record">
@@ -152,6 +211,71 @@ export function Grid({ tableId }: { tableId: string }) {
           <span className="grid__pill-label">Add…</span>
         </button>
       </div>
+    </div>
+  );
+}
+
+// One record's row: the left block (grab, number / checkbox on hover, expand) + one cell per column
+function GridRow({
+  row,
+  index,
+  height,
+  primaryId,
+}: {
+  row: Row<RecordRow>;
+  index: number;
+  height: number;
+  primaryId: string | undefined;
+}) {
+  return (
+    <div role="row" aria-rowindex={index + 2} className="grid__row" style={{ height }}>
+      <div className="grid__actions">
+        <span className="grid__grab" aria-hidden="true">
+          <AppIcon name="DotsSixVertical" size={12} />
+        </span>
+        <span className="grid__num">
+          <span className="grid__num-text">{index + 1}</span>
+          <span className="grid__check" aria-hidden="true" />
+        </span>
+        <span className="grid__expand-box">
+          <button type="button" className="grid__expand" aria-label="Expand row">
+            <AppIcon name="ArrowsOutSimple" size={16} />
+          </button>
+        </span>
+      </div>
+      {row.getVisibleCells().map((cell) => (
+        <div
+          key={cell.id}
+          role="gridcell"
+          className={cell.column.id === primaryId ? 'grid__td is-primary' : 'grid__td'}
+          style={{ width: cell.column.getSize() }}
+        >
+          {flexRender(cell.column.columnDef.cell, cell.getContext())}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// A row whose page hasn't loaded yet (or the first load): its number if known, grey bars in the cells
+function SkeletonRow({ index, height, cells }: { index?: number; height: number; cells: unknown[] }) {
+  return (
+    <div className="grid__row" style={{ height }} aria-hidden="true">
+      <div className="grid__actions">
+        {index !== undefined && (
+          <>
+            <span className="grid__grab" />
+            <span className="grid__num">
+              <span className="grid__num-text">{index + 1}</span>
+            </span>
+          </>
+        )}
+      </div>
+      {cells.map((_, j) => (
+        <div key={j} className={j === 0 ? 'grid__td is-primary' : 'grid__td'} style={{ width: COLUMN_WIDTH }}>
+          <Skeleton width="60%" height={12} />
+        </div>
+      ))}
     </div>
   );
 }

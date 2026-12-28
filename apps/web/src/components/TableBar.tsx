@@ -12,9 +12,12 @@ import { TableListPopover } from './TableListPopover';
 import { TableNamePopover } from './TableNamePopover';
 import { TableDuplicateDialog } from './TableDuplicateDialog';
 import { BaseDeletePopover } from './BaseDeletePopover';
+import { CsvImportDialog } from './CsvImportDialog';
 import { useCreateTable } from '@/lib/useCreateTable';
 import { useDuplicateTable } from '@/lib/useDuplicateTable';
 import { useDeleteTable } from '@/lib/useDeleteTable';
+import { useGenerateRecords } from '@/lib/useRecords';
+import { GENERATE_MAX } from '@airtable/contract';
 
 type At = { top: number; left: number };
 
@@ -40,6 +43,7 @@ export function TableBar({ baseId, base }: { baseId: string; base: BaseDetail | 
   const [renamingId, setRenamingId] = useState<string | null>(null); // the name popover's table
   const [duplicating, setDuplicating] = useState(false); // the Duplicate dialog (for the open table)
   const [deleteAt, setDeleteAt] = useState<At | null>(null); // the delete confirm popover (for the open table)
+  const [importing, setImporting] = useState(false); // the CSV import window (lesson 33c)
 
   const optionsRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLButtonElement>(null);
@@ -51,6 +55,7 @@ export function TableBar({ baseId, base }: { baseId: string; base: BaseDetail | 
   const closeList = useCallback(() => setListAt(null), []);
   const closeRename = useCallback(() => setRenamingId(null), []);
   const closeDuplicate = useCallback(() => setDuplicating(false), []);
+  const closeImport = useCallback(() => setImporting(false), []);
   // Esc / Cancel / click outside the delete popover: focus goes back to ⌄ (like the base ⋯ popover, lesson 24)
   const cancelDelete = useCallback(() => {
     setDeleteAt(null);
@@ -64,6 +69,7 @@ export function TableBar({ baseId, base }: { baseId: string; base: BaseDetail | 
     setRenamingId(null);
     setDuplicating(false);
     setDeleteAt(null);
+    setImporting(false);
   }
 
   // Ctrl+J (⌘J on a Mac) opens or closes the all-tables list from anywhere on the page, like airtable.com
@@ -84,6 +90,7 @@ export function TableBar({ baseId, base }: { baseId: string; base: BaseDetail | 
   const createTable = useCreateTable(baseId);
   const duplicateTable = useDuplicateTable(baseId);
   const deleteTable = useDeleteTable(baseId);
+  const generateRows = useGenerateRecords(tableId); // lesson 33: the ⌄ menu only opens on the open table's tab
 
   // Start from scratch / Add table: the server makes "Table N", then we open it and its name popover
   function addTable() {
@@ -233,9 +240,18 @@ export function TableBar({ baseId, base }: { baseId: string; base: BaseDetail | 
           onRename={() => tableId && setRenamingId(tableId)}
           onDuplicate={() => setDuplicating(true)}
           onDelete={openDelete}
+          onGenerate={() => generateRows.mutate(GENERATE_MAX)}
         />
       )}
-      {addAt && <AddTableMenu at={addAt} anchorRef={addRef} onClose={closeAdd} onStartFromScratch={addTable} />}
+      {addAt && (
+        <AddTableMenu
+          at={addAt}
+          anchorRef={addRef}
+          onClose={closeAdd}
+          onStartFromScratch={addTable}
+          onImportCsv={() => setImporting(true)}
+        />
+      )}
       {listAt && (
         <TableListPopover
           at={listAt}
@@ -254,6 +270,18 @@ export function TableBar({ baseId, base }: { baseId: string; base: BaseDetail | 
           busy={duplicateTable.isPending}
           onClose={closeDuplicate}
           onDuplicate={duplicate}
+        />
+      )}
+      {/* CSV import: when the new table is ready, open it (its tab was already added to the cache) */}
+      {importing && (
+        <CsvImportDialog
+          baseId={baseId}
+          tables={tables}
+          onClose={closeImport}
+          onImported={(newTableId) => {
+            setImporting(false);
+            router.push(`/base/${baseId}/${newTableId}`);
+          }}
         />
       )}
       {deleteAt && openTable && (

@@ -8855,3 +8855,643 @@ a.breadcrumb__link:focus {
 .grid__pill-label {
   padding-left: 8px;
 }
+
+/* ---------- Lesson 33c: CSV import ("+ Add or import" → CSV file) ----------
+   Measured on airtable.com at 1440 (headed watch run, scratchpad base11/: the user clicked, picked a fake CSV, and
+   closed before Import). airtable.com's window is Uppy (an open-source upload widget) inside its own modal; we copy
+   the computed values with our own markup. Backdrop + centring layer = the Create dialog's (lesson 21).
+   1x1 lines are 1px here: airtable.com's 0.667px borders are 1 device pixel on the user's 1.5x screen. */
+.csv-window {
+  position: relative;
+  width: 750px;
+  height: 480px;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 6px;
+  background-color: #fff;
+  box-shadow: var(--elev-high);
+  pointer-events: auto;
+}
+/* Source tabs: 160 wide, padding 16 8 8, gap 4, light grey. The line on its right is faint (from pixels: .05) */
+.csv-window__sources {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 160px;
+  padding: 16px 8px 8px;
+  border-right: 1px solid rgba(0, 0, 0, 0.05);
+  background-color: rgb(246, 248, 252);
+}
+/* A tab: 32 tall, padding 6, radius 6, icon 16 + 8 + label 13px/19.5. Chosen: grey .05, 500, dark icon. Others:
+   400, icon rgb(97,102,112). Hover = the chosen grey (seen on the chosen tab; others assumed the same). */
+.csv-window__source {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 6px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 19.5px;
+  color: rgb(29, 31, 37);
+  text-align: left;
+}
+.csv-window__source .app-icon {
+  flex: none;
+  color: rgb(97, 102, 112);
+}
+.csv-window__source:hover,
+.csv-window__source[aria-selected='true'] {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.csv-window__source[aria-selected='true'] {
+  font-weight: 500;
+}
+.csv-window__source[aria-selected='true'] .app-icon {
+  color: rgb(29, 31, 37);
+}
+.csv-window__source:focus-visible {
+  outline: 2px solid var(--app-blue);
+}
+/* The right side (590 wide): the drop zone, or the picked file + status bar */
+.csv-window__panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 160px;
+  display: flex;
+  flex-direction: column;
+}
+/* Drop zone: 4px in, 1px dashed .05, radius 6, Airtable's grey 42x50 document in the middle; the text 120px under
+   the zone's centre line ("Drop files here or" 15px/22.5 Inter Display 675, grey, + the blue "browse files") */
+.csv-window__add {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: 4px;
+  border: 1px dashed rgba(0, 0, 0, 0.05);
+  border-radius: 6px;
+  background: url("data:image/svg+xml,%3Csvg width='42' height='50' viewBox='0 0 42 50' fill='%23c4c7cd' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M11.4545 0C9.36844 0 7.63636 1.73207 7.63636 3.81818V9.54545C7.63636 10.0518 7.8375 10.5374 8.19552 10.8954C8.55355 11.2534 9.03913 11.4545 9.54545 11.4545C10.0518 11.4545 10.5374 11.2534 10.8954 10.8954C11.2534 10.5374 11.4545 10.0518 11.4545 9.54545V3.81818H29.7545L38.1818 12.2455V38.1818H32.4545C31.9482 38.1818 31.4626 38.3829 31.1046 38.741C30.7466 39.099 30.5455 39.5846 30.5455 40.0909C30.5455 40.5972 30.7466 41.0828 31.1046 41.4408C31.4626 41.7989 31.9482 42 32.4545 42H38.1818C40.2679 42 42 40.2679 42 38.1818V11.4545C41.9999 10.9483 41.7987 10.4627 41.4407 10.1048L31.8952 0.559304C31.5373 0.20128 31.0517 9.74505e-05 30.5455 0H11.4545ZM11.4545 28.6364C10.9482 28.6364 10.4626 28.8375 10.1046 29.1955C9.74659 29.5535 9.54545 30.0391 9.54545 30.5455C9.54545 31.0518 9.74659 31.5374 10.1046 31.8954C10.4626 32.2534 10.9482 32.4545 11.4545 32.4545H22.9091C23.4154 32.4545 23.901 32.2534 24.259 31.8954C24.617 31.5374 24.8182 31.0518 24.8182 30.5455C24.8182 30.0391 24.617 29.5535 24.259 29.1955C23.901 28.8375 23.4154 28.6364 22.9091 28.6364H11.4545ZM11.4545 36.2727C10.9482 36.2727 10.4626 36.4739 10.1046 36.8319C9.74659 37.1899 9.54545 37.6755 9.54545 38.1818C9.54545 38.6881 9.74659 39.1737 10.1046 39.5317C10.4626 39.8898 10.9482 40.0909 11.4545 40.0909H22.9091C23.4154 40.0909 23.901 39.8898 24.259 39.5317C24.617 39.1737 24.8182 38.6881 24.8182 38.1818C24.8182 37.6755 24.617 37.1899 24.259 36.8319C23.901 36.4739 23.4154 36.2727 22.9091 36.2727H11.4545ZM3.81818 7.63636C1.73207 7.63636 1.49133e-08 9.36844 1.49133e-08 11.4545V45.8182C-4.97109e-09 45.8183 -4.97109e-09 45.8185 1.49133e-08 45.8187C0.000262515 47.9045 1.73183 49.6361 3.81772 49.6364C3.81787 49.6364 3.81803 49.6364 3.81818 49.6364H30.5455C32.6316 49.6364 34.3636 47.9043 34.3636 45.8182V19.0909C34.3635 18.5846 34.1624 18.0991 33.8043 17.7411L24.2589 8.19567C23.9009 7.83764 23.4154 7.63646 22.9091 7.63636H3.81818ZM3.81818 11.4545H22.1181L30.5455 19.8819V45.8182H3.81865H3.81818V11.4545Z' fill-rule='nonzero'/%3E%3C/svg%3E") no-repeat center;
+  text-align: center;
+}
+.csv-window__add-title {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 480px; /* Uppy's limit on a medium-size window */
+  margin: 120px 0 22px; /* 22 = Uppy's 5px margin + its empty 17px source list under the title */
+  padding: 0 35px;
+  font-family: 'Inter Display', var(--font-app);
+  font-size: 15px;
+  line-height: 22.5px;
+  font-weight: 675;
+  letter-spacing: -0.16px;
+  color: rgb(145, 149, 156);
+}
+/* "browse files": 15px/15px, blue .9, a 2px border box (19 tall). Focused (it is on open): the border turns
+   rgba(0,0,0,.25) on all sides (from pixels: 191 on white). Hover: Uppy's 1px blue underline. */
+.csv-window__browse {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid transparent;
+  font: inherit;
+  line-height: 15px;
+  vertical-align: -1px; /* matches airtable.com's measured box (2px under the title's top) */
+  color: rgba(34, 117, 215, 0.9);
+  transition: background-color 0.3s, color 0.3s;
+}
+.csv-window__browse:hover {
+  border-bottom: 1px solid #2275d7;
+}
+.csv-window__browse:focus {
+  outline: none;
+}
+.csv-window__browse:focus-visible {
+  border-color: rgba(0, 0, 0, 0.25);
+}
+.csv-window__error {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: rgb(220, 4, 59); /* ours: an error line (airtable.com's error look was not captured) */
+}
+/* While a file is dragged over the panel: a blue dashed box with Airtable's blue document, everything else .03 */
+.csv-window__drop-hint {
+  position: absolute;
+  inset: 4px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 98px;
+  border: 1px dashed #2275d7;
+  border-radius: 6px;
+  background: url("data:image/svg+xml,%3Csvg width='42' height='50' viewBox='0 0 42 50' fill='%23166ee1' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M11.4545 0C9.36844 0 7.63636 1.73207 7.63636 3.81818V9.54545C7.63636 10.0518 7.8375 10.5374 8.19552 10.8954C8.55355 11.2534 9.03913 11.4545 9.54545 11.4545C10.0518 11.4545 10.5374 11.2534 10.8954 10.8954C11.2534 10.5374 11.4545 10.0518 11.4545 9.54545V3.81818H29.7545L38.1818 12.2455V38.1818H32.4545C31.9482 38.1818 31.4626 38.3829 31.1046 38.741C30.7466 39.099 30.5455 39.5846 30.5455 40.0909C30.5455 40.5972 30.7466 41.0828 31.1046 41.4408C31.4626 41.7989 31.9482 42 32.4545 42H38.1818C40.2679 42 42 40.2679 42 38.1818V11.4545C41.9999 10.9483 41.7987 10.4627 41.4407 10.1048L31.8952 0.559304C31.5373 0.20128 31.0517 9.74505e-05 30.5455 0H11.4545ZM11.4545 28.6364C10.9482 28.6364 10.4626 28.8375 10.1046 29.1955C9.74659 29.5535 9.54545 30.0391 9.54545 30.5455C9.54545 31.0518 9.74659 31.5374 10.1046 31.8954C10.4626 32.2534 10.9482 32.4545 11.4545 32.4545H22.9091C23.4154 32.4545 23.901 32.2534 24.259 31.8954C24.617 31.5374 24.8182 31.0518 24.8182 30.5455C24.8182 30.0391 24.617 29.5535 24.259 29.1955C23.901 28.8375 23.4154 28.6364 22.9091 28.6364H11.4545ZM11.4545 36.2727C10.9482 36.2727 10.4626 36.4739 10.1046 36.8319C9.74659 37.1899 9.54545 37.6755 9.54545 38.1818C9.54545 38.6881 9.74659 39.1737 10.1046 39.5317C10.4626 39.8898 10.9482 40.0909 11.4545 40.0909H22.9091C23.4154 40.0909 23.901 39.8898 24.259 39.5317C24.617 39.1737 24.8182 38.6881 24.8182 38.1818C24.8182 37.6755 24.617 37.1899 24.259 36.8319C23.901 36.4739 23.4154 36.2727 22.9091 36.2727H11.4545ZM3.81818 7.63636C1.73207 7.63636 1.49133e-08 9.36844 1.49133e-08 11.4545V45.8182C-4.97109e-09 45.8183 -4.97109e-09 45.8185 1.49133e-08 45.8187C0.000262515 47.9045 1.73183 49.6361 3.81772 49.6364C3.81787 49.6364 3.81803 49.6364 3.81818 49.6364H30.5455C32.6316 49.6364 34.3636 47.9043 34.3636 45.8182V19.0909C34.3635 18.5846 34.1624 18.0991 33.8043 17.7411L24.2589 8.19567C23.9009 7.83764 23.4154 7.63646 22.9091 7.63636H3.81818ZM3.81818 11.4545H22.1181L30.5455 19.8819V45.8182H3.81865H3.81818V11.4545Z' fill-rule='nonzero'/%3E%3C/svg%3E") no-repeat center;
+  font-family: 'Inter Display', var(--font-app);
+  font-size: 15px;
+  line-height: 22.5px;
+  font-weight: 675;
+  letter-spacing: -0.16px;
+  color: rgb(22, 110, 225);
+  visibility: hidden;
+  pointer-events: none;
+}
+.csv-window__panel.is-dragging .csv-window__drop-hint {
+  visibility: visible;
+}
+.csv-window__panel.is-dragging > :not(.csv-window__drop-hint) {
+  opacity: 0.03;
+}
+/* File picked: a 48px bar (1px line under it) with "Clear all files" and the centred title */
+.csv-window__bar {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  height: 48px;
+  padding: 0 15px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+}
+.csv-window__clear {
+  margin-left: -6px;
+  padding: 7px 6px;
+  border: 2px solid transparent;
+  border-radius: 3px;
+  font-size: 14px;
+  line-height: 14px;
+  color: rgb(29, 31, 37);
+}
+.csv-window__clear:hover {
+  color: #1b5dab;
+}
+.csv-window__clear:focus-visible {
+  outline: none;
+  background-color: #dfe6f1;
+}
+.csv-window__title {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  max-width: 300px;
+  margin: auto;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 50px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-align: center;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.csv-window__files {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  min-height: 0;
+  padding: 10px 0;
+}
+/* The file card: up to 400 wide, padding 15; the grey tile grows, name 14px 500 + size 11px #757575 under it */
+.csv-file {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 400px;
+  height: 100%;
+  padding: 15px;
+}
+.csv-file__preview {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 3px;
+  background-color: rgb(90, 94, 105);
+}
+.csv-file__page {
+  width: 100%;
+  height: 75%; /* Uppy: the icon box is 75% of the tile's height */
+  filter: drop-shadow(rgba(0, 0, 0, 0.1) 0 1px 1px);
+}
+/* Uploading: the tile darkens (.65 black) and shows a white progress ring with a pause sign (decorative) */
+.csv-file.is-uploading .csv-file__preview::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background-color: rgba(0, 0, 0, 0.65);
+}
+.csv-file__progress {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  width: 55px;
+  height: 55px;
+  transform: translate(-50%, -50%);
+  opacity: 0.9;
+}
+.csv-file__progress svg {
+  display: block;
+}
+.csv-file__ring-bg {
+  stroke: rgba(255, 255, 255, 0.4);
+}
+.csv-file__ring {
+  stroke: #fff;
+  transition: stroke-dashoffset 0.5s ease-out;
+}
+.csv-file__pause {
+  fill: #fff;
+}
+.csv-file__info {
+  padding: 9px 15px 0 0;
+}
+.csv-file__name {
+  margin-bottom: 5px;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 500;
+  word-break: break-all;
+  color: rgb(29, 31, 37);
+}
+.csv-file__size {
+  min-height: 16px; /* measured box height (the text itself is 11px, line-height 1) */
+  font-size: 11px;
+  line-height: 1;
+  color: #757575;
+}
+.csv-file__remove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  color: #1f1f1f;
+  opacity: 0.95;
+}
+.csv-file__remove svg {
+  display: block;
+  fill: currentColor;
+}
+.csv-file__remove:hover {
+  color: #000;
+  opacity: 1;
+}
+/* Status bar. Waiting: 65 tall, 1px line on top, "Upload 1 file" 130x38 blue (Inter Display 14px 500) 16px from
+   the right. Uploading: 46 tall, a 2px blue bar growing on top, spinner + "Uploading: 37%" 12px 500 grey, and two
+   round buttons on the right (pause = decorative, × = stop). */
+.csv-status {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  height: 46px;
+  font-size: 12px;
+}
+.csv-status--waiting {
+  justify-content: flex-end;
+  height: 65px;
+  padding-right: 16px;
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+.csv-status__error {
+  margin-right: auto;
+  padding: 0 16px 0 15px;
+  line-height: 16px;
+  color: rgb(220, 4, 59); /* ours */
+}
+.csv-status__upload {
+  flex: none;
+  box-sizing: border-box;
+  width: 130px;
+  padding: 10px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background-color: var(--app-blue);
+  font-family: 'Inter Display', var(--font-app);
+  font-size: 14px;
+  line-height: 14px;
+  font-weight: 500;
+  letter-spacing: -0.16px;
+  color: #fff;
+}
+.csv-status__upload:focus-visible {
+  outline: 2px solid var(--app-blue);
+  outline-offset: 1px;
+}
+.csv-status__progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  height: 2px;
+  background-color: #2275d7;
+  transition: width 0.3s ease-out;
+}
+.csv-status__content {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding-left: 15px;
+  color: rgb(97, 102, 112);
+}
+.csv-status__spinner {
+  flex: none;
+  margin-right: 10px;
+  fill: #2275d7;
+  animation: csv-status-spin 1s linear infinite;
+}
+@keyframes csv-status-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.csv-status__text {
+  font-weight: 500;
+  line-height: 1;
+}
+.csv-status__actions {
+  position: absolute;
+  top: 2px;
+  right: 10px;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+}
+.csv-status__circle {
+  display: block;
+  margin: 3px;
+  border: 2px solid transparent;
+  line-height: 1;
+  opacity: 0.9;
+}
+.csv-status__circle svg {
+  display: block;
+}
+.csv-status__circle:hover {
+  opacity: 1;
+}
+.csv-status__circle:focus-visible {
+  outline: none;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px rgba(34, 117, 215, 0.5);
+}
+/* × of the window (and of "Import your file"): a 24px circle, 12px from the top right, X at .75 */
+.csv-window__close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+.csv-window__close .app-icon {
+  opacity: 0.75;
+}
+.csv-window__close:hover {
+  background-color: rgba(0, 0, 0, 0.05); /* ours: hover not captured (its class says "selected-hover") */
+}
+.csv-window__close:focus-visible {
+  outline: 2px solid var(--app-blue);
+}
+
+/* "Loading your data…": the whole page at rgba(0,0,0,.5) (fades in .085s), above every dialog. The spinner + white
+   heading sit 400px from the top of the window (airtable.com uses a fixed margin, not centring). */
+.csv-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 1010;
+  background-color: rgba(0, 0, 0, 0.5);
+  animation: csv-loading-in 0.085s ease-in;
+}
+@keyframes csv-loading-in {
+  from {
+    background-color: rgba(0, 0, 0, 0);
+  }
+}
+.csv-loading__inner {
+  position: absolute;
+  inset: 0;
+  margin: 400px 0;
+  text-align: center;
+}
+/* airtable.com's spinScale: two turns per 1.8s, shrinking to .9 halfway; off with reduced motion (its own rule) */
+.csv-loading__spinner {
+  display: block;
+  margin: 0 auto;
+  animation: csv-spin-scale 1800ms cubic-bezier(0.785, 0.135, 0.15, 0.86) infinite;
+}
+@keyframes csv-spin-scale {
+  0% {
+    transform: rotate(0) scale(1);
+  }
+  50% {
+    transform: rotate(360deg) scale(0.9);
+  }
+  to {
+    transform: rotate(720deg) scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .csv-loading__spinner {
+    animation: none;
+  }
+}
+/* 23px/28.75 Inter Display 675 white. Its top is at 447 on airtable.com: 400 + the 27px spinner + 20 */
+.csv-loading__text {
+  margin: 20px 0 0;
+  font-family: 'Inter Display', var(--font-app);
+  font-size: 23px;
+  line-height: 28.75px;
+  font-weight: 675;
+  letter-spacing: -0.16px;
+  color: #fff;
+}
+
+/* "Import your file": 450 wide, padding 32, radius 6, --elev-high. Title 21px/26.25 500, label 11px 500 at .75,
+   a 36px dropdown button (2px blue border: the only state seen, it has focus all the time), Cancel / Next 32px
+   with the low shadow. */
+.csv-target {
+  position: relative;
+  box-sizing: border-box;
+  width: 450px;
+  max-width: 100%;
+  padding: 32px;
+  border-radius: 6px;
+  background-color: #fff;
+  box-shadow: var(--elev-high);
+  pointer-events: auto;
+}
+.csv-target__title {
+  margin: 0 0 16px;
+  font-size: 21px;
+  line-height: 26.25px;
+  font-weight: 500;
+  color: rgb(29, 31, 37);
+}
+.csv-target__label {
+  margin: 0 0 8px;
+  font-size: 11px;
+  line-height: 16.5px;
+  font-weight: 500;
+  color: rgb(29, 31, 37);
+  opacity: 0.75;
+}
+.csv-target__select {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  padding: 0 8px;
+  border: 2px solid var(--app-blue);
+  border-radius: 6px;
+  background-color: #fff;
+  text-align: left;
+}
+.csv-target__select:focus {
+  outline: none;
+}
+.csv-target__select > .app-icon {
+  flex: none;
+  margin-left: 8px;
+}
+.csv-target__choice {
+  display: flex;
+  flex: auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 19.5px;
+  font-weight: 500;
+  color: rgb(29, 31, 37);
+}
+.csv-target__error {
+  margin: 8px 0 0;
+  font-size: 11px;
+  line-height: 16.5px;
+  color: rgb(220, 4, 59); /* ours */
+}
+.csv-target__foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 32px;
+}
+.csv-target__cancel,
+.csv-target__next {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  box-shadow: var(--elev-low);
+  font-size: 13px;
+  line-height: 22px;
+}
+.csv-target__cancel span,
+.csv-target__next span {
+  transform: translateY(-0.5px); /* airtable.com nudges button labels up half a pixel */
+}
+.csv-target__cancel {
+  margin: 0 8px;
+  background-color: #fff;
+  color: rgb(29, 31, 37);
+}
+.csv-target__next {
+  background-color: var(--app-blue);
+  font-weight: 500;
+  color: #fff;
+}
+.csv-target__cancel:focus-visible,
+.csv-target__next:focus-visible {
+  outline: 2px solid var(--app-blue);
+  outline-offset: 1px;
+}
+.csv-target__close {
+  top: 16px;
+  right: 16px;
+}
+/* The dropdown list: fixed, 3.6px under the button, same width, radius 6, --elev-high. "Choose a Table" input 36
+   tall, a line (8px in, 8px under), options 36 tall (padding 8, 13px/18); highlighted / hovered = grey .05.
+   Placeholder colour not measured (browser default). Max height ours. */
+.csv-target-list {
+  position: fixed;
+  z-index: 1002;
+  display: flex;
+  flex-direction: column;
+  border-radius: 6px;
+  background-color: #fff;
+  box-shadow: var(--elev-high);
+}
+.csv-target-list__input {
+  flex: none;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  line-height: 18px;
+  color: rgb(29, 31, 37);
+  outline: none;
+}
+.csv-target-list__line {
+  flex: none;
+  margin: 0 8px 8px;
+  border: 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+.csv-target-list__options {
+  max-height: 288px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.csv-target-list__option {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 8px;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 18px;
+  color: rgb(29, 31, 37);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.csv-target-list__option[aria-selected='true'] {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.csv-target-list__option--new {
+  gap: 4px;
+  font-weight: 500;
+}
