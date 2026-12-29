@@ -26,7 +26,9 @@ import { GridCell } from './GridCell';
 import { RecordMenu } from './RecordMenu';
 import { SelectCellEditor } from './SelectCellEditor';
 import { DateCellEditor } from './DateCellEditor';
+import { FieldMenu } from './FieldMenu';
 import { Skeleton } from './Skeleton';
+import { useShowToast } from './Snackbar';
 import { FIELD_ICON } from '@/lib/fieldIcons';
 import { ROW_PX, useRowHeight } from '@/lib/rowHeight';
 import { useColumnWidths, useResizeColumn } from '@/lib/useColumnWidths';
@@ -42,7 +44,7 @@ import {
   useUpdateCell,
   type RowRange,
 } from '@/lib/useRecords';
-import { useTable } from '@/lib/useTable';
+import { useDeleteField, useRestoreField, useTable, useUpdateField } from '@/lib/useTable';
 
 const SKELETON_ROWS = [0, 1, 2]; // ours: 3 grey rows while the first page loads (a new base has 3 records)
 const ACTIONS_WIDTH = 84; // the left block of each row (grab, number, expand): the frozen part = this + Name
@@ -178,6 +180,14 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   // Lesson 40: the Add-field popup, open or not, and the + button it hangs from
   const [addingField, setAddingField] = useState(false);
   const addFieldRef = useRef<HTMLButtonElement>(null);
+    // Lesson 44: the open field menu and the field being edited (null = none), and the header cell they hang under
+  const [fieldMenu, setFieldMenu] = useState<FieldSummary | null>(null);
+  const [editingField, setEditingField] = useState<FieldSummary | null>(null);
+  const fieldAnchor = useRef<HTMLElement | null>(null);
+  const updateField = useUpdateField(tableId);
+  const deleteField = useDeleteField(tableId);
+  const restoreField = useRestoreField(tableId);
+  const showToast = useShowToast();
   // Column widths: the saved ones (per view) with the widths changed on this page on top. `draft` is what
   // TanStack Table changes while a column is dragged; it stays, so the column doesn't jump back while saving.
   const { data: savedWidths } = useColumnWidths(viewId);
@@ -502,10 +512,39 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     if (action === 'edit' && cursor) edit(cursor.index, field, '');
   }
 
-  // Right-click: the cell is selected and the record menu opens at the mouse, instead of the browser's own menu.
-  // A right-click inside an open editor keeps the browser's menu (copy / paste).
-  // Lesson 39: inside a range over 2+ rows → the menu for those records, the range stays (measured); on a ticked
-  // row while 2+ are ticked → the menu for the ticked records, no selected cell (measured).
+    // Lesson 44: a header's menu, under that header cell. toggle: the ⌄ closes the menu it opened (a right-click
+  // always opens). usePopup ignores presses on the anchor (the header), so this click decides alone.
+  function openFieldMenu(field: FieldSummary, th: HTMLElement, toggle: boolean) {
+    fieldAnchor.current = th;
+    setFieldMenu((open) => (toggle && open?.id === field.id ? null : field));
+  }
+
+  // Delete field: the column goes at once (optimistic). The toast's undo (or Ctrl-Z) makes it again in the same
+  // place: `index` comes from useDeleteField's onMutate (TanStack hands its result to onSuccess, 3rd argument).
+  function removeField(field: FieldSummary) {
+    moveTo(null); // the selected cell may be in that column
+    deleteField.mutate(field.id, {
+      onSuccess: (deleted, _fieldId, context) =>
+        showToast({
+          message: 'Field moved to trash',
+          hint: 'Press Ctrl-Z to undo.',
+          actionLabel: 'undo',
+          onAction: () => restoreField.mutate({ deleted, index: context?.index ?? -1 }),
+        }),
+    });
+  }
+  // Edit field → Save went through: "Field updated", whose undo saves the settings the field had before (ours: a
+  // changed type converts back, so cells the first conversion emptied stay empty; airtable.com restores them)
+  function fieldSaved(before: FieldSummary) {
+    showToast({
+      message: 'Field updated',
+      hint: 'Press Ctrl-Z to undo.',
+      actionLabel: 'undo',
+      onAction: () =>
+        updateField.mutate({ fieldId: before.id, name: before.name, type: before.type, options: before.options }),
+    });
+  }
+  
   function openMenu(index: number, record: RecordRow, field: FieldSummary, e: React.MouseEvent<HTMLElement>) {
     if ((e.target as HTMLElement).closest(EDITOR_PARTS)) return;
     e.preventDefault();
@@ -680,10 +719,25 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
                   'grid__th',
                   header.column.id === primaryId && 'is-primary',
                   header.column.getIsResizing() && 'is-resizing',
+                  fieldMenu?.id === header.column.id && 'is-menu-open', // lesson 44: grey while its menu is open
                 ]
                   .filter(Boolean)
                   .join(' ')}
                 style={{ width: header.getSize() }}
+                onContextMenu={(e) => {
+                  const field = fieldsById.get(header.column.id);
+                  if (!field) return;
+                  e.preventDefault(); // no browser menu
+                  openFieldMenu(field, e.currentTarget, false);
+                }}
+                onClick={(e) => {
+                  const field = fieldsById.get(header.column.id);
+                  if (field && (e.target as HTMLElement).closest('.grid__th-menu')) {
+                    openFieldMenu(field, e.currentTarget, true);
+                  } else if (fieldMenu) {
+                    setFieldMenu(null); // a click elsewhere on its header closes the menu too
+                  }
+                }}
               >
                 {flexRender(header.column.columnDef.header, header.getContext())}
                 {/* the drag handle: 16px wide over the header's right line (8px each side), with a blue line in it
@@ -790,6 +844,28 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
       {addingField && (
         <AddFieldPopup tableId={tableId} anchorRef={addFieldRef} onClose={() => setAddingField(false)} />
       )}
+
+      {fieldMenu && (
+        <FieldMenu
+          field={fieldMenu}
+          anchorRef={fieldAnchor}
+          onClose={() => setFieldMenu(null)}
+          onEdit={() => setEditingField(fieldMenu)}
+          onDelete={() => removeField(fieldMenu)}
+        />
+      )}
+      {editingField && (
+        // key: another field = a fresh dialog (its form state starts from that field)
+        <AddFieldPopup
+          key={editingField.id}
+          tableId={tableId}
+          anchorRef={fieldAnchor}
+          field={editingField}
+          onClose={() => setEditingField(null)}
+          onSaved={fieldSaved}
+        />
+      )}
+
       {menu && (
         <RecordMenu
           at={{ left: menu.left, top: menu.top }}

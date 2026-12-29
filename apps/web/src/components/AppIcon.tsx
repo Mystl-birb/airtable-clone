@@ -40,7 +40,9 @@ export type IconName =
   | 'Buildings' | 'ImageGlobe' | 'Image' | 'LightbulbFilament' | 'AiAgent' | 'SquaresFour' | 'Formula' | 'Spiral'
   | 'Calculator' | 'Lookup' | 'CalendarBlankLightning' | 'UserLightning' | 'Autonumber' | 'Barcode' | 'Cursor'
   // checkbox styles and the single select form (lesson 42)
-  | 'XBold' | 'HeartFill' | 'ThumbsUpFill' | 'FlagFill' | 'DotBold' | 'PlusCircle';
+  | 'XBold' | 'HeartFill' | 'ThumbsUpFill' | 'FlagFill' | 'DotBold' | 'PlusCircle'
+  // a header's column menu (lesson 44)
+  | 'ArrowLeft' | 'ArrowLineLeft' | 'ClipboardText' | 'SortAscending' | 'SortDescending';
 
 export function AppIcon({ name, size = 20, className = '' }: { name: IconName; size?: number; className?: string }) {
   return (

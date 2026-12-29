@@ -11733,3 +11733,165 @@ button.grid__check {
 .time-list__row.is-near {
   background-color: rgba(0, 0, 0, 0.05); /* the shade: ours */
 }
+
+/* ---------- Lesson 44: edit / delete a field ----------
+   Measured on airtable.com (scratchpad base23/): w008 + w162 = a header's column menu, w010 + w104 = Edit field,
+   w117 + w118 = the convert confirm. */
+
+/* The column menu: the .base-menu look (padding 12, radius 6, 34px items, dividers 1px with 8px around) but 400
+   wide (376-wide items); the label starts 36px into the item (8 + icon 16 + 12), no extra 4px like the record menu.
+   The focused item is the grey one (the focus follows the mouse, as in the record menu). */
+.field-menu {
+  width: 400px;
+}
+.field-menu .base-menu__item:focus,
+.field-menu .base-menu__item:focus-visible {
+  outline: none;
+  background-color: rgba(0, 0, 0, 0.05);
+}
+/* greyed items (opacity .5 from .base-menu__item[aria-disabled]) get no hover grey (ours: not measured) */
+.field-menu .base-menu__item[aria-disabled='true']:hover {
+  background: none;
+}
+/* "Sort" and "A → Z": two spans 8px apart */
+.field-menu__sort {
+  display: flex;
+  gap: 8px;
+}
+/* Delete field: red label rgb(177, 15, 65), the icon stays dark */
+.field-menu__delete .field-menu__label {
+  color: rgb(177, 15, 65);
+}
+/* The header cell while its menu is open: the hover grey (airtable.com's columnMenuOpen class), and its ⌄ stays
+   shown (ours: it would otherwise hide when the mouse moves onto the menu) */
+.grid__th.is-menu-open {
+  background-color: rgb(248, 248, 248);
+}
+.grid__th.is-menu-open .grid__th-menu {
+  visibility: visible;
+}
+
+/* Edit field → Single select from another type: the conversion note, in the description's grey (measured: 13px,
+   the same faded text as the line under the type) */
+.add-field__convert-note {
+  margin-top: 0;
+}
+
+/* "Are you sure you want to convert to this field type?". It sits INSIDE the field dialog (so a click on it doesn't
+   count as a click outside); position: fixed still places it against the whole window. The grey layer covers the
+   dialog too (screenshot); its .25 black is the CSV import layer's value, not measured here.
+   The box: 500 wide (514 in the dump while it bounced in at scale 1.029), radius 6, the high shadow, 13px/19.5. */
+.convert-confirm__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background-color: rgba(0, 0, 0, 0.25);
+}
+.convert-confirm__layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none; /* clicks around the box reach the grey layer under it */
+}
+.convert-confirm {
+  box-sizing: border-box;
+  width: 500px;
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  border-radius: 6px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: var(--elev-high);
+  font-size: 13px;
+  line-height: 19.5px;
+  color: rgb(29, 31, 37);
+  pointer-events: auto;
+}
+/* title: padding 20 24, a 1px line under it rgba(0,0,0,.05); 21px/26.25 500 */
+.convert-confirm__head {
+  padding: 20px 24px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+}
+.convert-confirm__title {
+  margin: 0;
+  font-size: 21px;
+  line-height: 26.25px;
+  font-weight: 500;
+}
+.convert-confirm__body {
+  padding: 24px;
+}
+/* the two lines: 8px apart, 16px under the second (airtable.com: 8 inside a box with 16 under it) */
+.convert-confirm__text {
+  margin: 0 0 8px;
+}
+.convert-confirm__text + .convert-confirm__text {
+  margin-bottom: 16px;
+}
+/* CTRL Z: 11px/16 capitals, faded .75, white, padding 0 2, radius 3, 1px apart */
+.convert-confirm__kbd {
+  display: inline-block;
+  margin: 0 1px;
+  padding: 0 2px;
+  border-radius: 3px;
+  background-color: rgb(255, 255, 255);
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 16px;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+/* "Don't show this message again": a 16px box with a 2px grey border (radius 3), its text faded .75, 4px right of
+   it, 16px under the row. The real checkbox is invisible over it (so the keyboard and screen readers still work). */
+.convert-confirm__check {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin: 0 0 16px;
+  cursor: pointer;
+}
+.convert-confirm__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+.convert-confirm__box {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgb(145, 149, 156);
+  border-radius: 3px;
+  background-color: rgb(255, 255, 255);
+  color: rgb(255, 255, 255);
+}
+/* ticked: blue with a white check (ours: the ticked look wasn't captured) */
+.convert-confirm__box.is-checked {
+  border-color: rgb(22, 110, 225);
+  background-color: rgb(22, 110, 225);
+}
+.convert-confirm__input:focus-visible + .convert-confirm__box {
+  outline: 2px solid var(--app-blue);
+  outline-offset: 1px;
+}
+.convert-confirm__check-label {
+  margin-left: 4px;
+  opacity: 0.75;
+}
+/* Cancel + Confirm change on the right, 8px apart (the .add-field__button look: 32 high, padding 0 12, radius 6) */
+.convert-confirm__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.convert-confirm__foot .add-field__create {
+  margin-left: 0; /* the gap already spaces them */
+}
