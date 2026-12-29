@@ -8,15 +8,16 @@ import { todayIso } from './dates';
 export const PAGE_SIZE = 100;
 
 // One page as a TanStack Query "recipe" (key + fetch function), shared by every page the grid asks for.
-// Key ['tables', id, 'records', page]: invalidating ['tables', id, 'records'] refreshes every page at once.
-// Every page carries `total`, the table's row count, which sizes the scrollbar. null = 404.
-export function recordPageQuery(tableId: string, page: number) {
+// Key ['tables', id, 'records', sort, page]: invalidating ['tables', id, 'records'] still refreshes every page at
+// once. Lesson 46: the sort ('' = none) is in the key, so each sort has its own cached pages: page 3 sorted A → Z
+// and page 3 unsorted are different rows. Every page carries `total`, the table's row count. null = 404.
+export function recordPageQuery(tableId: string, page: number, sort = '') {
   return queryOptions({
-    queryKey: ['tables', tableId, 'records', page],
+    queryKey: ['tables', tableId, 'records', sort, page],
     queryFn: async ({ signal }) => {
       const res = await browserApi.tables.records({
         params: { id: tableId },
-        query: { offset: page * PAGE_SIZE, limit: PAGE_SIZE },
+        query: { offset: page * PAGE_SIZE, limit: PAGE_SIZE, sort: sort || undefined },
         fetchOptions: { signal },
       });
       if (res.status === 404) return null;
@@ -34,7 +35,7 @@ export function recordPageQuery(tableId: string, page: number) {
 // - the page the new row falls in gets the record added at its end, if that page is cached and ends right before
 //   the new row. Otherwise (not cached, or out of step after quick clicks) that page is marked stale and loads
 //   again when it's on screen.
-export function useAddRecord(tableId: string) {
+export function useAddRecord(tableId: string, sort = '') {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async () => {
@@ -44,11 +45,16 @@ export function useAddRecord(tableId: string) {
       return res.body;
     },
     onSuccess: ({ record, total }) => {
-      const index = total - 1; // the new record is the last row
+      const index = total - 1; // the new record is the last row (by position)
       queryClient.setQueriesData<RecordPage | null>(
         { queryKey: ['tables', tableId, 'records'] },
         (page) => page && { ...page, total },
       );
+      // Lesson 46: in a sorted view the new (empty) row's place depends on the sort: let the server say where
+      if (sort) {
+        void queryClient.invalidateQueries({ queryKey: ['tables', tableId, 'records'] });
+        return;
+      }
       const { queryKey } = recordPageQuery(tableId, Math.floor(index / PAGE_SIZE));
       const page = queryClient.getQueryData(queryKey);
       if (page && page.offset + page.records.length === index) {
@@ -78,7 +84,7 @@ function setCell(record: RecordRow, fieldId: string, value: unknown): RecordRow 
   return { ...record, cells };
 }
 
-export function useUpdateCell(tableId: string) {
+export function useUpdateCell(tableId: string, sort = '') {
   const queryClient = useQueryClient();
   const recordsKey = ['tables', tableId, 'records'];
   // Change the one record (by id) in every cached page that has it; the other pages are returned as they were
@@ -107,7 +113,11 @@ export function useUpdateCell(tableId: string) {
     onError: (_error, { recordId, fieldId }, context) => {
       if (context) patch(recordId, (r) => setCell(r, fieldId, context.previous));
     },
-    onSuccess: (record) => patch(record.id, () => record),
+    onSuccess: (record) => {
+      patch(record.id, () => record);
+      // Lesson 46: a sorted view may put the edited row somewhere else: reload the pages (it moves after the save)
+      if (sort) void queryClient.invalidateQueries({ queryKey: recordsKey });
+    },
   });
 }
 
@@ -178,11 +188,11 @@ export function useDeleteRecords(tableId: string) {
 // (about 1 s for 100k rows), then every page of the table loads again with the new total.
 export type RowRange = { from: number; to: number };
 
-export function useDeleteRows(tableId: string) {
+export function useDeleteRows(tableId: string, sort = '') {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (ranges: RowRange[]) => {
-      const res = await browserApi.tables.deleteRows({ params: { id: tableId }, body: { ranges } });
+      const res = await browserApi.tables.deleteRows({ params: { id: tableId }, body: { ranges, sort: sort || undefined } });
       if (res.status !== 200) throw new Error('Could not delete the records.');
       return res.body;
     },

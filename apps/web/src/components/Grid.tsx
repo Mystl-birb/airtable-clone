@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useIsMutating, useQueries, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useIsMutating, useQueries, useQuery } from '@tanstack/react-query';
 import {
   createColumnHelper,
   flexRender,
@@ -39,6 +39,7 @@ import { FIELD_ICON } from '@/lib/fieldIcons';
 import { ROW_PX, useRowHeight } from '@/lib/rowHeight';
 import { useColumnWidths, useResizeColumn } from '@/lib/useColumnWidths';
 import { useShowOrHide, useViewFields } from '@/lib/useViewColumns';
+import { useActiveSorts, useApplySorts } from '@/lib/useViewSorts';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
 import {
   PAGE_SIZE,
@@ -148,14 +149,23 @@ const pageData = (results: { data?: RecordPage | null }[]) => results.map((r) =>
 // the pill's "Add…" menu.
 export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   const { data: table } = useTable(tableId);
+  // Lesson 46: the view's sorts ('' = none) go into every page request and its cache key; sortedIds = the columns
+  // to tint. Pages load only once the sorts are known (sortsReady), so an unsorted list never flashes first.
+  const { param: sort, sortedIds, ready: sortsReady } = useActiveSorts(table?.fields, viewId);
+  const applySorts = useApplySorts(viewId); // the column menu's Sort items
   const rowHeight = ROW_PX[useRowHeight()];
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Page 0 is always loaded: it carries `total`, the row count the scrollbar is sized for
-  const firstPage = useQuery(recordPageQuery(tableId, 0));
+  // keepPreviousData: while a new sort's first page loads, the old one (and its total) stays, so the grid keeps
+  // its height and scroll position instead of jumping to the empty "loading" state
+  const firstPage = useQuery({
+    ...recordPageQuery(tableId, 0, sort),
+    enabled: sortsReady,
+    placeholderData: keepPreviousData,
+  });
   const total = firstPage.data?.total ?? 0;
   const adding = useIsMutating({ mutationKey: generateKey(tableId) }) > 0;
-  const addRecord = useAddRecord(tableId);
+  const addRecord = useAddRecord(tableId, sort);
   // The row to bring into view after an add. An object, so adding twice to the same index still counts as new.
   const [scrollTarget, setScrollTarget] = useState<{ index: number } | null>(null);
   // The + row's tooltip (fixed, so the scroll box can't cut it off): where it is, or null = hidden
@@ -169,7 +179,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   const [lastRowHint, setLastRowHint] = useState(false);
   // When the grid last scrolled to the selection by itself: such a scroll must not close a just-opened editor
   const autoScrolledAt = useRef(0);
-  const updateCell = useUpdateCell(tableId);
+  const updateCell = useUpdateCell(tableId, sort);
   const addChoice = useAddChoice(tableId); // lesson 42: "Add option" in a select cell
   // Lesson 44b: the people for User cells; the invite window and the attachment window (which cell opened them)
   const people = useCollaborators(tableId).data ?? EMPTY_PEOPLE;
@@ -186,7 +196,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   } | null>(null);
   const menuAnchor = useRef<HTMLElement | null>(null);
   const deleteRecords = useDeleteRecords(tableId);
-  const deleteRows = useDeleteRows(tableId);
+  const deleteRows = useDeleteRows(tableId, sort);
   // Lesson 39. rangeEnd: the far corner of a range of cells (the selected cell is the other corner), null = none.
   // checked: the ticked rows; checkAnchor: the last row ticked by a click, where a Shift+click range starts.
   // dragging: the mouse button went down on a cell and is still down (moving over cells grows a range).
@@ -265,7 +275,10 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     return Array.from({ length: to - from + 1 }, (_, i) => from + i);
   }, [pagesKey]);
   const loaded = useQueries({
-    queries: pages.map((page) => ({ ...recordPageQuery(tableId, page), enabled: pagesKey === settledKey })),
+    queries: pages.map((page) => ({
+      ...recordPageQuery(tableId, page, sort),
+      enabled: pagesKey === settledKey && sortsReady,
+    })),
     combine: pageData,
   });
 
@@ -753,6 +766,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
                   header.column.id === primaryId && 'is-primary',
                   header.column.getIsResizing() && 'is-resizing',
                   fieldMenu?.id === header.column.id && 'is-menu-open', // lesson 44: grey while its menu is open
+                  sortedIds.has(header.column.id) && 'is-sorted', // lesson 46: a sorted column is tinted
                 ]
                   .filter(Boolean)
                   .join(' ')}
@@ -814,6 +828,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
                     hint={cursor?.index === item.index && lastRowHint}
                     rangeFieldIds={range && item.index >= range.top && item.index <= range.bottom ? rangeFieldIds : null}
                     fillFieldId={fill?.index === item.index ? fill.fieldId : undefined}
+                    sortedIds={sortedIds}
                     checked={isChecked(item.index)}
                     onCheck={checkRow}
                     onPress={pressCell}
@@ -901,6 +916,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
           onEdit={() => setEditingField(fieldMenu)}
           onDelete={() => removeField(fieldMenu)}
           onHide={() => showOrHide.mutate({ fieldIds: [fieldMenu.id], hidden: true })}
+          onSort={(direction) => applySorts.mutate([{ fieldId: fieldMenu.id, direction }])}
         />
       )}
       {editingField && (
@@ -977,6 +993,7 @@ function GridRow({
   hint,
   rangeFieldIds,
   fillFieldId,
+  sortedIds,
   checked,
   onCheck,
   onPress,
@@ -1002,6 +1019,7 @@ function GridRow({
   hint: boolean;
   rangeFieldIds: ReadonlySet<string> | null;
   fillFieldId: string | null | undefined;
+  sortedIds: ReadonlySet<string>;
   checked: boolean;
   onCheck: (index: number, shift: boolean) => void;
   onPress: (index: number, field: FieldSummary, e: React.MouseEvent) => void;
@@ -1069,6 +1087,7 @@ function GridRow({
         const className = [
           'grid__td',
           field.id === primaryId && 'is-primary',
+          sortedIds.has(field.id) && 'is-sorted',
           isCursor && 'is-cursor',
           isEditing && 'is-editing',
           isInRange && 'is-in-range',

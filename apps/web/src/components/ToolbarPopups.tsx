@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import type { FieldSummary, FieldType } from '@airtable/contract';
+import { SORT_MAX, type FieldSummary, type FieldType, type SortSpec } from '@airtable/contract';
+import { sortLabels } from '@/lib/useViewSorts';
 import { AppIcon, type IconName } from './AppIcon';
 import { usePopup } from '@/lib/usePopup';
 import { FIELD_ICON, FIELD_TYPE_NAME } from '@/lib/fieldIcons';
@@ -359,12 +360,24 @@ export function GroupPopover({ fields, ...common }: Common & { fields: FieldSumm
   );
 }
 
-// ---- Sort (320 wide). The "Find a field" box has the focus and filters the list (ours: it works); picking a
-// field is decorative until lesson 46. ----
-export function SortPopover({ fields, ...common }: Common & { fields: FieldSummary[] }) {
+// ---- Sort (lesson 46, measured: scratchpad base26/). Two faces:
+// - no sort yet: lesson 31's list (320 wide, "Find a field" focused). Clicking a field (or Enter = the first match,
+//   ours) sorts by it A → Z, and the popup turns into the editor;
+// - the editor (452 wide): a row per sort (field box, direction box, ×), "Add another sort", and the grey footer
+//   with "Automatically sort records" (on; turning it off is lesson 46b, so it does nothing yet).
+// Every change is saved at once (onChange = useApplySorts), so the grid re-sorts while the popup stays open.
+type SortProps = Common & { fields: FieldSummary[]; sorts: SortSpec[]; onChange: (sorts: SortSpec[]) => void };
+
+export function SortPopover(props: SortProps) {
+  return props.sorts.length === 0 ? <SortFieldList {...props} /> : <SortEditor {...props} />;
+}
+
+function SortFieldList({ fields, onChange, at, anchorRef, onClose }: SortProps) {
   const [query, setQuery] = useState('');
+  const list = matching(fields, query);
+  const pick = (field: FieldSummary) => onChange([{ fieldId: field.id, direction: 'asc' }]);
   return (
-    <Popover {...common} className="sort-pop" label="Sort by" focus="input">
+    <Popover at={at} anchorRef={anchorRef} onClose={onClose} className="sort-pop" label="Sort by" focus="input">
       <PopTitle text="Sort by" help="Learn more about sorting" />
       <hr className="view-pop__line" />
       <div className="sort-pop__search">
@@ -377,21 +390,295 @@ export function SortPopover({ fields, ...common }: Common & { fields: FieldSumma
           placeholder="Find a field"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && list[0]) pick(list[0]);
+          }}
         />
       </div>
       <div role="listbox" aria-label="Pick a field to sort by" className="sort-pop__list">
-        {matching(fields, query).map((f) => (
-          <FieldOption key={f.id} field={f} />
+        {list.map((f) => (
+          <FieldOption key={f.id} field={f} onPick={() => pick(f)} />
         ))}
       </div>
     </Popover>
   );
 }
 
-// One field row in the Group / Sort lists: 26 tall, its type icon at .75, the name 12px after it
-function FieldOption({ field }: { field: FieldSummary }) {
+// index null = the picker of "Add another sort"
+type Picker = { index: number | null; top: number; left: number; width: number };
+
+function SortEditor({ fields, sorts, onChange, at, anchorRef, onClose }: SortProps) {
+  const [picker, setPicker] = useState<Picker | null>(null);
+  const [dirMenu, setDirMenu] = useState<{ index: number; top: number; left: number } | null>(null);
+  const byId = new Map(fields.map((f) => [f.id, f]));
+  const unused = fields.filter((f) => !sorts.some((s) => s.fieldId === f.id)); // a field is sorted once at most
+
+  const change = (index: number, patch: Partial<SortSpec>) =>
+    onChange(sorts.map((s, i) => (i === index ? { ...s, ...patch } : s)));
+
+  // Measured: the picker covers the box from 30px under its top, 225 wide (a row's field) or 428 ("Add another")
+  function openPicker(index: number | null, box: HTMLElement) {
+    setDirMenu(null);
+    if (picker && picker.index === index) return setPicker(null); // a second click closes it
+    const r = box.getBoundingClientRect();
+    setPicker({ index, top: r.top + 30, left: r.left, width: index === null ? 428 : 225 });
+  }
+  // Measured: the direction menu 8px under its box, left edges lined up
+  function openDirMenu(index: number, box: HTMLElement) {
+    setPicker(null);
+    if (dirMenu?.index === index) return setDirMenu(null);
+    const r = box.getBoundingClientRect();
+    setDirMenu({ index, top: r.bottom + 8, left: r.left });
+  }
+  function pickField(field: FieldSummary) {
+    if (!picker) return;
+    if (picker.index === null) onChange([...sorts, { fieldId: field.id, direction: 'asc' }]);
+    else change(picker.index, { fieldId: field.id });
+    setPicker(null);
+  }
+  // A press anywhere else inside the popup closes the picker / direction menu (a press outside closes all of it)
+  function closeInner(e: React.PointerEvent) {
+    if (!(e.target as Element).closest('.sort-picker, .sort-dir-menu, [data-sort-opener]')) {
+      setPicker(null);
+      setDirMenu(null);
+    }
+  }
+  const menuSort = dirMenu ? sorts[dirMenu.index] : undefined;
+
   return (
-    <div role="option" aria-selected="false" tabIndex={-1} className="view-pop__option">
+    <Popover at={at} anchorRef={anchorRef} onClose={onClose} className="sort-edit" label="Sort by">
+      <div onPointerDown={closeInner}>
+        <div className="sort-edit__body">
+          <PopTitle text="Sort by" help="Learn more about sorting" />
+          <hr className="view-pop__line" />
+          <ul className="sort-edit__list">
+            {sorts.map((s, i) => {
+              const field = byId.get(s.fieldId);
+              if (!field) return null;
+              const [up, down] = sortLabels(field.type);
+              return (
+                <li key={s.fieldId} className="sort-edit__row">
+                  <button
+                    type="button"
+                    role="combobox"
+                    aria-label="Sort field"
+                    aria-expanded={picker?.index === i}
+                    data-sort-opener
+                    className="sort-edit__field"
+                    onClick={(e) => openPicker(i, e.currentTarget)}
+                  >
+                    <span className="sort-edit__text">{field.name}</span>
+                    <AppIcon name="ChevronDown" size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-haspopup="true"
+                    aria-expanded={dirMenu?.index === i}
+                    data-sort-opener
+                    className="sort-edit__dir"
+                    onClick={(e) => openDirMenu(i, e.currentTarget)}
+                  >
+                    <span className="sort-edit__text">{s.direction === 'asc' ? up : down}</span>
+                    <AppIcon name="ChevronDown" size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Remove sort"
+                    className="sort-edit__remove"
+                    onClick={() => onChange(sorts.filter((_, j) => j !== i))}
+                  >
+                    <AppIcon name="X" size={16} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {unused.length > 0 && sorts.length < SORT_MAX && (
+            <button
+              type="button"
+              className="sort-edit__add"
+              aria-expanded={picker?.index === null}
+              data-sort-opener
+              onClick={(e) => openPicker(null, e.currentTarget)}
+            >
+              <AppIcon name="Plus" size={16} />
+              Add another sort
+            </button>
+          )}
+        </div>
+        <div className="sort-edit__foot">
+          {/* lesson 46b turns this off (Cancel / Sort once); for now it stays on */}
+          <button type="button" role="switch" aria-checked="true" className="sort-edit__auto">
+            <span className="dup-switch__track">
+              <span className="dup-switch__knob" />
+            </span>
+            Automatically sort records
+          </button>
+        </div>
+        {picker && (
+          <SortFieldPicker
+            at={{ top: picker.top, left: picker.left, width: picker.width }}
+            fields={unused}
+            onPick={pickField}
+            onClose={() => setPicker(null)}
+          />
+        )}
+        {dirMenu && menuSort && (
+          <SortDirectionMenu
+            at={{ top: dirMenu.top, left: dirMenu.left }}
+            labels={sortLabels(byId.get(menuSort.fieldId)?.type ?? 'singleLineText')}
+            value={menuSort.direction}
+            onPick={(direction) => {
+              change(dirMenu.index, { direction });
+              setDirMenu(null);
+            }}
+            onClose={() => setDirMenu(null)}
+          />
+        )}
+      </div>
+    </Popover>
+  );
+}
+
+// "Find a field" over a box: typing filters, ↓/↑ move the highlight, Enter or a click picks, Esc closes only this
+// (preventDefault: usePopup then leaves the popup open, lesson 41's rule). It's INSIDE the popup's box (fixed, so
+// it can stick out), so clicks on it don't count as "outside".
+function SortFieldPicker({
+  at,
+  fields,
+  onPick,
+  onClose,
+}: {
+  at: { top: number; left: number; width: number };
+  fields: FieldSummary[];
+  onPick: (field: FieldSummary) => void;
+  onClose: () => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [active, setActive] = useState(0);
+  const list = matching(fields, query);
+  return (
+    <div className="sort-picker" style={at}>
+      <input
+        autoFocus
+        className="sort-picker__input"
+        role="combobox"
+        aria-expanded="true"
+        aria-label="Find a field"
+        placeholder="Find a field"
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setActive(0);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            onClose();
+          } else if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            setActive((i) => Math.min(i + 1, list.length - 1));
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            setActive((i) => Math.max(i - 1, 0));
+          } else if (e.key === 'Enter' && list[active]) {
+            onPick(list[active]);
+          }
+        }}
+      />
+      <hr className="sort-picker__line" />
+      <ul role="listbox" aria-label="Fields" className="sort-picker__list">
+        {list.map((f, i) => (
+          <li
+            key={f.id}
+            role="option"
+            aria-selected={i === active}
+            className={i === active ? 'sort-picker__option is-active' : 'sort-picker__option'}
+            onMouseEnter={() => setActive(i)}
+            onClick={() => onPick(f)}
+          >
+            <AppIcon name={FIELD_ICON[f.type]} size={16} />
+            <span>{f.name}</span>
+          </li>
+        ))}
+        {list.length === 0 && <li className="sort-picker__empty">No results</li>}
+      </ul>
+    </div>
+  );
+}
+
+// The direction menu (measured: role=dialog 200 wide, listbox "Sort direction", options aria-label ascending /
+// descending, a Check on the chosen one). The chosen option gets the focus; ↓/↑ swap, Enter/Space pick, Esc closes it.
+function SortDirectionMenu({
+  at,
+  labels,
+  value,
+  onPick,
+  onClose,
+}: {
+  at: { top: number; left: number };
+  labels: [string, string];
+  value: SortSpec['direction'];
+  onPick: (direction: SortSpec['direction']) => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    ref.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+  }, []);
+  const options = [
+    { value: 'asc', label: labels[0], aria: 'ascending' },
+    { value: 'desc', label: labels[1], aria: 'descending' },
+  ] as const;
+  return (
+    <div role="dialog" className="sort-dir-menu" style={at}>
+      <ul
+        ref={ref}
+        role="listbox"
+        aria-label="Sort direction"
+        tabIndex={-1}
+        className="sort-dir-menu__list"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            onClose();
+          } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            const items = Array.from(ref.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? []);
+            items[items.indexOf(document.activeElement as HTMLElement) === 0 ? 1 : 0]?.focus();
+          }
+        }}
+      >
+        {options.map((o) => (
+          <li
+            key={o.value}
+            role="option"
+            aria-label={o.aria}
+            aria-selected={o.value === value}
+            tabIndex={-1}
+            className="sort-dir-menu__option"
+            onClick={() => onPick(o.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onPick(o.value);
+              }
+            }}
+          >
+            <span>{o.label}</span>
+            {o.value === value && <AppIcon name="Check" size={16} />}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// One field row in the Group / Sort lists: 26 tall, its type icon at .75, the name 12px after it.
+// onPick: Sort's list picks (lesson 46); Group's rows are still decorative.
+function FieldOption({ field, onPick }: { field: FieldSummary; onPick?: () => void }) {
+  return (
+    <div role="option" aria-selected="false" tabIndex={-1} className="view-pop__option" onClick={onPick}>
       <AppIcon name={FIELD_ICON[field.type]} size={16} className="view-pop__option-icon" />
       <span>{field.name}</span>
     </div>
