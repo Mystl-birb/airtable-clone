@@ -2,11 +2,19 @@
 
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { FIELD_NAME_MAX, fieldOptionsSchemas, type CreatableFieldType, type SelectChoice } from '@airtable/contract';
+import {
+  FIELD_NAME_MAX,
+  fieldOptionsSchemas,
+  type CreatableFieldType,
+  type FieldSummary,
+  type SelectChoice,
+} from '@airtable/contract';
 import { AppIcon, type IconName } from './AppIcon';
+import { ConvertConfirm, skipConvertConfirm } from './ConvertConfirm';
 import { FieldOptions } from './FieldOptions';
-import { useAddField } from '@/lib/useTable';
+import { useAddField, useUpdateField } from '@/lib/useTable';
 import { usePopup } from '@/lib/usePopup';
+
 
 // One row of airtable.com's "Standard fields" list (lesson 40 capture, in its order). type = the FieldType it
 // creates; rows without one are field types we don't build: they look the same but do nothing (ours).
@@ -69,54 +77,76 @@ const DESCRIPTIONS: Partial<Record<CreatableFieldType, string>> = {
 // number and single select have it)
 const NO_AGENT_BAR = new Set<CreatableFieldType>(['checkbox', 'date']);
 
-// The + at the end of the header row (lesson 40), measured on airtable.com (scratchpad base19/):
-// - a 400-wide dialog "Create field", 2px under the header, its right edge 4px left of the +'s right edge, as tall
-//   as fits with 24px free under it (it scrolls); the search box has the focus;
-// - typing filters the standard types by name (sections and agents hidden) and the first match is highlighted;
-// - clicking a type turns the same dialog into a form: field name (focused), the type, a line about it,
-//   Cancel / Create; Esc or a click outside closes it.
-// Ours: ↑ / ↓ / Enter in the search, Enter in the name = Create, the type button goes back to the list, the error
-// line. Lesson 41: the settings of single line text, long text and number (FieldOptions); lesson 42: checkbox and
-// single select (ChoiceFieldOptions); lesson 43: date (DateFieldOptions).
+
+// Lesson 44: the field's type as a row of the list (undefined for a type the list doesn't create, e.g. AI text)
+type Chosen = Kind & { type: CreatableFieldType };
+function kindOf(field: FieldSummary): Chosen | undefined {
+  const kind = KINDS.find((k) => k.type === field.type);
+  return kind?.type ? { ...kind, type: kind.type } : undefined;
+}
+// The Default box's text for a field being edited: its saved default (text, or a number as typed)
+function defaultTextOf(field: FieldSummary): string {
+  if (field.type === 'singleLineText' || field.type === 'number') return String(field.options.defaultValue ?? '');
+  return '';
+}
+
+// Lesson 44: with `field` the same dialog EDITS that field (a header's menu → Edit field), as on airtable.com: the
+// form opens at once with its name, type and settings filled in, the button says Save, the dialog's label is
+// "Field customization", and it hangs under the header cell (2px right of its left edge, 3px under it, measured).
+// Picking another type and saving converts the cells; a ConvertConfirm asks first (measured, for text → select).
 export function AddFieldPopup({
   tableId,
   anchorRef,
   onClose,
+  field,
+  onSaved,
 }: {
   tableId: string;
-  anchorRef: RefObject<HTMLElement | null>; // the + button: the popup hangs under it, Esc gives it the focus back
+  anchorRef: RefObject<HTMLElement | null>; // the + button (or the header cell): Esc gives it the focus back
   onClose: () => void;
+  field?: FieldSummary; // lesson 44: the field to edit (none = create a new one)
+  onSaved?: (before: FieldSummary) => void; // lesson 44: after a save, with the field as it was (for the undo)
 }) {
   const popupRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number; maxHeight: number } | null>(null);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(-1); // the highlighted row of the list (keyboard), -1 = none
-  const [chosen, setChosen] = useState<Kind & { type: CreatableFieldType } | null>(null);
-  const [name, setName] = useState('');
-  const [options, setOptions] = useState<Record<string, unknown>>({}); // only what the user changed (lesson 41)
-  const [defaultText, setDefaultText] = useState(''); // the Default box, as typed
+  // useState(() => ...): the function runs on the first render only (the field's values are the STARTING state)
+  const [chosen, setChosen] = useState<Chosen | null>(() => (field ? kindOf(field) ?? null : null));
+  const [name, setName] = useState(field?.name ?? '');
+  // only what the user changed (lesson 41); an edited field starts with everything it has saved (lesson 44)
+  const [options, setOptions] = useState<Record<string, unknown>>(() => (field ? { ...field.options } : {}));
+  const [defaultText, setDefaultText] = useState(() => (field ? defaultTextOf(field) : '')); // the Default box
+  const [confirming, setConfirming] = useState<Record<string, unknown> | null>(null); // lesson 44: the options to save
   const addField = useAddField(tableId);
+  const updateField = useUpdateField(tableId);
+  const saving = field ? updateField : addField; // the request this dialog sends: its pending flag and error
   usePopup({ popupRef, anchorRef, onClose });
 
-  // Placed from the + button's box before the first paint (useLayoutEffect, like the record menu)
+  // Placed before the first paint (useLayoutEffect, like the record menu): under the + button, or (editing) under
+  // the header cell, moved left if it would go past the window's right edge (ours)
   useLayoutEffect(() => {
     const r = anchorRef.current?.getBoundingClientRect();
     if (!r) return;
-    const top = r.bottom + 2;
-    setPos({ top, left: Math.max(8, r.right - 4 - 400), maxHeight: window.innerHeight - top - 24 });
-  }, [anchorRef]);
+    const top = field ? r.bottom + 3 : r.bottom + 2;
+    const left = field ? Math.min(r.left + 2, window.innerWidth - 400 - 8) : r.right - 4 - 400;
+    setPos({ top, left: Math.max(8, left), maxHeight: window.innerHeight - top - 24 });
+  }, [anchorRef, field]);
+
 
   const q = query.trim().toLowerCase();
   const matches = q ? KINDS.filter((k) => k.label.toLowerCase().includes(q)) : KINDS;
   const highlighted = q && active < 0 ? 0 : active; // while searching, the first match is highlighted (measured)
 
-  function pick(kind: Kind) {
+   function pick(kind: Kind) {
     if (!kind.type) return; // a type we don't build
     setChosen({ ...kind, type: kind.type });
-    setName('');
-    setOptions({}); // another type: its own settings, all at their defaults
-    setDefaultText('');
-    addField.reset(); // no error left over from an earlier try
+    if (!field) setName(''); // editing keeps the name (lesson 44)
+    // Another type: its own settings, all at their defaults. Lesson 44: back to the field's own type = its saved ones.
+    const own = field && field.type === kind.type ? field : null;
+    setOptions(own ? { ...own.options } : {});
+    setDefaultText(own ? defaultTextOf(own) : '');
+    saving.reset(); // no error left over from an earlier try
   }
   function backToList() {
     setChosen(null);
@@ -124,10 +154,12 @@ export function AddFieldPopup({
     setActive(-1);
   }
   function create() {
-    if (!chosen || addField.isPending) return;
+    if (!chosen || saving.isPending) return;
     // The Default box → defaultValue: text as typed; a number rounded to the chosen decimals, like a cell.
-    // Empty (or just "-" / ".") = no default.
+    // Empty (or just "-" / ".") = no default. Lesson 44: an edited field's saved default is dropped first (the box
+    // is the only source: emptying it removes the default).
     const sent: Record<string, unknown> = { ...options };
+    if (chosen.type === 'singleLineText' || chosen.type === 'number') delete sent.defaultValue;
     if (chosen.type === 'singleLineText' && defaultText.trim()) sent.defaultValue = defaultText;
     if (chosen.type === 'number') {
       const n = Number(defaultText);
@@ -140,7 +172,30 @@ export function AddFieldPopup({
       sent.choices = choices.map((c) => ({ ...c, name: c.name.trim() }));
       if (!choices.some((c) => c.id === options.defaultValue)) delete sent.defaultValue;
     }
-    addField.mutate({ name: name.trim(), type: chosen.type, options: sent }, { onSuccess: onClose });
+    if (!field) {
+      addField.mutate({ name: name.trim(), type: chosen.type, options: sent }, { onSuccess: onClose });
+      return;
+    }
+    // Lesson 44: a new type → ask first, unless "Don't show this message again" was ticked once
+    if (chosen.type !== field.type && !skipConvertConfirm()) {
+      setConfirming(sent);
+      return;
+    }
+    save(sent);
+  }
+  // Lesson 44: Save (or the confirm's "Confirm change")
+  function save(sent: Record<string, unknown>) {
+    if (!field || !chosen) return;
+    setConfirming(null);
+    updateField.mutate(
+      { fieldId: field.id, name: name.trim(), type: chosen.type, options: sent },
+      {
+        onSuccess: () => {
+          onSaved?.(field);
+          onClose();
+        },
+      },
+    );
   }
 
   // ↑ / ↓ move the highlight (wrapping around), Enter picks it
@@ -181,7 +236,7 @@ export function AddFieldPopup({
       ref={popupRef}
       className={chosen ? 'add-field add-field--form' : 'add-field'}
       role="dialog"
-      aria-label="Create field"
+      aria-label={field ? 'Field customization' : 'Create field'}
       style={{ top: pos.top, left: pos.left, maxHeight: pos.maxHeight }}
     >
       {chosen ? (
@@ -193,7 +248,7 @@ export function AddFieldPopup({
               placeholder="Field name (optional)"
               value={name}
               maxLength={FIELD_NAME_MAX}
-              autoFocus
+              autoFocus={!field}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') create();
@@ -213,9 +268,16 @@ export function AddFieldPopup({
             defaultText={defaultText}
             onDefaultText={setDefaultText}
           />
-          {addField.error && (
+          {/* lesson 44, measured (its place in airtable.com's form is under the options' switches: ours, at the end) */}
+          {field && field.type !== 'singleSelect' && chosen.type === 'singleSelect' && (
+            <p className="add-field__desc add-field__convert-note">
+              Changing to a single select field will convert existing cell values into options. You can edit these
+              options after saving
+            </p>
+          )}
+          {saving.error && (
             <p className="add-field__error" role="alert">
-              {addField.error.message}
+              {saving.error.message}
             </p>
           )}
           <div className="add-field__footer">
@@ -231,10 +293,10 @@ export function AddFieldPopup({
               <button
                 type="button"
                 className="add-field__button add-field__create"
-                disabled={addField.isPending}
+                disabled={saving.isPending}
                 onClick={create}
               >
-                Create
+                {field ? 'Save' : 'Create'}
               </button>
             </div>
           </div>
