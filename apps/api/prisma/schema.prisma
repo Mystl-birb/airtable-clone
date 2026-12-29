@@ -112,6 +112,11 @@ model View {
   createdAt DateTime @default(now())
   // Lesson 37: the grid's column widths in px, by field id ({"fld…": 240}). A field not in it = 180 (the default).
   columnWidths Json @default("{}")
+  // Lesson 45: the fields this view hides (["fld…", …]; the primary field can't be hidden) and its own field order
+  // (["fld…", …] without the primary field, which is always first). A field missing from fieldOrder (added later)
+  // goes after the listed ones, in the table's order. Both start empty: nothing hidden, the table's order.
+  hiddenFields Json @default("[]")
+  fieldOrder   Json @default("[]")
 
   @@index([tableId, position])
 }

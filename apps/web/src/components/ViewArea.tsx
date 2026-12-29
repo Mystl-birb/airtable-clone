@@ -156,7 +156,7 @@ export function ViewArea({ children }: { children: React.ReactNode }) {
             </button>
           )}
         </div>
-        <ViewToolbar tableId={tableId} rowHeight={rowHeight} onRowHeight={setRowHeight} />
+        <ViewToolbar tableId={tableId} viewId={viewId} rowHeight={rowHeight} onRowHeight={setRowHeight} />
       </div>
       <div className="view-body">
         {/* inert while closed: its buttons and the search box can't be reached with Tab */}

@@ -21,3 +21,23 @@ export const FIELD_ICON: Record<FieldType, IconName> = {
   createdTime: 'CalendarBlankLightning', // lesson 44b: the Add-field list's icon for it
   multipleSelects: 'Multiselect', // lesson 44b (measured: the Tags header in base24/)
 };
+
+// Lesson 45: a type's name and its place in the Hide fields "Filter by field type" menu (measured, scratchpad
+// base25/ w078: the types the table has, in the Add-field list's order, the AI field last as "Long text" with its
+// own icon). Record<FieldType, ...> again: a new type can't be forgotten.
+export const FIELD_TYPE_NAME: Record<FieldType, { label: string; order: number }> = {
+  singleLineText: { label: 'Single line text', order: 0 },
+  multilineText: { label: 'Long text', order: 1 },
+  multipleAttachments: { label: 'Attachment', order: 2 },
+  checkbox: { label: 'Checkbox', order: 3 },
+  multipleSelects: { label: 'Multiple select', order: 4 },
+  singleSelect: { label: 'Single select', order: 5 },
+  singleCollaborator: { label: 'User', order: 6 },
+  date: { label: 'Date', order: 7 },
+  phoneNumber: { label: 'Phone number', order: 8 },
+  email: { label: 'Email', order: 9 },
+  url: { label: 'URL', order: 10 },
+  number: { label: 'Number', order: 11 },
+  createdTime: { label: 'Created time', order: 12 },
+  aiText: { label: 'Long text', order: 99 },
+};

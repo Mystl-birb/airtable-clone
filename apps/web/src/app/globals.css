@@ -12601,3 +12601,76 @@ button.grid__check {
   height: 18px;
   padding: 1px;
 }
+
+/* ---------- Lesson 45: Hide fields (scratchpad base25/) ---------- */
+/* Fields hidden: "N hidden field(s)" on light blue with dark text and icon; hover and open add a 2px grey inset
+   ring instead of the grey background (measured: bg rgb(196,236,255), ring rgba(0,0,0,.1)) */
+.view-tool.is-active {
+  background-color: rgb(196, 236, 255);
+  color: rgb(29, 31, 37);
+}
+.view-tool.is-active:hover,
+.view-tool.is-active[aria-expanded='true'] {
+  background-color: rgb(196, 236, 255);
+  box-shadow: rgba(0, 0, 0, 0.1) 0 0 0 2px inset;
+}
+/* A row being dragged: its place in the list stays empty-looking (ours: the browser draws the moving copy) */
+.hide-pop__list li.is-dragging {
+  opacity: 0.4;
+}
+.hide-pop__list li[draggable='true'] .hide-pop__row {
+  cursor: pointer;
+}
+.hide-pop__empty {
+  padding: 4px;
+  opacity: 0.5; /* ours: airtable.com's no-match text wasn't captured */
+}
+/* The funnel with types ticked: blue (ours) */
+.hide-pop__type.is-on {
+  color: var(--app-blue);
+}
+/* "Filter by field type": fixed, 8px under the funnel, right edges lined up, as wide as its longest name; radius 6,
+   high shadow, padding 12; items 34 tall (padding 8, radius 3), icon 16 then 12px gap; the hovered / focused item
+   grey .05; a line 8px in; "Clear selection" at .5 while nothing is ticked */
+.hide-types {
+  position: fixed;
+  z-index: 10004;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 150px;
+  margin: 0;
+  padding: 12px;
+  border-radius: 6px;
+  background-color: #fff;
+  box-shadow: var(--elev-high);
+  list-style: none;
+}
+.hide-types__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.hide-types__item:focus {
+  outline: none;
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.hide-types__label {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+.hide-types__check {
+  flex: none;
+  margin-left: 8px;
+  color: var(--app-blue); /* ours */
+}
+.hide-types__line {
+  height: 1px;
+  margin: 8px;
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.hide-types__clear[aria-disabled='true'] {
+  opacity: 0.5;
+}

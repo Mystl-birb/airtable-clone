@@ -38,6 +38,7 @@ import { useShowToast } from './Snackbar';
 import { FIELD_ICON } from '@/lib/fieldIcons';
 import { ROW_PX, useRowHeight } from '@/lib/rowHeight';
 import { useColumnWidths, useResizeColumn } from '@/lib/useColumnWidths';
+import { useShowOrHide, useViewFields } from '@/lib/useViewColumns';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
 import {
   PAGE_SIZE,
@@ -284,7 +285,10 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
 
   // useMemo: a new columns array on every render would make TanStack Table rebuild its columns every time.
   // Each column closes over its field, so the header and the cells know the field's name, type and options.
-  const fields = table?.fields;
+  // Lesson 45: only the view's shown fields, in the view's order (useViewFields), become columns. Everything below
+  // (keyboard order, fieldsById, the frozen primary) works on these, so a hidden field is simply not there.
+  const fields = useViewFields(table?.fields, viewId).visible;
+  const showOrHide = useShowOrHide(viewId); // the column menu's "Hide field"
   const columns = useMemo(
     () =>
       (fields ?? []).map((field) =>
@@ -896,6 +900,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
           onClose={() => setFieldMenu(null)}
           onEdit={() => setEditingField(fieldMenu)}
           onDelete={() => removeField(fieldMenu)}
+          onHide={() => showOrHide.mutate({ fieldIds: [fieldMenu.id], hidden: true })}
         />
       )}
       {editingField && (
