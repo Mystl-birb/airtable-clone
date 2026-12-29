@@ -124,8 +124,10 @@ export function CsvImportDialog({
   );
 }
 
-// Steps 1-3: the 750x480 window
-function FileWindow({
+// Steps 1-3: the 750x480 window. Lesson 44b: exported for Attachment cells too (airtable.com uses the same window,
+// "Add attachment"); accept = the picker's file filter (the CSV import: .csv only; attachments: any file).
+export function FileWindow({
+  accept = '.csv,text/csv',
   file,
   percent,
   error,
@@ -135,6 +137,7 @@ function FileWindow({
   onCancelUpload,
   onClose,
 }: {
+  accept?: string;
   file: File | null;
   percent: number | null; // null = not uploading
   error: string | null;
@@ -211,7 +214,7 @@ function FileWindow({
             <input
               ref={inputRef}
               type="file"
-              accept=".csv,text/csv"
+              accept={accept || undefined}
               hidden
               onChange={(e) => {
                 const picked = e.target.files?.[0];

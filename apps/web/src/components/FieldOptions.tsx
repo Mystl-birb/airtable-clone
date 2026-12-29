@@ -12,6 +12,7 @@ import { AppIcon } from './AppIcon';
 import { CheckboxOptions, SelectOptions } from './ChoiceFieldOptions';
 import { DateFieldOptions } from './DateFieldOptions';
 import { OptionSelect, type SelectOption } from './OptionSelect';
+import { UserFieldOptions } from './UserFieldOptions';
 
 type NumberOptions = ReturnType<(typeof fieldOptionsSchemas)['number']['parse']>;
 
@@ -85,12 +86,14 @@ export function numberTyping(text: string, allowNegative: boolean) {
 // number form reads its values through the schema to show the defaults (1 decimal, separator on...).
 // defaultText = the Default box's text, kept as text so "1." can be typed; AddFieldPopup turns it into a value.
 export function FieldOptions({
+  tableId,
   type,
   options,
   onChange,
   defaultText,
   onDefaultText,
 }: {
+  tableId: string; // lesson 44b: the User form lists the table's users
   type: CreatableFieldType;
   options: Record<string, unknown>;
   onChange: (patch: Record<string, unknown>) => void;
@@ -144,7 +147,27 @@ export function FieldOptions({
   // Lesson 42
   if (type === 'checkbox') return <CheckboxOptions options={options} onChange={onChange} />;
   if (type === 'singleSelect') return <SelectOptions options={options} onChange={onChange} />;
+  if (type === 'multipleSelects') return <SelectOptions multiple options={options} onChange={onChange} />; // 44b
   if (type === 'date') return <DateFieldOptions options={options} onChange={onChange} />; // lesson 43
+  // Lesson 44b
+  if (type === 'createdTime') return <DateFieldOptions createdTime options={options} onChange={onChange} />;
+  if (type === 'singleCollaborator') return <UserFieldOptions tableId={tableId} options={options} onChange={onChange} />;
+  if (type === 'multipleAttachments') {
+    // Format "Files" + its note (measured). The list's other formats weren't captured: the button opens nothing (ours)
+    return (
+      <div className="field-options">
+        <h2 className="field-options__heading">Format</h2>
+        <button type="button" className="option-select__button attach-options__format" aria-haspopup="listbox">
+          <span className="option-select__value attach-options__value">
+            <AppIcon name="CarouselElementFeature" size={16} />
+            Files
+          </span>
+          <AppIcon name="ChevronDown" size={16} className="option-select__chevron" />
+        </button>
+        <p className="attach-options__note">View and comment on individual files.</p>
+      </div>
+    );
+  }
 
   if (type !== 'number') return null;
 

@@ -1,6 +1,6 @@
 import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
-import { CHOICE_NAME_MAX, FieldSummary, isIsoDate, type FieldType } from './fields';
+import { CHOICE_NAME_MAX, FIELD_TYPES, FieldSummary, isIsoDate, type FieldType } from './fields';
 // Field types, their options and cell values (lesson 27) live in fields.ts; everything there is public too.
 export * from './fields';
 
@@ -127,10 +127,23 @@ export type TableDetail = z.infer<typeof TableDetail>;
 // that we have a FieldType for. aiText is left out: only the new-base template makes one.
 export const CREATABLE_FIELD_TYPES = [
   'singleLineText', 'multilineText', 'multipleAttachments', 'checkbox', 'singleSelect', 'singleCollaborator', 'date',
-  'phoneNumber', 'email', 'url', 'number',
+  'phoneNumber', 'email', 'url', 'number', 'createdTime', 'multipleSelects',
 ] as const satisfies readonly FieldType[];
 export type CreatableFieldType = (typeof CREATABLE_FIELD_TYPES)[number];
 export const FIELD_NAME_MAX = 255; // ours: airtable.com's limit is not visible
+
+// Lesson 44b: a person a User cell can hold. Our bases have no sharing yet (lesson 52), so a base's users = the
+// workspace owner only. Python comparison: a small pydantic model.
+const Collaborator = z.object({ id: z.string(), name: z.string(), email: z.string() });
+export type Collaborator = z.infer<typeof Collaborator>;
+// The user asked (2026-12-29) for one fixed test user, always FIRST in every base's user list. It isn't a row of
+// the User table (no account, can't log in): just a person User cells can hold. When accounts are shared (lesson
+// 52) the real users come after it.
+export const TEST_COLLABORATOR: Collaborator = { id: 'test-user', name: 'test', email: 'test@gmail.com' };
+
+// Lesson 44: a deleted field as deleteField answers it and restoreField takes it back: the field + its column place
+const DeletedField = z.object({ field: FieldSummary, position: z.number().int().min(0) });
+export type DeletedField = z.infer<typeof DeletedField>;
 
 // Every API route lives here: the API implements it, the web app calls it, both type-checked.
 // Paths have no /api: NestJS adds that (setGlobalPrefix) and the web client uses baseUrl '/api'.
@@ -390,6 +403,59 @@ export const contract = c.router({
       },
       summary: 'Add a field to a table',
     },
+    // ---- Lesson 44: edit / delete a field (a header's menu) ----
+    // Edit field → Save: the whole form, like addField (name, type, options). A NEW type converts the cells that can
+    // be converted (the text "12" → the number 12, a text → the option of that name...) and empties the others.
+    // type accepts every FieldType so an AI field can be renamed while it stays AI; changing TO a type is only
+    // allowed for the creatable ones (the API checks). An empty name keeps the old one (ours).
+    updateField: {
+      method: 'PATCH',
+      path: '/fields/:id',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({
+        name: z.string().trim().max(FIELD_NAME_MAX).default(''),
+        type: z.enum(FIELD_TYPES),
+        options: z.record(z.string(), z.unknown()).default({}),
+      }),
+      responses: {
+        200: FieldSummary,
+        400: Message,
+        401: Message,
+        404: Message,
+      },
+      summary: 'Change a field (name, type, options)',
+    },
+    // Delete field (no confirmation on airtable.com, a "Field moved to trash" toast with undo). Only the Field row
+    // goes: the cells stay in each record's jsonb under the field's id, hidden by cleanCells. Answers the field and
+    // its position, everything restoreField needs to bring it back. The primary field can't be deleted (400).
+    deleteField: {
+      method: 'POST',
+      path: '/fields/:id/delete',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({}),
+      responses: {
+        200: DeletedField,
+        400: Message,
+        401: Message,
+        404: Message,
+      },
+      summary: 'Delete a field',
+    },
+    // The toast's undo (or Ctrl-Z): the deleted field made again with the SAME id, so its cells (still in the jsonb)
+    // show again. 400 if a field with that id or name exists now.
+    restoreField: {
+      method: 'POST',
+      path: '/tables/:id/fields/restore',
+      pathParams: z.object({ id: z.string() }),
+      body: DeletedField,
+      responses: {
+        201: FieldSummary,
+        400: Message,
+        401: Message,
+        404: Message,
+      },
+      summary: 'Bring a deleted field back',
+    },
     // Its records (rows), in row order. All of them for now; lesson 33 (virtualization) loads them in pages.
     // One page of its records, in row order (lesson 33). Query values arrive as text (?offset=200&limit=100), so
     // z.coerce turns them into numbers first; a missing one gets its default.
@@ -456,6 +522,18 @@ export const contract = c.router({
     // Lesson 42: a select cell's "Add option: X" (airtable.com: createChoiceAndUpdateCellInRow). One request makes the
     // option AND puts it in the cell, so the cell never points at an option that failed to save. Answers both: the
     // field (with its new option) and the record.
+    // Lesson 44b: the people a User cell (and the User form's "Default option") can pick
+    collaborators: {
+      method: 'GET',
+      path: '/tables/:id/collaborators',
+      pathParams: z.object({ id: z.string() }),
+      responses: {
+        200: z.array(Collaborator),
+        401: Message,
+        404: Message,
+      },
+      summary: "The users of a table's base",
+    },
     addChoice: {
       method: 'POST',
       path: '/records/:id/choices',
@@ -467,7 +545,7 @@ export const contract = c.router({
         401: Message,
         404: Message,
       },
-      summary: 'Add an option to a single select field and put it in a cell',
+      summary: 'Add an option to a single or multiple select field and put it in a cell (a multiple select appends it)',
     },
 
     // Lesson 36: right-click a record → Delete record. A list of ids, like airtable.com's destroyMultipleRows, so

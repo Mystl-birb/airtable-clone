@@ -15,9 +15,9 @@ type Item = { icon: IconName; label: React.ReactNode; key: string; action?: Acti
 // field "A → Z" / "Z → A". Not measured (ours, from airtable.com's sort menu): numbers "1 → 9", a single select
 // "First → Last" (option order), a checkbox "☐ → ☑".
 function sortLabels(type: FieldType): [string, string] {
-  if (type === 'date') return ['Earliest → Latest', 'Latest → Earliest'];
+  if (type === 'date' || type === 'createdTime') return ['Earliest → Latest', 'Latest → Earliest'];
   if (type === 'number') return ['1 → 9', '9 → 1'];
-  if (type === 'singleSelect') return ['First → Last', 'Last → First'];
+  if (type === 'singleSelect' || type === 'multipleSelects') return ['First → Last', 'Last → First'];
   if (type === 'checkbox') return ['☐ → ☑', '☑ → ☐'];
   return ['A → Z', 'Z → A'];
 }

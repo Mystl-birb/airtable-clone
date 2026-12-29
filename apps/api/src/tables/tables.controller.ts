@@ -4,16 +4,20 @@ import { TsRestHandler, tsRestHandler } from '@ts-rest/nest';
 import type { Request } from 'express';
 import { Prisma, type Field } from '@prisma/client';
 import {
+  CREATABLE_FIELD_TYPES,
   FieldSummary,
+  TEST_COLLABORATOR,
   cellSchema,
   cleanCells,
   contract,
   defaultCells,
   fieldOptionsSchemas,
   nextChoiceColor,
+  type FieldType,
 } from '@airtable/contract';
 import { PrismaService } from '../prisma/prisma.service';
 import { SESSION_COOKIE, SessionService } from '../auth/session.service';
+import { convertCells } from './convert-cells';
 import { defaultTable } from './default-table';
 import { fakeCellsSql } from './fake-cells';
 
@@ -29,6 +33,31 @@ function toFieldSummary(field: Field): FieldSummary {
   const { id, name, isPrimary } = field;
   const parsed = FieldSummary.safeParse({ id, name, isPrimary, type: field.type, options: field.options });
   return parsed.success ? parsed.data : { id, name, isPrimary, type: 'singleLineText', options: {} };
+}
+
+// Lesson 44 (moved out of addField, now updateField and restoreField use it too): a type's options checked by its
+// schema, plus what a schema can't check alone (lesson 42: every option id once, a default that is one of them).
+// Prisma.InputJsonObject = "an object Prisma can save in a Json column". Python comparison: a function that
+// returns either the cleaned data or an error message.
+function checkOptions(type: FieldType, raw: unknown): { data: Prisma.InputJsonObject } | { message: string } {
+  const options = fieldOptionsSchemas[type].safeParse(raw);
+  if (!options.success) return { message: options.error.issues[0]?.message ?? 'Invalid field options' };
+  if (type === 'singleSelect') {
+    const { choices, defaultValue } = fieldOptionsSchemas.singleSelect.parse(options.data);
+    const ids = new Set(choices.map((c) => c.id));
+    if (ids.size !== choices.length) return { message: 'Two options have the same id' };
+    if (defaultValue !== undefined && !ids.has(defaultValue)) {
+      return { message: 'The default must be one of the options' };
+    }
+  }
+  // Lesson 44b: the same rules for a multiple select, whose default is a list
+  if (type === 'multipleSelects') {
+    const { choices, defaultValue } = fieldOptionsSchemas.multipleSelects.parse(options.data);
+    const ids = new Set(choices.map((c) => c.id));
+    if (ids.size !== choices.length) return { message: 'Two options have the same id' };
+    if (defaultValue?.some((id) => !ids.has(id))) return { message: 'The default must be one of the options' };
+  }
+  return { data: options.data };
 }
 
 // /api/tables/* routes. A table is visible only if its base is in one of the user's workspaces and not in the
@@ -106,26 +135,157 @@ export class TablesController {
         return { status: 400, body: { message: 'A field with this name already exists' } };
       }
 
-      const options = fieldOptionsSchemas[body.type].safeParse(body.options);
-      if (!options.success) {
-        return { status: 400, body: { message: options.error.issues[0]?.message ?? 'Invalid field options' } };
-      }
-
-      // Lesson 42: what a schema can't check alone: every option id once, and a default that is one of them
-      if (body.type === 'singleSelect') {
-        const { choices, defaultValue } = fieldOptionsSchemas.singleSelect.parse(options.data);
-        const ids = new Set(choices.map((c) => c.id));
-        if (ids.size !== choices.length) return { status: 400, body: { message: 'Two options have the same id' } };
-        if (defaultValue !== undefined && !ids.has(defaultValue)) {
-          return { status: 400, body: { message: 'The default must be one of the options' } };
-        }
-      }
+      const options = checkOptions(body.type, body.options);
+      if ('message' in options) return { status: 400, body: { message: options.message } };
 
       const position = Math.max(-1, ...table.fields.map((f) => f.position)) + 1;
       const field = await this.prisma.field.create({
         data: { tableId: table.id, name, type: body.type, options: options.data, position },
       });
       return { status: 201, body: toFieldSummary(field) };
+    });
+  }
+
+  // PATCH /api/fields/:id (lesson 44): Edit field → Save. The field must be in a table of the user's.
+  // In ONE transaction: the field's row is locked (FOR UPDATE, like addChoice: two saves at once take turns), then on
+  // a type change every cell of the field is converted (convert-cells.ts), then the settings are saved. 100k records
+  // = two SQL statements, not 100k Prisma calls:
+  // - read: id + this field's value of every record that has one, in row order;
+  // - write: ONE jsonb parameter { record id: new value }; jsonb_each turns it into rows (id, value) that the UPDATE
+  //   joins on. null = the cell is emptied (jsonb minus the key), anything else is set with jsonb_set.
+  // Python comparison: UPDATE ... FROM (VALUES ...) in psycopg, with the values sent as one JSON string.
+  @TsRestHandler(contract.tables.updateField)
+  updateField(@Req() req: Request) {
+    return tsRestHandler(contract.tables.updateField, async ({ params, body }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+
+      const found = await this.prisma.field.findFirst({
+        where: {
+          id: params.id,
+          table: { deletedAt: null, base: { deletedAt: null, workspace: { ownerId: user.id } } },
+        },
+        select: { id: true, tableId: true },
+      });
+      if (!found) return { status: 404, body: { message: 'Field not found' } };
+
+      return this.prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT id FROM "Field" WHERE id = ${found.id} FOR UPDATE`;
+          const row = await tx.field.findUnique({ where: { id: found.id } });
+          if (!row) return { status: 404 as const, body: { message: 'Field not found' } };
+          const old = toFieldSummary(row);
+
+          // A new type must be one the + popup can create (an AI field can keep its type, not become one)
+          const creatable: readonly FieldType[] = CREATABLE_FIELD_TYPES;
+          if (body.type !== old.type && !creatable.includes(body.type)) {
+            return { status: 400 as const, body: { message: "This field type can't be chosen" } };
+          }
+          const options = checkOptions(body.type, body.options);
+          if ('message' in options) return { status: 400 as const, body: { message: options.message } };
+
+          const name = body.name || old.name; // an emptied name box keeps the old name (ours)
+          const taken = await tx.field.findFirst({
+            where: { tableId: row.tableId, id: { not: row.id }, name: { equals: name, mode: 'insensitive' } },
+            select: { id: true },
+          });
+          if (taken) return { status: 400 as const, body: { message: 'A field with this name already exists' } };
+
+          // The options are already checked, so this parse can't fail: it only gives `next` its exact type
+          let next = FieldSummary.parse({ id: old.id, name, isPrimary: old.isPrimary, type: body.type, options: options.data });
+          if (next.type !== old.type) {
+            const rows = await tx.$queryRaw<{ id: string; value: Prisma.JsonValue }[]>`
+              SELECT id, cells -> ${old.id}::text AS value FROM "Record"
+              WHERE "tableId" = ${row.tableId} AND cells -> ${old.id}::text IS NOT NULL
+              ORDER BY position`;
+            const converted = convertCells(old, next, rows);
+            next = converted.field;
+            if (Object.keys(converted.changes).length > 0) {
+              await tx.$executeRaw`
+                UPDATE "Record" AS r
+                SET cells = CASE WHEN c.value = 'null'::jsonb THEN r.cells - ${old.id}::text
+                                 ELSE jsonb_set(r.cells, ARRAY[${old.id}::text], c.value) END,
+                    "updatedAt" = now()
+                FROM jsonb_each(${JSON.stringify(converted.changes)}::jsonb) AS c(id, value)
+                WHERE r.id = c.id AND r."tableId" = ${row.tableId}`;
+            }
+          }
+          const saved = await tx.field.update({
+            where: { id: old.id },
+            data: { name: next.name, type: next.type, options: next.options },
+          });
+          return { status: 200 as const, body: toFieldSummary(saved) };
+        },
+        { timeout: 60_000 }, // Prisma's default 5 s is too short to convert 100k cells
+      );
+    });
+  }
+
+  // POST /api/fields/:id/delete (lesson 44): Delete field. Only the Field row is deleted: each record keeps the
+  // cell under the field's id in its jsonb, and cleanCells hides it (no field with that id). That is what makes the
+  // toast's undo cheap: restoreField makes the field again with the same id and the cells are simply back.
+  // The primary field can't be deleted (its menu item is greyed out too). deleteMany: deleting a field that's
+  // already gone deletes 0 rows instead of throwing.
+  @TsRestHandler(contract.tables.deleteField)
+  deleteField(@Req() req: Request) {
+    return tsRestHandler(contract.tables.deleteField, async ({ params }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+
+      const row = await this.prisma.field.findFirst({
+        where: {
+          id: params.id,
+          table: { deletedAt: null, base: { deletedAt: null, workspace: { ownerId: user.id } } },
+        },
+      });
+      if (!row) return { status: 404, body: { message: 'Field not found' } };
+      if (row.isPrimary) return { status: 400, body: { message: "The primary field can't be deleted" } };
+
+      await this.prisma.field.deleteMany({ where: { id: row.id } });
+      return { status: 200, body: { field: toFieldSummary(row), position: row.position } };
+    });
+  }
+
+  // POST /api/tables/:id/fields/restore (lesson 44): the "Field moved to trash" toast's undo. The field comes back
+  // with its id, name, type, options and place. A field added since then may have taken that position (a new field
+  // gets the last position + 1): every field from there on moves one place right first, so the restored one is
+  // back where it was. P2002 = Prisma's "unique constraint failed": the id is in use (ids are unique in every table).
+  @TsRestHandler(contract.tables.restoreField)
+  restoreField(@Req() req: Request) {
+    return tsRestHandler(contract.tables.restoreField, async ({ params, body }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+
+      const table = await this.prisma.table.findFirst({
+        where: this.ownedTable(params.id, user.id),
+        select: { id: true, fields: { select: { id: true, name: true } } },
+      });
+      if (!table) return { status: 404, body: { message: 'Table not found' } };
+
+      const { field, position } = body;
+      if (table.fields.some((f) => f.name.toLowerCase() === field.name.toLowerCase())) {
+        return { status: 400, body: { message: 'A field with this name already exists' } };
+      }
+      const options = checkOptions(field.type, field.options);
+      if ('message' in options) return { status: 400, body: { message: options.message } };
+
+      try {
+        const created = await this.prisma.$transaction(async (tx) => {
+          await tx.field.updateMany({
+            where: { tableId: table.id, position: { gte: position } },
+            data: { position: { increment: 1 } },
+          });
+          return tx.field.create({
+            data: { id: field.id, tableId: table.id, name: field.name, type: field.type, options: options.data, position },
+          });
+        });
+        return { status: 201, body: toFieldSummary(created) };
+      } catch (e) {
+        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+          return { status: 400, body: { message: 'This field is already there' } };
+        }
+        throw e;
+      }
     });
   }
 
@@ -226,7 +386,9 @@ export class TablesController {
       });
       if (!table) return { status: 404, body: { message: 'Table not found' } };
       // Lesson 43: body.today = the user's date, for date fields that default to the current date
-      const cells = defaultCells(table.fields.map(toFieldSummary), body.today) as Prisma.InputJsonObject;
+      // Lesson 44b: who "Current user" is. For now the test user (the only one in the list); with real accounts in
+      // the list (lesson 52) this becomes user.id, the person adding the row.
+      const cells = defaultCells(table.fields.map(toFieldSummary), body.today, TEST_COLLABORATOR.id) as Prisma.InputJsonObject;
 
       const { record, total } = await this.prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${table.id}))`;
@@ -338,6 +500,13 @@ export class TablesController {
         if (field.type === 'number' && !field.options.allowNegative && (parsed.data as number) < 0) {
           return { status: 400, body: { message: 'Negative numbers are not allowed in this field' } };
         }
+        // Lesson 44b: a User cell takes only the base's users: for now the fixed test user alone (user's request)
+        if (field.type === 'singleCollaborator') {
+          const ids = ([] as string[]).concat(parsed.data as string | string[]);
+          if (ids.some((id) => id !== TEST_COLLABORATOR.id)) {
+            return { status: 400, body: { message: 'Not a user of this base' } };
+          }
+        }
         sql = Prisma.sql`cells || jsonb_build_object(${field.id}::text, ${JSON.stringify(parsed.data)}::jsonb)`;
       }
       const [row] = await this.prisma.$queryRaw<{ cells: Prisma.JsonValue }[]>`
@@ -350,6 +519,19 @@ export class TablesController {
           createdAt: record.createdAt.toISOString(),
         },
       };
+    });
+  }
+
+  // GET /api/tables/:id/collaborators (lesson 44b): who a User cell can hold. For now only the fixed test user (the
+  // user's request: no real accounts in the list yet). Lesson 52 adds the shared users AFTER it (it stays on top).
+  @TsRestHandler(contract.tables.collaborators)
+  collaborators(@Req() req: Request) {
+    return tsRestHandler(contract.tables.collaborators, async ({ params }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+      const table = await this.prisma.table.findFirst({ where: this.ownedTable(params.id, user.id), select: { id: true } });
+      if (!table) return { status: 404, body: { message: 'Table not found' } };
+      return { status: 200, body: [TEST_COLLABORATOR] };
     });
   }
 
@@ -381,8 +563,8 @@ export class TablesController {
         const row = await tx.field.findFirst({ where: { id: body.fieldId, tableId: record.tableId } });
         const field = row && toFieldSummary(row);
         if (!field) return { status: 404 as const, body: { message: 'Field not found' } };
-        if (field.type !== 'singleSelect') {
-          return { status: 400 as const, body: { message: 'Only a single select field has options' } };
+        if (field.type !== 'singleSelect' && field.type !== 'multipleSelects') {
+          return { status: 400 as const, body: { message: 'Only a select field has options' } };
         }
 
         let choice = field.options.choices.find((c) => c.name === body.name);
@@ -396,9 +578,17 @@ export class TablesController {
           await tx.field.update({ where: { id: field.id }, data: { options } });
           field.options = options;
         }
+        // Lesson 44b: a multiple select gets the option ADDED to the cell's list (read under the same transaction)
+        let value: unknown = choice.id;
+        if (field.type === 'multipleSelects') {
+          const [cur] = await tx.$queryRaw<{ v: Prisma.JsonValue }[]>`
+            SELECT cells -> ${field.id}::text AS v FROM "Record" WHERE id = ${record.id} FOR UPDATE`;
+          const list = Array.isArray(cur?.v) ? cur.v.filter((id): id is string => typeof id === 'string') : [];
+          value = list.includes(choice.id) ? list : [...list, choice.id];
+        }
         const [updated] = await tx.$queryRaw<{ cells: Prisma.JsonValue }[]>`
           UPDATE "Record"
-          SET cells = cells || jsonb_build_object(${field.id}::text, ${JSON.stringify(choice.id)}::jsonb),
+          SET cells = cells || jsonb_build_object(${field.id}::text, ${JSON.stringify(value)}::jsonb),
             "updatedAt" = now()
           WHERE id = ${record.id} RETURNING cells`;
         const fields = (await tx.field.findMany({ where: { tableId: record.tableId } })).map(toFieldSummary);

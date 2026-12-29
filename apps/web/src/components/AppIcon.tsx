@@ -42,7 +42,9 @@ export type IconName =
   // checkbox styles and the single select form (lesson 42)
   | 'XBold' | 'HeartFill' | 'ThumbsUpFill' | 'FlagFill' | 'DotBold' | 'PlusCircle'
   // a header's column menu (lesson 44)
-  | 'ArrowLeft' | 'ArrowLineLeft' | 'ClipboardText' | 'SortAscending' | 'SortDescending';
+  | 'ArrowLeft' | 'ArrowLineLeft' | 'ClipboardText' | 'SortAscending' | 'SortDescending'
+  // attachment cells + the attachment form's "Files" format (lesson 44b)
+  | 'Paperclip' | 'CarouselElementFeature' | 'FileText';
 
 export function AppIcon({ name, size = 20, className = '' }: { name: IconName; size?: number; className?: string }) {
   return (

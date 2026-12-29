@@ -14,8 +14,16 @@ import { AppIcon, type IconName } from './AppIcon';
 // Lesson 42: the pieces a single select and a checkbox are drawn with, shared by the grid, its cell editor and the
 // "Create field" form.
 
-// An option as a coloured pill (measured: 22 high, padding 0 10, round, 13px/20.8; the colour from its name)
-export function ChoicePill({ choice }: { choice: Pick<SelectChoice, 'name' | 'color'> }) {
+// An option as a coloured pill (measured: 22 high, padding 0 10, round, 13px/20.8; the colour from its name).
+// Lesson 44b: with onRemove it ends with a × that takes the option out (a selected multiple select cell, measured
+// in the screenshot w317; its size is from the pixels: 12px icon 4px after the name).
+export function ChoicePill({
+  choice,
+  onRemove,
+}: {
+  choice: Pick<SelectChoice, 'name' | 'color'>;
+  onRemove?: () => void;
+}) {
   const [background, white] = CHOICE_COLORS[choice.color];
   return (
     <span
@@ -23,7 +31,22 @@ export function ChoicePill({ choice }: { choice: Pick<SelectChoice, 'name' | 'co
       title={choice.name}
       style={{ backgroundColor: background, color: white ? 'rgb(255, 255, 255)' : undefined }}
     >
-      {choice.name}
+      <span className="choice-pill__name">{choice.name}</span>
+      {onRemove && (
+        <button
+          type="button"
+          className="choice-pill__remove"
+          aria-label={`Remove ${choice.name}`}
+          tabIndex={-1}
+          onMouseDown={(e) => e.preventDefault()} // keep the focus where it is (the cell / the search box)
+          onClick={(e) => {
+            e.stopPropagation(); // not a click on the cell (that would open the list)
+            onRemove();
+          }}
+        >
+          <AppIcon name="X" size={12} />
+        </button>
+      )}
     </span>
   );
 }
@@ -69,6 +92,8 @@ export function ChoiceList({
   onPick,
   onAdd,
   onEscape,
+  noNone = false,
+  allChoices = choices,
 }: {
   choices: SelectChoice[];
   value: string | null;
@@ -76,6 +101,10 @@ export function ChoiceList({
   onPick: (id: string | null) => void;
   onAdd?: (name: string) => void;
   onEscape: () => void;
+  // lesson 44b, a multiple select: no "None" row (measured), and the list shows only the options not picked yet,
+  // while "Add option" still checks the names (and the next colour) against ALL the options
+  noNone?: boolean;
+  allChoices?: SelectChoice[];
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState(startQuery);
@@ -85,9 +114,12 @@ export function ChoiceList({
         ...choices
           .filter((c) => c.name.toLowerCase().includes(q.toLowerCase()))
           .map((choice) => ({ kind: 'choice' as const, choice })),
-        ...(onAdd && !choices.some((c) => c.name === q) ? [{ kind: 'add' as const, name: q }] : []),
+        ...(onAdd && !allChoices.some((c) => c.name === q) ? [{ kind: 'add' as const, name: q }] : []),
       ]
-    : [{ kind: 'none' }, ...choices.map((choice) => ({ kind: 'choice' as const, choice }))];
+    : [
+        ...(noNone ? [] : [{ kind: 'none' as const }]),
+        ...choices.map((choice) => ({ kind: 'choice' as const, choice })),
+      ];
   const current = q ? 0 : Math.max(0, rows.findIndex((r) => r.kind === 'choice' && r.choice.id === value));
   const [active, setActive] = useState<number | null>(null); // null = the starting row (current)
   const shaded = active ?? current;
@@ -152,7 +184,7 @@ export function ChoiceList({
             {row.kind === 'add' && (
               <>
                 <span className="choice-list__add">Add option:</span>
-                <ChoicePill choice={{ name: row.name, color: nextChoiceColor(choices) }} />
+                <ChoicePill choice={{ name: row.name, color: nextChoiceColor(allChoices) }} />
               </>
             )}
           </li>

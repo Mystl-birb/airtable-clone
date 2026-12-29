@@ -278,16 +278,28 @@ function ChoiceRow({
 // "Default": a button with the default option's pill that opens the "Find an option" list.
 // Ours: the switch only changes itself (the grid always shows colours), Alphabetize sorts by name ignoring case,
 // Enter in a name adds the next option, an empty name is dropped at Create (AddFieldPopup).
+// Lesson 44b: `multiple` = the Multiple select form (measured, scratchpad base24/ w290-w306): the same options,
+// but "Default" is a box (368x32, padding 7 8, radius 6, white, control shadow) holding the default options' pills
+// and an 18x18 "+" token (radius 3, grey .05, darker on hover) that opens the list of the options not in it yet.
+// Ours: picking keeps the list open (like the cell's list, measured there), the pills get a × to take one out.
 export function SelectOptions({
   options,
   onChange,
+  multiple = false,
 }: {
   options: Record<string, unknown>;
   onChange: (patch: Record<string, unknown>) => void;
+  multiple?: boolean;
 }) {
   const choices = (options.choices as SelectChoice[] | undefined) ?? [];
-  const defaultId = options.defaultValue as string | undefined;
+  const defaultId = multiple ? undefined : (options.defaultValue as string | undefined);
   const defaultChoice = choices.find((c) => c.id === defaultId && c.name.trim());
+  // the multiple select's default list, kept to options that still exist and have a name
+  const defaultIds = multiple ? ((options.defaultValue as string[] | undefined) ?? []) : [];
+  const defaultChoices = defaultIds
+    .map((id) => choices.find((c) => c.id === id && c.name.trim()))
+    .filter((c): c is SelectChoice => c !== undefined);
+  const setDefaults = (ids: string[]) => onChange({ defaultValue: ids.length ? ids : undefined });
   const [colorCode, setColorCode] = useState(true);
   const [focusId, setFocusId] = useState<string | null>(null); // the option just added: its name box takes the focus
   const [dragging, setDragging] = useState<string | null>(null);
@@ -367,8 +379,14 @@ export function SelectOptions({
             drag={dragProps(choice.id)}
             onChange={(patch) => setChoices(choices.map((c) => (c.id === choice.id ? { ...c, ...patch } : c)))}
             onRemove={() => {
-              setChoices(choices.filter((c) => c.id !== choice.id));
-              if (choice.id === defaultId) onChange({ defaultValue: undefined });
+              const next = choices.filter((c) => c.id !== choice.id);
+              if (multiple && defaultIds.includes(choice.id)) {
+                const ids = defaultIds.filter((id) => id !== choice.id);
+                onChange({ choices: next, defaultValue: ids.length ? ids : undefined }); // one patch: both at once
+              } else {
+                setChoices(next);
+                if (choice.id === defaultId) onChange({ defaultValue: undefined });
+              }
             }}
             onEnter={add}
           />
@@ -381,6 +399,28 @@ export function SelectOptions({
       <hr className="select-options__line" />
       <div className="select-options__default">
         <h2 className="field-options__heading">Default</h2>
+        {multiple ? (
+          <div className="select-options__multi-default">
+            {defaultChoices.map((choice) => (
+              <ChoicePill
+                key={choice.id}
+                choice={choice}
+                onRemove={() => setDefaults(defaultIds.filter((id) => id !== choice.id))}
+              />
+            ))}
+            <button
+              ref={defaultRef}
+              type="button"
+              className="select-options__multi-add"
+              aria-label="Add a default option"
+              aria-haspopup="listbox"
+              aria-expanded={open}
+              onClick={() => setOpen(!open)}
+            >
+              <AppIcon name="Plus" size={16} />
+            </button>
+          </div>
+        ) : (
         <button
           ref={defaultRef}
           type="button"
@@ -396,7 +436,23 @@ export function SelectOptions({
           </span>
           <AppIcon name="ChevronDown" size={16} className="select-options__default-chevron" />
         </button>
-        {open && pos && (
+        )}
+        {open && pos && multiple && (
+          <div ref={listRef} className="choice-popover" style={{ ...pos, width: 240 /* ours */ }}>
+            <ChoiceList
+              noNone
+              choices={choices.filter((c) => c.name.trim() && !defaultIds.includes(c.id))}
+              allChoices={choices}
+              value={null}
+              onPick={(id) => id && setDefaults([...defaultIds, id])}
+              onEscape={() => {
+                close();
+                defaultRef.current?.focus();
+              }}
+            />
+          </div>
+        )}
+        {open && pos && !multiple && (
           <div
             ref={listRef}
             className="choice-popover"

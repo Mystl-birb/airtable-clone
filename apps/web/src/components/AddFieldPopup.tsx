@@ -26,7 +26,7 @@ const KINDS: Kind[] = [
   { label: 'Long text', icon: 'Paragraph', type: 'multilineText' },
   { label: 'Attachment', icon: 'File', type: 'multipleAttachments' },
   { label: 'Checkbox', icon: 'CheckSquare', type: 'checkbox' },
-  { label: 'Multiple select', icon: 'Multiselect' },
+  { label: 'Multiple select', icon: 'Multiselect', type: 'multipleSelects' },
   { label: 'Single select', icon: 'CaretCircleDown', type: 'singleSelect' },
   { label: 'User', icon: 'User', type: 'singleCollaborator' },
   { label: 'Date', icon: 'CalendarBlank', type: 'date' },
@@ -42,7 +42,7 @@ const KINDS: Kind[] = [
   { label: 'Rollup', icon: 'Spiral' },
   { label: 'Count', icon: 'Calculator' },
   { label: 'Lookup', icon: 'Lookup' },
-  { label: 'Created time', icon: 'CalendarBlankLightning' },
+  { label: 'Created time', icon: 'CalendarBlankLightning', type: 'createdTime' },
   { label: 'Last modified time', icon: 'CalendarBlankLightning' },
   { label: 'Created by', icon: 'UserLightning' },
   { label: 'Last modified by', icon: 'UserLightning' },
@@ -72,10 +72,21 @@ const DESCRIPTIONS: Partial<Record<CreatableFieldType, string>> = {
   checkbox: 'Check or uncheck to indicate status.', // lesson 42
   singleSelect: 'Select one predefined option from a list, or prefill each new cell with a default option.',
   date: 'Enter a date (e.g. 11/12/2023) or choose one from a calendar.', // lesson 43
+  // lesson 44b (measured, scratchpad base24/), except email (not shown in the capture: ours, written like the others)
+  singleCollaborator: 'Add an Airtable user to a record.',
+  multipleAttachments: 'Add images, documents, or other files to be viewed or downloaded.',
+  phoneNumber: 'Enter a telephone number (e.g. (415) 555-9876).',
+  url: 'Enter a URL (e.g. airtable.com or https://airtable.com/universe).',
+  email: 'Enter an email address (e.g. andrew@example.com).',
+  createdTime: 'See the date and time each record was created.',
+  multipleSelects: 'Select one or more predefined options in a list.', // measured (base24/ w306)
 };
 // The forms WITHOUT the "Automate this field with an agent" bar under the buttons (measured: checkbox, date; text,
-// number and single select have it)
-const NO_AGENT_BAR = new Set<CreatableFieldType>(['checkbox', 'date']);
+// number and single select have it). Lesson 44b (measured): none on user, attachment (its promo box is a dismissible
+// banner: skipped), phone, URL, created time; email ours.
+const NO_AGENT_BAR = new Set<CreatableFieldType>([
+  'checkbox', 'date', 'singleCollaborator', 'multipleAttachments', 'phoneNumber', 'url', 'email', 'createdTime',
+]);
 
 
 // Lesson 44: the field's type as a row of the list (undefined for a type the list doesn't create, e.g. AI text)
@@ -167,10 +178,19 @@ export function AddFieldPopup({
       if (/\d/.test(defaultText) && Number.isFinite(n)) sent.defaultValue = Number(n.toFixed(precision));
     }
     // Lesson 42: options left without a name are dropped (ours), and the default with them if it was one
-    if (chosen.type === 'singleSelect') {
+    if (chosen.type === 'singleSelect' || chosen.type === 'multipleSelects') {
       const choices = ((options.choices as SelectChoice[] | undefined) ?? []).filter((c) => c.name.trim());
       sent.choices = choices.map((c) => ({ ...c, name: c.name.trim() }));
-      if (!choices.some((c) => c.id === options.defaultValue)) delete sent.defaultValue;
+      if (chosen.type === 'singleSelect') {
+        if (!choices.some((c) => c.id === options.defaultValue)) delete sent.defaultValue;
+      } else {
+        // lesson 44b: a list default; a single select's string default (type changed in the form) is dropped
+        const ids = Array.isArray(options.defaultValue)
+          ? (options.defaultValue as string[]).filter((id) => choices.some((c) => c.id === id))
+          : [];
+        if (ids.length) sent.defaultValue = ids;
+        else delete sent.defaultValue;
+      }
     }
     if (!field) {
       addField.mutate({ name: name.trim(), type: chosen.type, options: sent }, { onSuccess: onClose });
@@ -248,7 +268,9 @@ export function AddFieldPopup({
               placeholder="Field name (optional)"
               value={name}
               maxLength={FIELD_NAME_MAX}
-              autoFocus={!field}
+              autoFocus
+              // lesson 44b (measured, w060): editing opens with the name focused AND all of it selected
+              onFocus={field ? (e) => e.currentTarget.select() : undefined}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') create();
@@ -262,6 +284,7 @@ export function AddFieldPopup({
           </div>
           {DESCRIPTIONS[chosen.type] && <p className="add-field__desc">{DESCRIPTIONS[chosen.type]}</p>}
           <FieldOptions
+            tableId={tableId}
             type={chosen.type}
             options={options}
             onChange={(patch) => setOptions((old) => ({ ...old, ...patch }))}
@@ -272,6 +295,13 @@ export function AddFieldPopup({
           {field && field.type !== 'singleSelect' && chosen.type === 'singleSelect' && (
             <p className="add-field__desc add-field__convert-note">
               Changing to a single select field will convert existing cell values into options. You can edit these
+              options after saving
+            </p>
+          )}
+          {/* lesson 44b: the same note for a multiple select (ours: worded like the measured one) */}
+          {field && field.type !== 'multipleSelects' && chosen.type === 'multipleSelects' && (
+            <p className="add-field__desc add-field__convert-note">
+              Changing to a multiple select field will convert existing cell values into options. You can edit these
               options after saving
             </p>
           )}

@@ -17,15 +17,21 @@ import {
   MIN_COLUMN_WIDTH,
   type FieldSummary,
   type RecordPage,
+  type Attachment,
+  type Collaborator,
   type RecordRow,
 } from '@airtable/contract';
 import { AddFieldPopup } from './AddFieldPopup';
 import { AppIcon } from './AppIcon';
 import { CellEditor, TEXT_EDITABLE, cellText, fitsTyping, type EditorExit } from './CellEditor';
-import { GridCell } from './GridCell';
+import { AttachmentThumbs, GridCell } from './GridCell';
 import { RecordMenu } from './RecordMenu';
 import { SelectCellEditor } from './SelectCellEditor';
+import { MultiSelectCell } from './MultiSelectCellEditor';
 import { DateCellEditor } from './DateCellEditor';
+import { UserCellEditor } from './UserCellEditor';
+import { InviteUserDialog } from './InviteUserDialog';
+import { AttachmentDialog } from './AttachmentDialog';
 import { FieldMenu } from './FieldMenu';
 import { Skeleton } from './Skeleton';
 import { useShowToast } from './Snackbar';
@@ -39,13 +45,16 @@ import {
   recordPageQuery,
   useAddChoice,
   useAddRecord,
+  useCollaborators,
   useDeleteRecords,
   useDeleteRows,
   useUpdateCell,
+  useUploadAttachment,
   type RowRange,
 } from '@/lib/useRecords';
 import { useDeleteField, useRestoreField, useTable, useUpdateField } from '@/lib/useTable';
 
+const EMPTY_PEOPLE: Collaborator[] = []; // one array while the users load, so the rows' props stay the same
 const SKELETON_ROWS = [0, 1, 2]; // ours: 3 grey rows while the first page loads (a new base has 3 records)
 const ACTIONS_WIDTH = 84; // the left block of each row (grab, number, expand): the frozen part = this + Name
 const HEAD_HEIGHT = 32; // the sticky header row: the rows start 32px down inside the scroll box
@@ -90,13 +99,18 @@ function toRanges(sorted: number[]): RowRange[] {
 
 // The cells a key or a double-click opens an editor in: text-like ones (CellEditor), single selects (lesson 42) and
 // dates (lesson 43). The last two open by a click on the already selected cell too (POPUP_EDITORS, measured).
-const POPUP_EDITORS = new Set<FieldSummary['type']>(['singleSelect', 'date']);
+// Lesson 44b: User cells open their user list (UserCellEditor) the same ways.
+// Multiple selects too (their list hangs under the selected cell, MultiSelectCell).
+const POPUP_EDITORS = new Set<FieldSummary['type']>(['singleSelect', 'date', 'singleCollaborator', 'multipleSelects']);
 const opensEditor = (field: FieldSummary) => TEXT_EDITABLE.has(field.type) || POPUP_EDITORS.has(field.type);
 
 // An open editor's own parts: a press or right-click there is the editor's, not the cell's. The select list (lesson
 // 42) and the date's calendar and time list (lesson 43) are drawn in .app (a portal), but React still bubbles their
 // events to the cell
-const EDITOR_PARTS = '.cell-editor, .select-editor, .choice-popover, .date-editor, .date-picker, .time-list';
+// events to the cell. Lesson 44b: the user list, and an attachment cell's 📎 button (it opens the upload window).
+const EDITOR_PARTS =
+  '.cell-editor, .select-editor, .choice-popover, .date-editor, .date-picker, .time-list, .user-popover, .grid-cell__attach, ' +
+  '.multi-editor';
 
 // useQueries' `combine`: keep only each page's data. Defined once out here (a stable function), so TanStack Query
 // hands back the SAME array until a page actually changes, and the useMemo below doesn't redo its work every render.
@@ -156,6 +170,11 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   const autoScrolledAt = useRef(0);
   const updateCell = useUpdateCell(tableId);
   const addChoice = useAddChoice(tableId); // lesson 42: "Add option" in a select cell
+  // Lesson 44b: the people for User cells; the invite window and the attachment window (which cell opened them)
+  const people = useCollaborators(tableId).data ?? EMPTY_PEOPLE;
+  const [invite, setInvite] = useState(false);
+  const [attachTo, setAttachTo] = useState<{ recordId: string; fieldId: string } | null>(null);
+  const uploadAttachment = useUploadAttachment(tableId);
   // The record menu: which record, and where the mouse was (null = closed). menuAnchor = the right-clicked cell.
   // selection: set when it was opened inside a selection of several records (their count and row ranges)
   const [menu, setMenu] = useState<{
@@ -269,16 +288,17 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   const columns = useMemo(
     () =>
       (fields ?? []).map((field) =>
-        column.accessor((record) => record.cells[field.id], {
+        // lesson 44b: a created time column shows the record's own createdAt (nothing is stored in its cells)
+        column.accessor((record) => (field.type === 'createdTime' ? record.createdAt : record.cells[field.id]), {
           id: field.id,
           size: DEFAULT_COLUMN_WIDTH, // a column not in the saved widths
           minSize: MIN_COLUMN_WIDTH,
           maxSize: MAX_COLUMN_WIDTH,
           header: () => <GridHeader field={field} />,
-          cell: (ctx) => <GridCell field={field} value={ctx.getValue()} />,
+          cell: (ctx) => <GridCell tableId={tableId} field={field} value={ctx.getValue()} />,
         }),
       ),
-    [fields],
+    [fields, tableId],
   );
 
   // getRowId: rows are found by record id (rowsById) because a drawn row's place in windowRecords isn't its index.
@@ -627,7 +647,10 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     const printable = e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
     // Lesson 42: Backspace / Delete empty the cell (measured on a select cell: airtable.com's clearCells; the
     // other types: ours). AI, user and attachment cells aren't edited here.
-    if ((e.key === 'Backspace' || e.key === 'Delete') && (opensEditor(field) || field.type === 'checkbox')) {
+    if (
+      (e.key === 'Backspace' || e.key === 'Delete') &&
+      (opensEditor(field) || field.type === 'checkbox' || field.type === 'multipleAttachments')
+    ) {
       e.preventDefault();
       if (record.cells[field.id] != null) updateCell.mutate({ recordId: record.id, fieldId: field.id, value: null });
       return;
@@ -638,6 +661,12 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
       if (e.key === 'Enter' || printable) {
         e.preventDefault();
         edit(cursor.index, field, e.key === 'Enter' ? '' : e.key);
+      }
+    } else if (field.type === 'multipleAttachments') {
+      // lesson 44b (ours): Enter opens the upload window, like the 📎
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        setAttachTo({ recordId: record.id, fieldId: field.id });
       }
     } else if (field.type === 'checkbox') {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -791,6 +820,21 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
                     onSave={(field, value) => updateCell.mutate({ recordId: row.id, fieldId: field.id, value })}
                     onAddChoice={(field, name) => addChoice.mutate({ recordId: row.id, fieldId: field.id, name })}
                     onCloseEditor={closeEditor}
+                    people={people}
+                    onInvite={() => setInvite(true)}
+                    onAttach={(field) => setAttachTo({ recordId: row.id, fieldId: field.id })}
+                    onDropFiles={(field, files) => {
+                      // lesson 44b: files dropped on the selected attachment cell go straight in, one upload each
+                      for (const file of files) {
+                        uploadAttachment.mutate({
+                          recordId: row.id,
+                          fieldId: field.id,
+                          file,
+                          signal: new AbortController().signal,
+                          onProgress: () => {},
+                        });
+                      }
+                    }}
                   />
                 ) : (
                   <SkeletonRow key={item.key} index={item.index} height={rowHeight} widths={skeletonWidths} />
@@ -866,6 +910,21 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
         />
       )}
 
+      {invite && (
+        <InviteUserDialog
+          tableId={tableId}
+          onClose={() => setInvite(false)} // the focus effect above puts the focus back on the selected cell
+        />
+      )}
+      {attachTo && (
+        <AttachmentDialog
+          tableId={tableId}
+          recordId={attachTo.recordId}
+          fieldId={attachTo.fieldId}
+          onClose={() => setAttachTo(null)}
+        />
+      )}
+
       {menu && (
         <RecordMenu
           at={{ left: menu.left, top: menu.top }}
@@ -923,6 +982,10 @@ function GridRow({
   onSave,
   onAddChoice,
   onCloseEditor,
+  people,
+  onInvite,
+  onAttach,
+  onDropFiles,
 }: {
   row: Row<RecordRow>;
   index: number;
@@ -944,6 +1007,10 @@ function GridRow({
   onSave: (field: FieldSummary, value: unknown) => void;
   onAddChoice: (field: FieldSummary, name: string) => void;
   onCloseEditor: (exit: EditorExit) => void;
+  people: Collaborator[];
+  onInvite: () => void;
+  onAttach: (field: FieldSummary) => void;
+  onDropFiles: (field: FieldSummary, files: File[]) => void;
 }) {
   const actionsSelected = cursorFieldId === null;
   return (
@@ -1034,6 +1101,33 @@ function GridRow({
                 onAddChoice={(name) => onAddChoice(field, name)}
                 onClose={() => onCloseEditor(undefined)}
               />
+            ) : isEditing && field.type === 'singleCollaborator' ? (
+              <UserCellEditor
+                field={field}
+                value={cell.getValue()}
+                people={people}
+                startText={editing.startText}
+                onSave={(value) => onSave(field, value)}
+                onInvite={onInvite}
+                onClose={() => onCloseEditor(undefined)}
+              />
+            ) : isCursor && field.type === 'multipleSelects' ? (
+              <MultiSelectCell
+                field={field}
+                value={cell.getValue()}
+                open={isEditing}
+                startText={editing?.startText ?? ''}
+                onOpen={() => onEdit(index, field, '')}
+                onSave={(value) => onSave(field, value)}
+                onAddChoice={(name) => onAddChoice(field, name)}
+                onClose={() => onCloseEditor(undefined)}
+              />
+            ) : isCursor && field.type === 'multipleAttachments' ? (
+              <AttachmentCellBar
+                files={cell.getValue()}
+                onAttach={() => onAttach(field)}
+                onDropFiles={(files) => onDropFiles(field, files)}
+              />
             ) : isEditing && field.type === 'date' ? (
               <DateCellEditor
                 field={field}
@@ -1054,7 +1148,7 @@ function GridRow({
               flexRender(cell.column.columnDef.cell, cell.getContext())
             )}
             {/* decorative until lesson 50 (expand a long text) and the fill handle's own lesson */}
-            {isCursor && field.type === 'multilineText' && (
+            {isCursor && (field.type === 'multilineText' || field.type === 'multipleAttachments') && (
               <button type="button" className="grid-cell__expand" aria-label="Expand cell" tabIndex={-1}>
                 <AppIcon name="ArrowsOutSimple" size={16} />
               </button>
@@ -1064,6 +1158,45 @@ function GridRow({
           </div>
         );
       })}
+    </div>
+  );
+}
+
+// Lesson 44b: the selected attachment cell (measured, scratchpad base24/ c180): a 24px 📎 button (grey .05, radius
+// 3, 2px right gap) that opens the "Add attachment" window, then "↓ Drop files here" (11px/18 500 at .5) when the
+// cell is empty, or its files (ours). Files dropped on it are uploaded at once (the text says so; ours: not tried).
+function AttachmentCellBar({
+  files,
+  onAttach,
+  onDropFiles,
+}: {
+  files: unknown;
+  onAttach: () => void;
+  onDropFiles: (files: File[]) => void;
+}) {
+  const list = Array.isArray(files) ? (files as Attachment[]) : [];
+  return (
+    <div
+      className="grid-cell__attach-bar"
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('Files')) e.preventDefault(); // allow the drop (else the browser opens it)
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        if (e.dataTransfer.files.length) onDropFiles(Array.from(e.dataTransfer.files));
+      }}
+    >
+      <button type="button" className="grid-cell__attach" aria-label="Add attachment" tabIndex={-1} onClick={onAttach}>
+        <AppIcon name="Paperclip" size={16} />
+      </button>
+      {list.length ? (
+        <AttachmentThumbs files={list} />
+      ) : (
+        <span className="grid-cell__drop">
+          <AppIcon name="ArrowCircleDown" size={16} />
+          <span className="grid-cell__drop-text">Drop files here</span>
+        </span>
+      )}
     </div>
   );
 }
