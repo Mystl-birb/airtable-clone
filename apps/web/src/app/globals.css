@@ -8435,16 +8435,20 @@ a.breadcrumb__link:focus {
   background-color: rgb(255, 255, 255);
   cursor: default;
 }
-/* the primary column: frozen at 84, its own right line; it covers the next column's first px (airtable.com: the
-   right pane starts at 263, under the 180-wide primary) */
-.grid__th.is-primary {
+/* the frozen columns (lesson 46c: Name + any more the view freezes): sticky, `left` set by Grid.tsx (84 + the
+   frozen columns before it). The LAST frozen one has its own right line and covers the next column's first px
+   (airtable.com: the right pane starts at 263, under the 180-wide primary). */
+.grid__th.is-frozen {
   position: sticky;
-  left: 84px;
   z-index: 2;
+}
+.grid__th.is-frozen-last {
   margin-right: -1px;
+  border-right: 1px solid rgb(204, 204, 204);
+}
+.grid__th.is-primary {
   padding-left: 1px;
   border-left: 0;
-  border-right: 1px solid rgb(204, 204, 204);
 }
 .grid__th:hover {
   background-color: rgb(248, 248, 248);
@@ -8634,11 +8638,14 @@ a.breadcrumb__link:focus {
   border-bottom: 1px solid rgb(221, 225, 227);
   background-color: rgb(255, 255, 255);
 }
-.grid__td.is-primary {
+.grid__td.is-frozen {
   position: sticky;
-  left: 84px;
   z-index: 1;
+}
+.grid__td.is-frozen-last {
   margin-right: -1px;
+}
+.grid__td.is-primary {
   border-left-color: transparent;
 }
 .grid__td:last-child {
@@ -10159,8 +10166,8 @@ a.breadcrumb__link:focus {
 .grid__head {
   z-index: 5; /* above a selected cell (z up to 3) and the long text editor under it */
 }
-.grid__td.is-primary {
-  z-index: 2; /* a selected cell of a scrolling column (z 1) passes under the frozen column */
+.grid__td.is-frozen {
+  z-index: 2; /* a selected cell of a scrolling column (z 1) passes under the frozen columns */
 }
 .grid__td:focus {
   outline: none; /* the blue ring shows the selected cell */
@@ -10175,28 +10182,33 @@ a.breadcrumb__link:focus {
   box-shadow: rgb(22, 110, 225) 0 0 0 2px;
   transform: translate(1px, -1px);
 }
-.grid__row[role='row']:hover .grid__td.is-cursor:not(.is-primary) {
+.grid__row[role='row']:hover .grid__td.is-cursor:not(.is-frozen-last) {
   background-color: rgb(255, 255, 255); /* white even on row hover */
 }
-/* The frozen (primary) column's selected cell: airtable.com draws no ring on its right side, the frozen column's
+/* The LAST frozen column's selected cell (lesson 46c: Name when it is the only one; capture base27: with 2 frozen,
+   Name's selected cell has its full ring and the cut moves to the last one): airtable.com draws no ring on its right side, the frozen column's
    grey divider is there instead (base14 screenshots), and its text turns blue (from pixels: exactly the ring's
    rgb(22,110,225)). The ring = two shadows moved 2px left (one up, one down): together they cover the left, top
    and bottom, and stop before the right edge. The last 3px (under the divider, sticking out because of the 1px
    shift) stay see-through: the next column (or its grey row hover) shows there, as on airtable.com. */
-.grid__td.is-primary.is-cursor {
+.grid__td.is-frozen.is-cursor {
+  position: sticky; /* a frozen selected cell stays put (the plain .is-cursor rule would make it relative) */
+  z-index: 3;
+}
+.grid__td.is-frozen-last.is-cursor {
   position: sticky;
   z-index: 3;
   background-color: transparent;
   background-image: linear-gradient(to right, rgb(255, 255, 255) calc(100% - 3px), transparent calc(100% - 3px));
   box-shadow: rgb(22, 110, 225) -2px -2px 0 0, rgb(22, 110, 225) -2px 2px 0 0;
 }
-.grid__td.is-primary.is-cursor .grid-cell__text {
+.grid__td.is-frozen-last.is-cursor .grid-cell__text {
   color: rgb(22, 110, 225);
 }
 .grid__td.is-cursor.is-editing {
   box-shadow: rgb(22, 110, 225) 0 0 0 1px;
 }
-.grid__td.is-primary.is-cursor.is-editing {
+.grid__td.is-frozen-last.is-cursor.is-editing {
   box-shadow: rgb(22, 110, 225) -1px -1px 0 0, rgb(22, 110, 225) -1px 1px 0 0;
 }
 .cell-editor {
@@ -10232,10 +10244,10 @@ a.breadcrumb__link:focus {
   box-shadow: rgb(22, 110, 225) 0 0 0 1px;
 }
 /* in the frozen column the editor also stops at the divider, with no right side (base14 screenshot) */
-.grid__td.is-primary .cell-editor {
+.grid__td.is-frozen-last .cell-editor {
   width: calc(100% - 1px);
 }
-.grid__td.is-primary .cell-editor--long {
+.grid__td.is-frozen-last .cell-editor--long {
   box-shadow: rgb(22, 110, 225) -1px -1px 0 0, rgb(22, 110, 225) -1px 1px 0 0;
 }
 .grid-cell__expand {
@@ -10341,7 +10353,7 @@ a.breadcrumb__link:focus {
 }
 /* ours: the corner and the frozen Name header stay above the handles of columns scrolled under them */
 .grid__corner,
-.grid__th.is-primary {
+.grid__th.is-frozen {
   z-index: 3;
 }
 
@@ -10397,10 +10409,10 @@ a.breadcrumb__link:focus {
    the fill handle moves to the range's bottom-right cell. */
 .grid__row[role='row'] .grid__td.is-in-range,
 .grid__row[role='row']:hover .grid__td.is-in-range,
-.grid__row[role='row']:hover .grid__td.is-cursor.is-in-range:not(.is-primary) {
+.grid__row[role='row']:hover .grid__td.is-cursor.is-in-range:not(.is-frozen-last) {
   background-color: rgb(241, 246, 255);
 }
-.grid__td.is-primary.is-cursor.is-in-range {
+.grid__td.is-frozen-last.is-cursor.is-in-range {
   background-image: linear-gradient(to right, rgb(241, 246, 255) calc(100% - 3px), transparent calc(100% - 3px));
 }
 /* the cell with the fill handle (a range's corner): the handle sticks out of it. The frozen column's cells are
@@ -10408,7 +10420,7 @@ a.breadcrumb__link:focus {
 .grid__td.has-fill {
   overflow: visible;
 }
-.grid__td.has-fill:not(.is-primary) {
+.grid__td.has-fill:not(.is-frozen) {
   position: relative;
   z-index: 1;
 }
@@ -12938,4 +12950,95 @@ button.grid__check {
 .sort-dir-menu__option:focus {
   outline: none;
   background-color: rgba(0, 0, 0, 0.05); /* ours */
+}
+
+/* ---------- Lesson 46c: frozen columns divider (scratchpad base27/) ---------- */
+/* airtable.com's .paneDivider: 6 wide, its left edge on the frozen edge, hidden (opacity 0) until hovered; at rest
+   it starts under the header (top 32) and stops above the summary bar; hovered or dragged it also covers the
+   header (top 0). z 4, above the cells. Cursor grab, grabbing while dragged. */
+.grid__divider {
+  position: absolute;
+  top: 32px;
+  bottom: 34px;
+  z-index: 4;
+  width: 6px;
+  opacity: 0;
+  cursor: grab;
+  touch-action: none;
+}
+.grid__divider:hover,
+.grid__divider.is-dragging {
+  top: 0;
+  opacity: 1;
+}
+.grid__divider.is-dragging {
+  cursor: grabbing;
+}
+/* the line: 2 wide, rgb(170,170,170), the whole height */
+.grid__divider-line {
+  width: 2px;
+  height: 100%;
+  background-color: rgb(170, 170, 170);
+  pointer-events: none;
+}
+/* the blue handle: 6x26, radius 10, at the mouse's height (top from Grid), centred on the line */
+.grid__divider-handle {
+  position: absolute;
+  left: 0;
+  z-index: 4;
+  width: 6px;
+  height: 26px;
+  margin-left: 1px;
+  border-radius: 10px;
+  background-color: rgb(22, 110, 225);
+  transform: translate(-3px, -13px);
+  pointer-events: none;
+}
+/* the tip: 32 right of the line, level with the handle; white, a 1px grey ring, padding 4 8, 14px/18 grey;
+   it fades in to .9 after 0.2 s (opacity 0.2s ease-out 0.2s) */
+.grid__divider-tip {
+  position: absolute;
+  left: 32px;
+  z-index: 2;
+  margin-top: 2px;
+  padding: 4px 8px;
+  background-color: #fff;
+  box-shadow: rgba(0, 0, 0, 0.1) 0 0 0 1px;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 400;
+  color: rgb(128, 128, 128);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(-13px);
+  transition: opacity 0.2s ease-out 0.2s;
+  pointer-events: none;
+}
+.grid__divider:hover .grid__divider-tip,
+.grid__divider.is-dragging .grid__divider-tip {
+  opacity: 0.9;
+}
+/* its little arrow pointing at the handle: matched by eye with the user's screenshot (not in the dump) */
+.grid__divider-tip::before,
+.grid__divider-tip::after {
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  border: solid transparent;
+  content: '';
+}
+.grid__divider-tip::before {
+  margin-top: -7px;
+  border-width: 7px 8px 7px 0;
+  border-right-color: rgba(0, 0, 0, 0.1);
+}
+.grid__divider-tip::after {
+  margin-top: -6px;
+  border-width: 6px 7px 6px 0;
+  border-right-color: #fff;
+}
+/* "Freeze 2 columns": the number 600 green rgb(0,173,121) */
+.grid__divider-count {
+  font-weight: 600;
+  color: rgb(0, 173, 121);
 }
