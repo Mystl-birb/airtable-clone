@@ -2,10 +2,18 @@ import { Controller, Req } from '@nestjs/common';
 import { TsRestHandler, tsRestHandler } from '@ts-rest/nest';
 import type { Request } from 'express';
 import type { Prisma } from '@prisma/client';
-import { contract, orderFields, ViewSorts, type ColumnWidths, type SortSpec, type ViewColumns } from '@airtable/contract';
+import { ensureSortIndexes, sortOrderSql } from './sort-sql';
 import { PrismaService } from '../prisma/prisma.service';
 import { SESSION_COOKIE, SessionService } from '../auth/session.service';
-import { ensureSortIndexes } from './sort-sql';
+import {
+  contract,
+  orderFields,
+  sortParam,
+  ViewSorts,
+  type ColumnWidths,
+  type SortSpec,
+  type ViewColumns,
+} from '@airtable/contract';
 import { toFieldSummary } from './tables.controller';
 
 // /api/.../views routes (lesson 30b): the view sidebar's Create, Rename, Duplicate and Delete.
@@ -131,7 +139,17 @@ export class ViewsController {
 
       const source = await this.prisma.view.findFirst({
         where: this.ownedView(params.id, user.id),
-        select: { tableId: true, name: true, type: true, columnWidths: true, hiddenFields: true, fieldOrder: true,  frozenColumns: true, },
+        select: {
+          tableId: true,
+          name: true,
+          type: true,
+          columnWidths: true,
+          hiddenFields: true,
+          fieldOrder: true,
+          frozenColumns: true,
+          sorts: true,
+          autoSort: true,
+        },
       });
       if (!source) return { status: 404, body: { message: 'View not found' } };
 
@@ -144,7 +162,9 @@ export class ViewsController {
           hiddenFields: source.hiddenFields as Prisma.InputJsonValue, // lesson 45: same hidden fields + order
           fieldOrder: source.fieldOrder as Prisma.InputJsonValue,
           position: await this.nextPosition(source.tableId),
-          frozenColumns: source.frozenColumns, // lesson 46c: same frozen columns
+          frozenColumns: source.frozenColumns, 
+          sorts: source.sorts as Prisma.InputJsonValue, // lesson 46b: same sorts (46a forgot them here)
+          autoSort: source.autoSort,
         },
         select: { id: true, name: true, },
       });
@@ -288,7 +308,7 @@ export class ViewsController {
     return parsed.success ? parsed.data.filter((s) => fieldIds.has(s.fieldId)) : [];
   }
 
-  // GET /api/views/:id/sorts
+  // GET /api/views/:id/sorts: the sorts + the auto-sort switch (lesson 46b)
   @TsRestHandler(contract.views.sorts)
   sorts(@Req() req: Request) {
     return tsRestHandler(contract.views.sorts, async ({ params }) => {
@@ -296,10 +316,11 @@ export class ViewsController {
       if (!user) return { status: 401, body: { message: 'Not logged in' } };
       const view = await this.prisma.view.findFirst({
         where: this.ownedView(params.id, user.id),
-        select: { sorts: true, table: { select: { fields: { select: { id: true } } } } },
+        select: { sorts: true, autoSort: true, table: { select: { fields: { select: { id: true } } } } },
       });
       if (!view) return { status: 404, body: { message: 'View not found' } };
-      return { status: 200, body: this.toSorts(view.sorts, new Set(view.table.fields.map((f) => f.id))) };
+      const sorts = this.toSorts(view.sorts, new Set(view.table.fields.map((f) => f.id)));
+      return { status: 200, body: { sorts, autoSort: view.autoSort } };
     });
   }
 
@@ -312,7 +333,7 @@ export class ViewsController {
       if (!user) return { status: 401, body: { message: 'Not logged in' } };
       const view = await this.prisma.view.findFirst({
         where: this.ownedView(params.id, user.id),
-        select: { id: true, table: { select: { fields: true } } },
+        select: { id: true, autoSort: true, table: { select: { fields: true } } },
       });
       if (!view) return { status: 404, body: { message: 'View not found' } };
 
@@ -326,10 +347,67 @@ export class ViewsController {
       }
       await this.prisma.view.update({ where: { id: view.id }, data: { sorts: body.sorts as Prisma.InputJsonValue } });
       await ensureSortIndexes(this.prisma, body.sorts, fields);
-      return { status: 200, body: body.sorts };
+      return { status: 200, body: { sorts: body.sorts, autoSort: view.autoSort } };
     });
   }
-  
+
+  // POST /api/views/:id/auto-sort (lesson 46b): the "Automatically sort records" switch. Off = the records API gets
+  // no sort from this view any more (the web sends none), so rows stay in their own order and edits don't move them.
+  @TsRestHandler(contract.views.autoSort)
+  autoSort(@Req() req: Request) {
+    return tsRestHandler(contract.views.autoSort, async ({ params, body }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+      const view = await this.prisma.view.findFirst({
+        where: this.ownedView(params.id, user.id),
+        select: { id: true, sorts: true, table: { select: { fields: { select: { id: true } } } } },
+      });
+      if (!view) return { status: 404, body: { message: 'View not found' } };
+      await this.prisma.view.update({ where: { id: view.id }, data: { autoSort: body.on } });
+      const sorts = this.toSorts(view.sorts, new Set(view.table.fields.map((f) => f.id)));
+      return { status: 200, body: { sorts, autoSort: body.on } };
+    });
+  }
+
+  // POST /api/views/:id/sort-once (lesson 46b): "Sort" with the switch off. The rows are put in the sort's order
+  // ONCE by rewriting their positions, so the normal (unsorted) order now IS that order, and later edits don't
+  // move rows. ONE statement: row_number() over the sort's ORDER BY gives every row its new place (0, 1, 2...).
+  // Only rows whose place changes are written. Same advisory lock as add / generate rows, so no new row can take a
+  // position meanwhile. Ours: airtable.com keeps a row order PER VIEW; ours is the table's, so the table's other
+  // unsorted views see it too. Measured on the local DB (rolled back): 100k rows in ~8 s.
+  @TsRestHandler(contract.views.sortOnce)
+  sortOnce(@Req() req: Request) {
+    return tsRestHandler(contract.views.sortOnce, async ({ params }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+      const view = await this.prisma.view.findFirst({
+        where: this.ownedView(params.id, user.id),
+        select: { tableId: true, sorts: true, table: { select: { fields: true } } },
+      });
+      if (!view) return { status: 404, body: { message: 'View not found' } };
+
+      const fields = view.table.fields.map(toFieldSummary);
+      const sorts = this.toSorts(view.sorts, new Set(fields.map((f) => f.id)));
+      const order = sortOrderSql(sortParam(sorts), fields); // the same ORDER BY as the sorted records pages
+      if (!order) return { status: 400, body: { message: 'This view has no sort' } };
+
+      const sorted = await this.prisma.$transaction(
+        async (tx) => {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${view.tableId}))`;
+          return tx.$executeRaw`
+            UPDATE "Record" AS r SET position = s.rn
+            FROM (
+              SELECT id, (row_number() OVER (ORDER BY ${order}) - 1)::int AS rn
+              FROM "Record" WHERE "tableId" = ${view.tableId}
+            ) AS s
+            WHERE r.id = s.id AND r.position <> s.rn`;
+        },
+        { timeout: 120_000 },
+      );
+      return { status: 200, body: { sorted } };
+    });
+  }
+
   // POST /api/views/:id/freeze (lesson 46c): the divider's drop. The count is of the SHOWN columns in the view's order;
   // a count above the number of columns is kept as asked and the grid uses what exists.
   @TsRestHandler(contract.views.freeze)

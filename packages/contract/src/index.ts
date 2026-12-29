@@ -83,6 +83,10 @@ export const SORT_MAX = 10;
 export const SortSpec = z.object({ fieldId: z.string().min(1).max(64), direction: z.enum(['asc', 'desc']) });
 export type SortSpec = z.infer<typeof SortSpec>;
 export const ViewSorts = z.array(SortSpec).max(SORT_MAX);
+// Lesson 46b: what a view's sort settings are: the sorts + "Automatically sort records" (the switch in the Sort
+// popup's footer). autoSort false = the rows keep their own order until "Sort" is pressed.
+export const ViewSortState = z.object({ sorts: ViewSorts, autoSort: z.boolean() });
+export type ViewSortState = z.infer<typeof ViewSortState>;
 
 // The sorts as ONE text for the records API: "fldA:asc,fldB:desc" ('' = no sort). It goes into the URL
 // (?sort=...), so it is also part of the TanStack Query key: another sort = other pages in the cache.
@@ -814,23 +818,42 @@ export const contract = c.router({
       responses: { 200: ViewColumns, 400: Message, 401: Message, 404: Message },
       summary: 'Move a field to another place in a view',
     },
-      // Lesson 46: a view's sorts (airtable.com: view/applySorts saves them all at once, so does ours)
+    // Lesson 46: a view's sorts (airtable.com: view/applySorts saves them all at once, so does ours).
+    // Lesson 46b: with the auto-sort switch.
     sorts: {
       method: 'GET',
       path: '/views/:id/sorts',
       pathParams: z.object({ id: z.string() }),
-      responses: { 200: ViewSorts, 401: Message, 404: Message },
-      summary: "A view's sorts",
+      responses: { 200: ViewSortState, 401: Message, 404: Message },
+      summary: "A view's sorts and its auto-sort switch",
     },
-    // The whole list every time (add, remove, change a field or direction). 400: a field of another table, or the
-    // same field twice.
+    // The whole list every time (add, remove, change a field or direction, drag). 400: a field of another table,
+    // or the same field twice.
     applySorts: {
       method: 'POST',
       path: '/views/:id/sorts',
       pathParams: z.object({ id: z.string() }),
       body: z.object({ sorts: ViewSorts }),
-      responses: { 200: ViewSorts, 400: Message, 401: Message, 404: Message },
+      responses: { 200: ViewSortState, 400: Message, 401: Message, 404: Message },
       summary: "Replace a view's sorts",
+    },
+    // Lesson 46b: "Automatically sort records" on / off
+    autoSort: {
+      method: 'POST',
+      path: '/views/:id/auto-sort',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({ on: z.boolean() }),
+      responses: { 200: ViewSortState, 401: Message, 404: Message },
+      summary: 'Turn automatic sorting on or off',
+    },
+    // Lesson 46b: the "Sort" button (switch off): put the rows in the sort's order once. sorted = rows that moved.
+    sortOnce: {
+      method: 'POST',
+      path: '/views/:id/sort-once',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({}),
+      responses: { 200: z.object({ sorted: z.number().int() }), 400: Message, 401: Message, 404: Message },
+      summary: "Reorder a table's rows by a view's sorts, once",
     },
     // Lesson 46c: the frozen columns divider was dropped (airtable.com: view/updateFrozenColumnCount)
     freeze: {
