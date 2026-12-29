@@ -77,6 +77,7 @@ Every colour, size and hover state is measured from airtable.com with Playwright
 - [x] 45. Hide fields
 - [x] 46. Sort
 - [x] 46.1: freeze columns bar
+- [x] 46.2: optimistic loading
 - [ ] 47. Filter
 - [ ] 48. Group
 - [ ] 49. Search in view (`pg_trgm` + full-text search)
