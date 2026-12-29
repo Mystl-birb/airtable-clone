@@ -1,4 +1,5 @@
 import { formatNumber, type FieldSummary } from '@airtable/contract';
+import { cellDate, formatDay, formatTime, zoneLabel } from '@/lib/dates';
 import { AppIcon } from './AppIcon';
 import { CheckboxIcon, ChoicePill } from './Choices';
 
@@ -8,6 +9,7 @@ import { CheckboxIcon, ChoicePill } from './Choices';
 // field = grey "Source fields are empty or unavailable" + an ⓘ. NOT measured yet (ours until their lessons):
 // number (right-aligned), date (as stored), users and attachments (they show nothing until people and files
 // exist). Lesson 42 (measured): a pill in its option's colour; a ticked box = the field's icon, 16px, in its colour.
+// Lesson 43 (measured): a date in the field's format, then its time and "+07" when the field has them.
 export function GridCell({ field, value }: { field: FieldSummary; value: unknown }) {
   switch (field.type) {
     case 'singleLineText':
@@ -50,8 +52,20 @@ export function GridCell({ field, value }: { field: FieldSummary; value: unknown
           )}
         </div>
       );
-    case 'date':
-      return typeof value === 'string' ? <div className="grid-cell__text">{value}</div> : null;
+    case 'date': {
+      const date = cellDate(value);
+      if (!date) return null;
+      const { dateFormat, includeTime, timeFormat, showTimeZone } = field.options;
+      return (
+        <div className="grid-cell__date">
+          <div className={includeTime ? 'grid-cell__day grid-cell__day--fixed' : 'grid-cell__day'}>
+            {formatDay(date, dateFormat)}
+          </div>
+          {includeTime && <div className="grid-cell__time">{formatTime(date, timeFormat)}</div>}
+          {includeTime && showTimeZone && <div className="grid-cell__zone">{zoneLabel(date)}</div>}
+        </div>
+      );
+    }
     case 'singleCollaborator':
     case 'multipleAttachments':
       return null;

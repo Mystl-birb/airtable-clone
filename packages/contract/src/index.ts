@@ -1,7 +1,6 @@
 import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
-import { CHOICE_NAME_MAX, FieldSummary, type FieldType } from './fields';
-
+import { CHOICE_NAME_MAX, FieldSummary, isIsoDate, type FieldType } from './fields';
 // Field types, their options and cell values (lesson 27) live in fields.ts; everything there is public too.
 export * from './fields';
 
@@ -424,11 +423,12 @@ export const contract = c.router({
     },
     // Lesson 34: the "+" row under the last record, or the + of the Add pill: one empty record at the end of the
     // table. Answers the record and the table's new row count: the new record is the last row (index total - 1).
+    // Lesson 43: today = the browser's own date (yyyy-mm-dd), for date fields that default to the current date.
     addRecord: {
       method: 'POST',
       path: '/tables/:id/records',
       pathParams: z.object({ id: z.string() }),
-      body: z.object({}),
+      body: z.object({ today: z.string().refine(isIsoDate, 'Use a date like 2026-12-24').optional() }),
       responses: {
         201: z.object({ record: RecordRow, total: z.number().int() }),
         401: Message,

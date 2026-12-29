@@ -98,6 +98,19 @@ export const CHECKBOX_COLORS = [
 ] as const;
 export const checkboxColor = (color: (typeof CHECKBOX_COLORS)[number]) => CHOICE_COLORS[`${color}Dark`][0];
 
+// Lesson 43: the date field's lists, in airtable.com's order (measured): "Local (12/29/2026)", "Friendly (December
+// 29, 2026)", "US (12/29/2026)", "European (29/12/2026)", "ISO (2026-12-29)"; "12 hour (8:36am)", "24 hour (08:36)"
+export const DATE_FORMATS = ['local', 'friendly', 'us', 'european', 'iso'] as const;
+export const TIME_FORMATS = ['12hour', '24hour'] as const;
+
+// A real calendar day written yyyy-mm-dd. The regex alone would take 2026-02-30; Date rolls that over to March 2,
+// so the day must come back unchanged from Date. Python comparison: date.fromisoformat(value) not raising.
+export function isIsoDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+}
+
 // 1. OPTIONS per type. Option names follow Airtable's public API (number "precision" 0-8 decimals, date
 // "dateFormat"); their defaults are measured with each type's lesson. Every option has a .default(), so an
 // empty {} (what lesson 26 stored for every field) is valid for every type and gets the defaults filled in.
@@ -126,7 +139,16 @@ export const fieldOptionsSchemas = {
     color: z.enum(CHECKBOX_COLORS).default('green'),
     defaultValue: z.boolean().optional(),
   }),
-  date: z.object({ dateFormat: z.enum(['local', 'friendly', 'us', 'european', 'iso']).default('local') }),
+  // Lesson 43: every switch starts off (measured: a new date field's form). sameTimeZone is stored but changes
+  // nothing yet (ours: its time zone list wasn't captured); showTimeZone adds "+07" after the time
+  date: z.object({
+    dateFormat: z.enum(DATE_FORMATS).default('local'),
+    includeTime: z.boolean().default(false),
+    timeFormat: z.enum(TIME_FORMATS).default('12hour'),
+    sameTimeZone: z.boolean().default(false),
+    showTimeZone: z.boolean().default(false),
+    defaultToday: z.boolean().default(false),
+  }),
   phoneNumber: z.object({}),
   url: z.object({}),
   email: z.object({}),
@@ -144,7 +166,12 @@ export const cellValueSchemas = {
   aiText: z.string(), // written by the AI, never typed by the user
   number: z.number().finite(), // finite = no Infinity / NaN (JSON can't even store them)
   checkbox: z.boolean(),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date like 2026-12-24'), // ISO date, no time
+  // Lesson 43: a day "2026-12-24" (a field without time), or a moment in UTC "2026-12-24T01:36:00.000Z" (with time),
+  // the two forms of airtable.com's public API. Either is accepted in either field, so turning "Include time" on or
+  // off later keeps the values (the cell shows what it can).
+  date: z
+    .string()
+    .refine((v) => isIsoDate(v) || z.string().datetime().safeParse(v).success, 'Use a date like 2026-12-24'),
   // Plain text like airtable.com's: it accepts any text in these too (the import offers them for every column)
   phoneNumber: z.string().max(1_000),
   url: z.string().max(10_000),
@@ -194,7 +221,10 @@ export function cellSchema(field: FieldSummary): z.ZodTypeAny {
 
 // Lesson 41: the cells a new record starts with: every field's defaultValue (fields without one stay empty).
 // Python comparison: {f.id: f.options.default_value for f in fields if f.options.default_value is not None}
-export function defaultCells(fields: FieldSummary[]): Record<string, unknown> {
+// Lesson 43: today = the day in the USER's time zone (the browser sends it, the server can't know it); a date field
+// with "Default to Current date" gets that day, or this moment if it includes time.
+export function defaultCells(fields: FieldSummary[], today?: string): Record<string, unknown> {
+  const now = new Date();
   const cells: Record<string, unknown> = {};
   for (const field of fields) {
     if ((field.type === 'singleLineText' || field.type === 'number') && field.options.defaultValue !== undefined) {
@@ -205,6 +235,9 @@ export function defaultCells(fields: FieldSummary[]): Record<string, unknown> {
     if (field.type === 'singleSelect') {
       const id = field.options.defaultValue;
       if (id && field.options.choices.some((c) => c.id === id)) cells[field.id] = id;
+    }
+    if (field.type === 'date' && field.options.defaultToday) {
+      cells[field.id] = field.options.includeTime ? now.toISOString() : today ?? now.toISOString().slice(0, 10);
     }
   }
   return cells;

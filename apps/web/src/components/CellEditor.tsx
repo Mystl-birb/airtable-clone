@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { FieldSummary } from '@airtable/contract';
 import { numberTyping } from './FieldOptions';
 
-// Lesson 35: the field types that are edited by typing. Checkboxes toggle instead (Grid.tsx); select, user,
-// attachment and AI cells get their own editors in later lessons (or none: AI fills its own cells).
+// Lesson 35: the field types that are edited by typing. Checkboxes toggle instead (Grid.tsx), a single select picks
+// from its list (SelectCellEditor, lesson 42), a date has its calendar (DateCellEditor, lesson 43); user and
+// attachment cells get their own editors in later lessons, and AI cells none (AI fills its own cells).
 export const TEXT_EDITABLE = new Set<FieldSummary['type']>([
   'singleLineText',
   'multilineText',
@@ -13,7 +14,7 @@ export const TEXT_EDITABLE = new Set<FieldSummary['type']>([
   'url',
   'email',
   'number',
-  'date',
+
 ]);
 
 // A cell's value as the text the editor starts with
@@ -33,18 +34,13 @@ export function fitsTyping(field: FieldSummary, text: string) {
 }
 
 // The text typed → the value saved. Empty = null (the cell is emptied). A number is rounded to the field's
-// decimals; a date must be a real yyyy-mm-dd day. Text that isn't a valid number or date keeps the old value (ours).
+// decimals; text that isn't a valid number keeps the old value (ours).
 function toValue(field: FieldSummary, text: string, old: unknown): unknown {
   if (text.trim() === '') return null;
   if (field.type === 'number') {
     const n = Number(text);
     if (!Number.isFinite(n)) return old;
     return Number(n.toFixed(field.options.precision));
-  }
-  if (field.type === 'date') {
-    const t = text.trim();
-    const real = /^\d{4}-\d{2}-\d{2}$/.test(t) && new Date(`${t}T00:00:00Z`).toISOString().slice(0, 10) === t;
-    return real ? t : old; // "2025-02-30" → Date rolls it over to March 2, so the round trip catches it
   }
   return text;
 }
@@ -128,13 +124,13 @@ export function CellEditor({
         className={field.type === 'number' ? 'cell-editor cell-editor--number' : 'cell-editor'}
         aria-label={field.type === 'number' ? 'Number field' : field.name}
         inputMode={field.type === 'number' ? 'decimal' : undefined}
-        placeholder={field.type === 'date' ? 'yyyy-mm-dd' : undefined}
+
       />
       {/* read by screen readers only, as on airtable.com */}
       {field.type === 'number' && (
         <span className="visually-hidden">Format: {field.options.precision ? 'Decimal' : 'Integer'}</span>
       )}
-      {field.type === 'date' && <span className="visually-hidden">Date format: yyyy-mm-dd</span>}
+
     </>
   );
 }

@@ -25,6 +25,7 @@ import { CellEditor, TEXT_EDITABLE, cellText, fitsTyping, type EditorExit } from
 import { GridCell } from './GridCell';
 import { RecordMenu } from './RecordMenu';
 import { SelectCellEditor } from './SelectCellEditor';
+import { DateCellEditor } from './DateCellEditor';
 import { Skeleton } from './Skeleton';
 import { FIELD_ICON } from '@/lib/fieldIcons';
 import { ROW_PX, useRowHeight } from '@/lib/rowHeight';
@@ -85,12 +86,15 @@ function toRanges(sorted: number[]): RowRange[] {
   return out;
 }
 
-// The cells a key or a double-click opens an editor in: text-like ones (CellEditor) and, lesson 42, single selects
-const opensEditor = (field: FieldSummary) => TEXT_EDITABLE.has(field.type) || field.type === 'singleSelect';
+// The cells a key or a double-click opens an editor in: text-like ones (CellEditor), single selects (lesson 42) and
+// dates (lesson 43). The last two open by a click on the already selected cell too (POPUP_EDITORS, measured).
+const POPUP_EDITORS = new Set<FieldSummary['type']>(['singleSelect', 'date']);
+const opensEditor = (field: FieldSummary) => TEXT_EDITABLE.has(field.type) || POPUP_EDITORS.has(field.type);
 
-// An open editor's own parts: a press or right-click there is the editor's, not the cell's. The select list is drawn
-// in .app (a portal), but React still bubbles its events to the cell (lesson 42)
-const EDITOR_PARTS = '.cell-editor, .select-editor, .choice-popover';
+// An open editor's own parts: a press or right-click there is the editor's, not the cell's. The select list (lesson
+// 42) and the date's calendar and time list (lesson 43) are drawn in .app (a portal), but React still bubbles their
+// events to the cell
+const EDITOR_PARTS = '.cell-editor, .select-editor, .choice-popover, .date-editor, .date-picker, .time-list';
 
 // useQueries' `combine`: keep only each page's data. Defined once out here (a stable function), so TanStack Query
 // hands back the SAME array until a page actually changes, and the useMemo below doesn't redo its work every render.
@@ -122,6 +126,7 @@ const pageData = (results: { data?: RecordPage | null }[]) => results.map((r) =>
 // inside the selection opens the menu for all of its records ("Delete all selected records", useDeleteRows).
 // Lesson 42: a single select cell opens its option list (SelectCellEditor) like a text cell opens its editor, and a
 // click on the selected one opens it too; Backspace / Delete empty the selected cell (measured for a select cell).
+// Lesson 43: a date cell opens DateCellEditor the same ways (measured: double-click, a click on the selected cell).
 // Decorative until their lessons: expand buttons (50), the cell's fill handle, column menu ⌄ (44), + Add field (40),
 // the pill's "Add…" menu.
 export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
@@ -365,7 +370,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   // So it is blurred (and saved) by hand first.
   function blurEditor() {
     const active = document.activeElement;
-    if (editing && active instanceof HTMLElement && active.closest('.cell-editor')) active.blur();
+    if (editing && active instanceof HTMLElement && active.closest('.cell-editor, .date-editor')) active.blur();
   }
 
   // A row checkbox clicked: ticks or unticks the row; with Shift, ticks every row from the last clicked one to this
@@ -475,7 +480,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     const same = cursor?.index === index && cursor.fieldId === field.id;
     const once = same && !rangeEnd;
     onSameClick.current =
-      once && field.type === 'checkbox' ? 'toggle' : once && field.type === 'singleSelect' ? 'edit' : null;
+      once && field.type === 'checkbox' ? 'toggle' : once && POPUP_EDITORS.has(field.type) ? 'edit' : null;
     dragging.current = true;
     if (same) {
       setRangeEnd(null);
@@ -588,8 +593,9 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
       if (record.cells[field.id] != null) updateCell.mutate({ recordId: record.id, fieldId: field.id, value: null });
       return;
     }
-    if (field.type === 'singleSelect') {
-      // Enter opens the list; a typed letter opens it with that letter as the search (ours)
+    if (POPUP_EDITORS.has(field.type)) {
+      // Enter opens the list / the calendar; a typed letter opens it with that letter as the search or the start of
+      // the date (ours: not captured from a closed cell)
       if (e.key === 'Enter' || printable) {
         e.preventDefault();
         edit(cursor.index, field, e.key === 'Enter' ? '' : e.key);
@@ -940,7 +946,7 @@ function GridRow({
             onDoubleClick={(e) => {
               if ((e.target as HTMLElement).closest(EDITOR_PARTS)) return; // a double-click in the open list
               if (TEXT_EDITABLE.has(field.type)) onEdit(index, field, cellText(cell.getValue()));
-              if (field.type === 'singleSelect') onEdit(index, field, ''); // lesson 42
+              if (POPUP_EDITORS.has(field.type)) onEdit(index, field, ''); // lessons 42-43
             }}
           >
             {isEditing && field.type === 'singleSelect' ? (
@@ -951,6 +957,14 @@ function GridRow({
                 onSave={(value) => onSave(field, value)}
                 onAddChoice={(name) => onAddChoice(field, name)}
                 onClose={() => onCloseEditor(undefined)}
+              />
+            ) : isEditing && field.type === 'date' ? (
+              <DateCellEditor
+                field={field}
+                value={cell.getValue()}
+                startText={editing.startText || null}
+                onSave={(value) => onSave(field, value)}
+                onClose={onCloseEditor}
               />
             ) : isEditing ? (
               <CellEditor

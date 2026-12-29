@@ -63,7 +63,11 @@ const DESCRIPTIONS: Partial<Record<CreatableFieldType, string>> = {
   number: 'Enter a number, or prefill each new cell with a default value.',
   checkbox: 'Check or uncheck to indicate status.', // lesson 42
   singleSelect: 'Select one predefined option from a list, or prefill each new cell with a default option.',
+  date: 'Enter a date (e.g. 11/12/2023) or choose one from a calendar.', // lesson 43
 };
+// The forms WITHOUT the "Automate this field with an agent" bar under the buttons (measured: checkbox, date; text,
+// number and single select have it)
+const NO_AGENT_BAR = new Set<CreatableFieldType>(['checkbox', 'date']);
 
 // The + at the end of the header row (lesson 40), measured on airtable.com (scratchpad base19/):
 // - a 400-wide dialog "Create field", 2px under the header, its right edge 4px left of the +'s right edge, as tall
@@ -72,7 +76,8 @@ const DESCRIPTIONS: Partial<Record<CreatableFieldType, string>> = {
 // - clicking a type turns the same dialog into a form: field name (focused), the type, a line about it,
 //   Cancel / Create; Esc or a click outside closes it.
 // Ours: ↑ / ↓ / Enter in the search, Enter in the name = Create, the type button goes back to the list, the error
-// line. Lesson 41: the settings of single line text, long text and number (FieldOptions); the others: lessons 42-43.
+// line. Lesson 41: the settings of single line text, long text and number (FieldOptions); lesson 42: checkbox and
+// single select (ChoiceFieldOptions); lesson 43: date (DateFieldOptions).
 export function AddFieldPopup({
   tableId,
   anchorRef,
@@ -234,16 +239,18 @@ export function AddFieldPopup({
             </div>
           </div>
           {/* decorative (field agents aren't built) */}
-          <div className="add-field__agent">
-            <span className="add-field__agent-text">
-              <AppIcon name="AiAgent" size={20} className="add-field__agent-icon" />
-              Automate this field with an agent
-              <AppIcon name="Info" size={16} />
-            </span>
-            <button type="button" className="add-field__convert" aria-label="Convert to Field Agent">
-              Convert
-            </button>
-          </div>
+          {!NO_AGENT_BAR.has(chosen.type) && (
+            <div className="add-field__agent">
+              <span className="add-field__agent-text">
+                <AppIcon name="AiAgent" size={20} className="add-field__agent-icon" />
+                Automate this field with an agent
+                <AppIcon name="Info" size={16} />
+              </span>
+              <button type="button" className="add-field__convert" aria-label="Convert to Field Agent">
+                Convert
+              </button>
+            </div>
+          )}
         </>
       ) : (
         <>

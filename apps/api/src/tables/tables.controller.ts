@@ -216,7 +216,7 @@ export class TablesController {
   // reads a MAX(position) nobody else is using. The count afterwards tells the grid the new row's index.
   @TsRestHandler(contract.tables.addRecord)
   addRecord(@Req() req: Request) {
-    return tsRestHandler(contract.tables.addRecord, async ({ params }) => {
+    return tsRestHandler(contract.tables.addRecord, async ({ params, body }) => {
       const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
       if (!user) return { status: 401, body: { message: 'Not logged in' } };
 
@@ -225,7 +225,8 @@ export class TablesController {
         select: { id: true, fields: true },
       });
       if (!table) return { status: 404, body: { message: 'Table not found' } };
-      const cells = defaultCells(table.fields.map(toFieldSummary)) as Prisma.InputJsonObject;
+      // Lesson 43: body.today = the user's date, for date fields that default to the current date
+      const cells = defaultCells(table.fields.map(toFieldSummary), body.today) as Prisma.InputJsonObject;
 
       const { record, total } = await this.prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${table.id}))`;
