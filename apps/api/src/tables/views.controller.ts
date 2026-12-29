@@ -2,9 +2,11 @@ import { Controller, Req } from '@nestjs/common';
 import { TsRestHandler, tsRestHandler } from '@ts-rest/nest';
 import type { Request } from 'express';
 import type { Prisma } from '@prisma/client';
-import { contract, orderFields, type ColumnWidths, type ViewColumns } from '@airtable/contract';
+import { contract, orderFields, ViewSorts, type ColumnWidths, type SortSpec, type ViewColumns } from '@airtable/contract';
 import { PrismaService } from '../prisma/prisma.service';
 import { SESSION_COOKIE, SessionService } from '../auth/session.service';
+import { ensureSortIndexes } from './sort-sql';
+import { toFieldSummary } from './tables.controller';
 
 // /api/.../views routes (lesson 30b): the view sidebar's Create, Rename, Duplicate and Delete.
 // A view is visible only if its table is (not deleted, base not in the trash, base in one of the user's
@@ -268,6 +270,54 @@ export class ViewsController {
       order.splice(Math.min(body.index, order.length), 0, field.id);
       await this.prisma.view.update({ where: { id: view.id }, data: { fieldOrder: order } });
       return { status: 200, body: { hiddenFieldIds: now.hiddenFieldIds, fieldOrder: order } };
+    });
+  }
+  // Lesson 46: a view's sorts as the contract wants them: only well-formed ones, of fields that still exist
+  // (a deleted field's sort stays in the jsonb, like its hidden/order entries; restoring the field brings it back)
+  private toSorts(json: Prisma.JsonValue, fieldIds: Set<string>): SortSpec[] {
+    const parsed = ViewSorts.safeParse(json);
+    return parsed.success ? parsed.data.filter((s) => fieldIds.has(s.fieldId)) : [];
+  }
+
+  // GET /api/views/:id/sorts
+  @TsRestHandler(contract.views.sorts)
+  sorts(@Req() req: Request) {
+    return tsRestHandler(contract.views.sorts, async ({ params }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+      const view = await this.prisma.view.findFirst({
+        where: this.ownedView(params.id, user.id),
+        select: { sorts: true, table: { select: { fields: { select: { id: true } } } } },
+      });
+      if (!view) return { status: 404, body: { message: 'View not found' } };
+      return { status: 200, body: this.toSorts(view.sorts, new Set(view.table.fields.map((f) => f.id))) };
+    });
+  }
+
+  // POST /api/views/:id/sorts: save the whole list, then make sure each sorted field has its index (sort-sql.ts).
+  // The index is built BEFORE answering, so the grid's next sorted pages are already fast.
+  @TsRestHandler(contract.views.applySorts)
+  applySorts(@Req() req: Request) {
+    return tsRestHandler(contract.views.applySorts, async ({ params, body }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+      const view = await this.prisma.view.findFirst({
+        where: this.ownedView(params.id, user.id),
+        select: { id: true, table: { select: { fields: true } } },
+      });
+      if (!view) return { status: 404, body: { message: 'View not found' } };
+
+      const fields = view.table.fields.map(toFieldSummary);
+      const ids = new Set(fields.map((f) => f.id));
+      const seen = new Set<string>();
+      for (const s of body.sorts) {
+        if (!ids.has(s.fieldId)) return { status: 400, body: { message: 'That field is not in this table' } };
+        if (seen.has(s.fieldId)) return { status: 400, body: { message: 'A field can be sorted only once' } };
+        seen.add(s.fieldId);
+      }
+      await this.prisma.view.update({ where: { id: view.id }, data: { sorts: body.sorts as Prisma.InputJsonValue } });
+      await ensureSortIndexes(this.prisma, body.sorts, fields);
+      return { status: 200, body: body.sorts };
     });
   }
 }
