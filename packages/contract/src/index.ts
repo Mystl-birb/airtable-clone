@@ -56,6 +56,22 @@ export const MAX_COLUMN_WIDTH = 2000;
 const ColumnWidths = z.record(z.string(), z.number().int());
 export type ColumnWidths = z.infer<typeof ColumnWidths>;
 
+// Lesson 45: a view's hidden fields and its own field order (the primary field is in neither: always shown, always
+// first). Python comparison: a dataclass with two list[str] fields.
+export const ViewColumns = z.object({ hiddenFieldIds: z.array(z.string()), fieldOrder: z.array(z.string()) });
+export type ViewColumns = z.infer<typeof ViewColumns>;
+
+// Lesson 45: the order the grid and the Hide fields list show a view's fields in: the primary field, then the
+// view's fieldOrder, then any field missing from it (added after the last move) in the table's order. Ids of
+// deleted fields in fieldOrder are skipped. Shared by the API and the web.
+export function orderFields<F extends { id: string; isPrimary: boolean }>(fields: F[], fieldOrder: string[]): F[] {
+  const rank = new Map(fieldOrder.map((id, i) => [id, i]));
+  const primary = fields.filter((f) => f.isPrimary);
+  const rest = fields.filter((f) => !f.isPrimary);
+  const listed = rest.filter((f) => rank.has(f.id)).sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
+  return [...primary, ...listed, ...rest.filter((f) => !rank.has(f.id))];
+}
+
 // A view name: trimmed, 1–255 like table names (255 = our own limit)
 const ViewName = z.string().trim().min(1, 'Enter a name').max(255, 'That name is too long');
 
@@ -735,6 +751,35 @@ export const contract = c.router({
         404: Message, // no such view, or the field isn't in its table
       },
       summary: 'Change the width of one column in a view',
+    },
+    // Lesson 45: which fields this view hides and its field order (both lists of field ids; see ViewColumns)
+    columns: {
+      method: 'GET',
+      path: '/views/:id/columns',
+      pathParams: z.object({ id: z.string() }),
+      responses: { 200: ViewColumns, 401: Message, 404: Message },
+      summary: "A view's hidden fields and field order",
+    },
+    // Lesson 45: the Hide fields switches, Hide all / Show all and the column menu's "Hide field" (airtable.com:
+    // view/showOrHideColumns and view/showOrHideAllColumns; ours is one route for a list of fields).
+    // 400 when the list has the primary field (it can't be hidden) or a field of another table.
+    showOrHide: {
+      method: 'POST',
+      path: '/views/:id/show-or-hide',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({ fieldIds: z.array(z.string()).min(1).max(1000), hidden: z.boolean() }),
+      responses: { 200: ViewColumns, 400: Message, 401: Message, 404: Message },
+      summary: 'Hide or show fields in a view',
+    },
+    // Lesson 45: a row dragged in the Hide fields list (airtable.com: view/moveOverallColumns). index = its new
+    // place among the fields after the primary one (0 = right after it); past the end = last.
+    moveField: {
+      method: 'POST',
+      path: '/views/:id/move-field',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({ fieldId: z.string(), index: z.number().int().min(0) }),
+      responses: { 200: ViewColumns, 400: Message, 401: Message, 404: Message },
+      summary: 'Move a field to another place in a view',
     },
   },
   imports: {

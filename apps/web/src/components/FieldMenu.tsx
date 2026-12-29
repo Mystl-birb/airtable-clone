@@ -6,9 +6,9 @@ import type { FieldSummary, FieldType } from '@airtable/contract';
 import { AppIcon, type IconName } from './AppIcon';
 import { usePopup } from '@/lib/usePopup';
 
-// What an item does. Items without an action are decorative for now (they only close the menu): Hide field is
-// lesson 45, Sort / Filter / Group have their own lessons, the others are features we don't build.
-type Action = 'edit' | 'delete' | 'copyId' | 'copyUrl';
+// What an item does. Items without an action are decorative for now (they only close the menu): Sort /
+// Filter / Group have their own lessons, the others are features we don't build.
+type Action = 'edit' | 'delete' | 'copyId' | 'copyUrl' | 'hide';
 type Item = { icon: IconName; label: React.ReactNode; key: string; action?: Action; disabled?: boolean; danger?: boolean };
 
 // The sort pair in the menu, by type. Measured: a date-like field "Earliest → Latest" / "Latest → Earliest", a text
@@ -60,7 +60,7 @@ function groups(field: FieldSummary): Item[][] {
       { key: 'dependencies', icon: 'FadersHorizontal', label: 'Show dependencies' },
     ],
     [
-      { key: 'hide', icon: 'EyeSlash', label: 'Hide field', disabled: primary },
+      { key: 'hide', icon: 'EyeSlash', label: 'Hide field', action: 'hide', disabled: primary }, // lesson 45
       { key: 'delete', icon: 'Trash', label: 'Delete field', action: 'delete', disabled: primary, danger: true },
     ],
   ];
@@ -76,12 +76,14 @@ export function FieldMenu({
   onClose,
   onEdit,
   onDelete,
+  onHide,
 }: {
   field: FieldSummary;
   anchorRef: RefObject<HTMLElement | null>; // the header cell: the menu hangs under it, Esc gives it the focus back
   onClose: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  onHide: () => void;
 }) {
   const menuRef = useRef<HTMLUListElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
@@ -105,6 +107,7 @@ export function FieldMenu({
     onClose();
     if (item.action === 'edit') onEdit();
     if (item.action === 'delete') onDelete();
+    if (item.action === 'hide') onHide();
     // The clipboard API only works on https or localhost (ours: no "Copied" toast, none was captured)
     if (item.action === 'copyId') void navigator.clipboard?.writeText(field.id);
     if (item.action === 'copyUrl') {

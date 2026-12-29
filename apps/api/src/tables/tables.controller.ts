@@ -727,7 +727,13 @@ export class TablesController {
 
         // The views, same names and order (lesson 30b). A table always has one, but just in case: "Grid view".
         // Their column widths (lesson 37) are keyed by field id, so each old id is swapped for its copy's id.
-        const views = source.views.length > 0 ? source.views : [{ name: 'Grid view', position: 0, columnWidths: {} }];
+        const views =
+          source.views.length > 0
+            ? source.views
+            : [{ name: 'Grid view', position: 0, columnWidths: {}, hiddenFields: [], fieldOrder: [] }];
+        // lesson 45: the hidden fields and the field order are lists of field ids: each swapped the same way
+        const copyIds = (json: Prisma.JsonValue) =>
+          Array.isArray(json) ? json.flatMap((id) => (typeof id === 'string' && newFieldId[id] ? [newFieldId[id]] : [])) : [];
         const copyWidths = (json: Prisma.JsonValue) => {
           const widths: Record<string, number> = {};
           for (const [fieldId, width] of Object.entries(toObject(json))) {
@@ -741,6 +747,8 @@ export class TablesController {
             name: v.name,
             position: v.position,
             columnWidths: copyWidths(v.columnWidths),
+            hiddenFields: copyIds(v.hiddenFields),
+            fieldOrder: copyIds(v.fieldOrder),
           })),
         });
         return tx.table.findUniqueOrThrow({ where: { id: table.id }, select: TABLE_WITH_VIEWS });

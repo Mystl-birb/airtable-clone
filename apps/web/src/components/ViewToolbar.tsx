@@ -16,6 +16,7 @@ import {
   type RowHeight,
 } from './ToolbarPopups';
 import { useTable } from '@/lib/useTable';
+import { useMoveField, useShowOrHide, useViewFields } from '@/lib/useViewColumns';
 
 type Tool = 'hide' | 'filter' | 'group' | 'sort' | 'color' | 'height' | 'share';
 
@@ -59,17 +60,28 @@ function placeFor(tool: Tool, r: DOMRect): At {
 // find bar; everything else is decorative until its lesson (45 hide, 46 sort, 47 filter, 48 group, 49 search,
 // 52 share). Ctrl/⌘+F opens the find bar like airtable.com (instead of the browser's own find).
 // Lesson 32: the row height lives in ViewArea (the grid needs it too), so it comes in as props.
+// Lesson 45: Hide fields works (the view's hidden fields + order, useViewFields). With fields hidden the button
+// says "N hidden field(s)" on a light blue background (measured: rgb(196,236,255), dark text, a grey inset ring on
+// hover and while open).
 export function ViewToolbar({
   tableId,
+  viewId,
   rowHeight,
   onRowHeight,
 }: {
   tableId?: string;
+  viewId?: string;
   rowHeight: RowHeight;
   onRowHeight: (value: RowHeight) => void;
 }) {
   const { data: table } = useTable(tableId);
   const fields = table?.fields ?? [];
+  const { ordered, hidden } = useViewFields(table?.fields, viewId);
+  const showOrHide = useShowOrHide(viewId);
+  const moveField = useMoveField(viewId);
+  // only ids of fields that exist count (the server already drops the rest; this covers a field deleted just now)
+  const hiddenCount = ordered.filter((f) => hidden.has(f.id)).length;
+  const hideLabel = hiddenCount ? `${hiddenCount} hidden field${hiddenCount === 1 ? '' : 's'}` : null;
 
   const [open, setOpen] = useState<{ tool: Tool; at: At } | null>(null);
   const anchorRef = useRef<HTMLButtonElement | null>(null); // the button whose popup is open
@@ -109,14 +121,14 @@ export function ViewToolbar({
           <button
             key={t.key}
             type="button"
-            className={`view-tool${t.tip ? ' has-tip' : ''}`}
-            aria-label={t.aria}
+            className={`view-tool${t.tip ? ' has-tip' : ''}${t.key === 'hide' && hideLabel ? ' is-active' : ''}`}
+            aria-label={(t.key === 'hide' && hideLabel) || t.aria}
             aria-haspopup="true"
             aria-expanded={open?.tool === t.key}
             onClick={(e) => toggle(t.key, e.currentTarget)}
           >
             <AppIcon name={t.key === 'height' ? heightIcon : t.icon} size={16} />
-            {t.label && <span className="view-tool__label">{t.label}</span>}
+            {t.label && <span className="view-tool__label">{(t.key === 'hide' && hideLabel) || t.label}</span>}
             {t.tip && (
               <span className="rail-tip rail-tip--below" aria-hidden="true">
                 {t.tip}
@@ -144,7 +156,15 @@ export function ViewToolbar({
       </button>
       {find && <FindBar focusKey={find.key} onClose={closeFind} />}
 
-      {common && open.tool === 'hide' && <HideFieldsPopover {...common} fields={fields} />}
+      {common && open.tool === 'hide' && (
+        <HideFieldsPopover
+          {...common}
+          fields={ordered}
+          hidden={hidden}
+          onShowOrHide={(fieldIds, hide) => showOrHide.mutate({ fieldIds, hidden: hide })}
+          onMove={(fieldId, index, order) => moveField.mutate({ fieldId, index, order })}
+        />
+      )}
       {common && open.tool === 'filter' && <FilterPopover {...common} />}
       {common && open.tool === 'group' && <GroupPopover {...common} fields={fields} />}
       {common && open.tool === 'sort' && <SortPopover {...common} fields={fields} />}

@@ -2,7 +2,7 @@ import { Controller, Req } from '@nestjs/common';
 import { TsRestHandler, tsRestHandler } from '@ts-rest/nest';
 import type { Request } from 'express';
 import type { Prisma } from '@prisma/client';
-import { contract, type ColumnWidths } from '@airtable/contract';
+import { contract, orderFields, type ColumnWidths, type ViewColumns } from '@airtable/contract';
 import { PrismaService } from '../prisma/prisma.service';
 import { SESSION_COOKIE, SessionService } from '../auth/session.service';
 
@@ -35,6 +35,31 @@ export class ViewsController {
       if (typeof width === 'number') widths[fieldId] = Math.round(width);
     }
     return widths;
+  }
+
+  // Lesson 45: a jsonb list of ids as string[] (anything that isn't a string is dropped)
+  private toIds(json: Prisma.JsonValue): string[] {
+    return Array.isArray(json) ? json.filter((id): id is string => typeof id === 'string') : [];
+  }
+
+  // Lesson 45: what the web gets back: only ids of fields that still exist (a deleted field's id stays in the jsonb
+  // until the next change, like its cells: restoring the field brings its place back too)
+  private toColumns(view: { hiddenFields: Prisma.JsonValue; fieldOrder: Prisma.JsonValue }, fieldIds: Set<string>) {
+    const keep = (ids: string[]) => ids.filter((id) => fieldIds.has(id));
+    return { hiddenFieldIds: keep(this.toIds(view.hiddenFields)), fieldOrder: keep(this.toIds(view.fieldOrder)) };
+  }
+
+  // Lesson 45: a view the user may see, with its table's fields (id + isPrimary, table order)
+  private async viewWithFields(id: string, userId: string) {
+    return this.prisma.view.findFirst({
+      where: this.ownedView(id, userId),
+      select: {
+        id: true,
+        hiddenFields: true,
+        fieldOrder: true,
+        table: { select: { fields: { orderBy: { position: 'asc' }, select: { id: true, isPrimary: true } } } },
+      },
+    });
   }
 
   // The next free sidebar position in a table: one after the last (0 for a table without views)
@@ -96,7 +121,7 @@ export class ViewsController {
 
       const source = await this.prisma.view.findFirst({
         where: this.ownedView(params.id, user.id),
-        select: { tableId: true, name: true, type: true, columnWidths: true },
+        select: { tableId: true, name: true, type: true, columnWidths: true, hiddenFields: true, fieldOrder: true },
       });
       if (!source) return { status: 404, body: { message: 'View not found' } };
 
@@ -106,6 +131,8 @@ export class ViewsController {
           name: `${source.name} copy`,
           type: source.type,
           columnWidths: source.columnWidths as Prisma.InputJsonValue, // lesson 37: same widths as the original
+          hiddenFields: source.hiddenFields as Prisma.InputJsonValue, // lesson 45: same hidden fields + order
+          fieldOrder: source.fieldOrder as Prisma.InputJsonValue,
           position: await this.nextPosition(source.tableId),
         },
         select: { id: true, name: true },
@@ -179,6 +206,68 @@ export class ViewsController {
          WHERE id = ${view.id}
      RETURNING "columnWidths"`;
       return { status: 200, body: { columnWidths: this.toWidths(row.columnWidths) } };
+    });
+  }
+  // GET /api/views/:id/columns (lesson 45): the hidden fields and the field order, for the grid and the toolbar
+  @TsRestHandler(contract.views.columns)
+  columns(@Req() req: Request) {
+    return tsRestHandler(contract.views.columns, async ({ params }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+      const view = await this.viewWithFields(params.id, user.id);
+      if (!view) return { status: 404, body: { message: 'View not found' } };
+      return { status: 200, body: this.toColumns(view, new Set(view.table.fields.map((f) => f.id))) };
+    });
+  }
+
+  // POST /api/views/:id/show-or-hide (lesson 45): hide (hidden: true) or show a list of fields. The new list is
+  // worked out here and saved whole: the old list (still existing fields only) minus / plus these ids.
+  // Python comparison: hidden = (hidden | ids) if hide else (hidden - ids), with the list's order kept.
+  @TsRestHandler(contract.views.showOrHide)
+  showOrHide(@Req() req: Request) {
+    return tsRestHandler(contract.views.showOrHide, async ({ params, body }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+      const view = await this.viewWithFields(params.id, user.id);
+      if (!view) return { status: 404, body: { message: 'View not found' } };
+      const fields = new Map(view.table.fields.map((f) => [f.id, f]));
+      if (body.fieldIds.some((id) => !fields.has(id))) return { status: 400, body: { message: 'Unknown field' } };
+      if (body.fieldIds.some((id) => fields.get(id)?.isPrimary)) {
+        return { status: 400, body: { message: 'The primary field cannot be hidden' } };
+      }
+
+      const now = this.toColumns(view, new Set(fields.keys()));
+      const ids = new Set(body.fieldIds);
+      const hiddenFieldIds = body.hidden
+        ? [...now.hiddenFieldIds, ...body.fieldIds.filter((id) => !now.hiddenFieldIds.includes(id))]
+        : now.hiddenFieldIds.filter((id) => !ids.has(id));
+      await this.prisma.view.update({ where: { id: view.id }, data: { hiddenFields: [...new Set(hiddenFieldIds)] } });
+      return { status: 200, body: { hiddenFieldIds: [...new Set(hiddenFieldIds)], fieldOrder: now.fieldOrder } };
+    });
+  }
+
+  // POST /api/views/:id/move-field (lesson 45): the field goes to `index` among the non-primary fields. The full
+  // order (orderFields: saved order + newer fields) is saved, so later fields keep their places too.
+  // Python comparison: order.remove(field_id); order.insert(index, field_id).
+  @TsRestHandler(contract.views.moveField)
+  moveField(@Req() req: Request) {
+    return tsRestHandler(contract.views.moveField, async ({ params, body }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+      const view = await this.viewWithFields(params.id, user.id);
+      if (!view) return { status: 404, body: { message: 'View not found' } };
+      const field = view.table.fields.find((f) => f.id === body.fieldId);
+      if (!field) return { status: 400, body: { message: 'Unknown field' } };
+      if (field.isPrimary) return { status: 400, body: { message: 'The primary field is always first' } };
+
+      const now: ViewColumns = this.toColumns(view, new Set(view.table.fields.map((f) => f.id)));
+      const order = orderFields(view.table.fields, now.fieldOrder)
+        .filter((f) => !f.isPrimary)
+        .map((f) => f.id)
+        .filter((id) => id !== field.id);
+      order.splice(Math.min(body.index, order.length), 0, field.id);
+      await this.prisma.view.update({ where: { id: view.id }, data: { fieldOrder: order } });
+      return { status: 200, body: { hiddenFieldIds: now.hiddenFieldIds, fieldOrder: order } };
     });
   }
 }
