@@ -827,7 +827,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
           </div>
 
           {loading ? (
-            SKELETON_ROWS.map((i) => <SkeletonRow key={i} height={rowHeight} widths={skeletonWidths} />)
+            SKELETON_ROWS.map((i) => <SkeletonRow key={i} height={rowHeight} widths={skeletonWidths} frozen={frozenCount} />)
           ) : (
             <>
               <div style={{ height: topSpace }} />
@@ -877,7 +877,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
                     }}
                   />
                 ) : (
-                  <SkeletonRow key={item.key} index={item.index} height={rowHeight} widths={skeletonWidths} />
+                  <SkeletonRow key={item.key} index={item.index} height={rowHeight} widths={skeletonWidths} frozen={frozenCount} />
                 );
               })}
               <div style={{ height: bottomSpace }} />
@@ -1022,7 +1022,6 @@ function GridRow({
   checked,
   frozenLeft,
   lastFrozenId,
-  sortedIds,
   onCheck,
   onPress,
   onDragOver,

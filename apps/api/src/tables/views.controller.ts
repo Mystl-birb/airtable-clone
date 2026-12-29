@@ -244,7 +244,7 @@ export class ViewsController {
       const fields = new Map(view.table.fields.map((f) => [f.id, f]));
       if (body.fieldIds.some((id) => !fields.has(id))) return { status: 400, body: { message: 'Unknown field' } };
       if (body.fieldIds.some((id) => fields.get(id)?.isPrimary)) {
-      return { status: 200, body: { ...now, hiddenFieldIds: [...new Set(hiddenFieldIds)] } };
+        return { status: 400, body: { message: 'The primary field cannot be hidden' } };
       }
 
       const now = this.toColumns(view, new Set(fields.keys()));
@@ -253,7 +253,7 @@ export class ViewsController {
         ? [...now.hiddenFieldIds, ...body.fieldIds.filter((id) => !now.hiddenFieldIds.includes(id))]
         : now.hiddenFieldIds.filter((id) => !ids.has(id));
       await this.prisma.view.update({ where: { id: view.id }, data: { hiddenFields: [...new Set(hiddenFieldIds)] } });
-      return { status: 200, body: { hiddenFieldIds: [...new Set(hiddenFieldIds)], fieldOrder: now.fieldOrder } };
+      return { status: 200, body: { ...now, hiddenFieldIds: [...new Set(hiddenFieldIds)] } };
     });
   }
 
