@@ -2,7 +2,8 @@ import { Controller, Req } from '@nestjs/common';
 import { TsRestHandler, tsRestHandler } from '@ts-rest/nest';
 import type { Request } from 'express';
 import type { Prisma } from '@prisma/client';
-import { ensureSortIndexes, sortOrderSql } from './sort-sql';
+import { ensureSortIndexes, sortOrderSql,  } from './sort-sql';
+import { filterWhereSql } from './filter-sql';
 import { PrismaService } from '../prisma/prisma.service';
 import { SESSION_COOKIE, SessionService } from '../auth/session.service';
 import {
@@ -13,8 +14,13 @@ import {
   type ColumnWidths,
   type SortSpec,
   type ViewColumns,
+  conditionError, 
+  NO_FILTERS, 
+  ViewFilters, 
+  type FieldSummary
 } from '@airtable/contract';
 import { toFieldSummary } from './tables.controller';
+
 
 // /api/.../views routes (lesson 30b): the view sidebar's Create, Rename, Duplicate and Delete.
 // A view is visible only if its table is (not deleted, base not in the trash, base in one of the user's
@@ -149,6 +155,7 @@ export class ViewsController {
           frozenColumns: true,
           sorts: true,
           autoSort: true,
+          filters: true,
         },
       });
       if (!source) return { status: 404, body: { message: 'View not found' } };
@@ -165,6 +172,7 @@ export class ViewsController {
           frozenColumns: source.frozenColumns, 
           sorts: source.sorts as Prisma.InputJsonValue, // lesson 46b: same sorts (46a forgot them here)
           autoSort: source.autoSort,
+          filters: source.filters as Prisma.InputJsonValue, // lesson 47a
         },
         select: { id: true, name: true, },
       });
@@ -306,6 +314,62 @@ export class ViewsController {
   private toSorts(json: Prisma.JsonValue, fieldIds: Set<string>): SortSpec[] {
     const parsed = ViewSorts.safeParse(json);
     return parsed.success ? parsed.data.filter((s) => fieldIds.has(s.fieldId)) : [];
+  }
+
+    // Lesson 47a: a view's filters as the contract wants them. A condition whose field was deleted, or whose field
+  // changed type so its operator / value no longer fit, is left out (it stays in the jsonb until the next save).
+  private toFilters(json: Prisma.JsonValue, fields: FieldSummary[]): ViewFilters {
+    const parsed = ViewFilters.safeParse(json);
+    if (!parsed.success) return NO_FILTERS;
+    const byId = new Map(fields.map((f) => [f.id, f]));
+    return {
+      ...parsed.data,
+      conditions: parsed.data.conditions.filter((c) => !conditionError(c, byId.get(c.fieldId))),
+    };
+  }
+
+  // GET /api/views/:id/filters
+  @TsRestHandler(contract.views.filters)
+  filters(@Req() req: Request) {
+    return tsRestHandler(contract.views.filters, async ({ params }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+      const view = await this.prisma.view.findFirst({
+        where: this.ownedView(params.id, user.id),
+        select: { filters: true, table: { select: { fields: true } } },
+      });
+      if (!view) return { status: 404, body: { message: 'View not found' } };
+      return { status: 200, body: this.toFilters(view.filters, view.table.fields.map(toFieldSummary)) };
+    });
+  }
+
+  // POST /api/views/:id/filters: the whole list. Half-made conditions are fine (the popup keeps them); broken
+  // ones are refused, so the WHERE never sees an operator a field doesn't have.
+  @TsRestHandler(contract.views.applyFilters)
+  applyFilters(@Req() req: Request) {
+    return tsRestHandler(contract.views.applyFilters, async ({ params, body }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+      const view = await this.prisma.view.findFirst({
+        where: this.ownedView(params.id, user.id),
+        select: { id: true, table: { select: { fields: true } } },
+      });
+      if (!view) return { status: 404, body: { message: 'View not found' } };
+
+      const byId = new Map(view.table.fields.map(toFieldSummary).map((f) => [f.id, f]));
+      const ids = new Set<string>();
+      for (const c of body.filters.conditions) {
+        if (ids.has(c.id)) return { status: 400, body: { message: 'Two conditions have the same id' } };
+        ids.add(c.id);
+        const error = conditionError(c, byId.get(c.fieldId));
+        if (error) return { status: 400, body: { message: error } };
+      }
+      await this.prisma.view.update({
+        where: { id: view.id },
+        data: { filters: body.filters as Prisma.InputJsonValue },
+      });
+      return { status: 200, body: body.filters };
+    });
   }
 
   // GET /api/views/:id/sorts: the sorts + the auto-sort switch (lesson 46b)

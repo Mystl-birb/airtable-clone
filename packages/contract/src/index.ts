@@ -1,8 +1,10 @@
 import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
 import { CHOICE_NAME_MAX, FIELD_TYPES, FieldSummary, isIsoDate, type FieldType } from './fields';
+import { FILTER_PARAM_MAX, ViewFilters } from './filters';
 // Field types, their options and cell values (lesson 27) live in fields.ts; everything there is public too.
 export * from './fields';
+export * from './filters'; // lesson 47a
 
 const c = initContract();
 
@@ -517,9 +519,11 @@ export const contract = c.router({
         offset: z.coerce.number().int().min(0).default(0),
         limit: z.coerce.number().int().min(1).max(RECORD_PAGE_MAX).default(100),
         sort: z.string().max(1000).optional(), // lesson 46: sortParam(...) of the view's sorts
+        filter: z.string().max(FILTER_PARAM_MAX).optional(), // lesson 47a: filterParam(...) of the view's filters
       }),
       responses: {
         200: RecordPage,
+        400: Message,
         401: Message,
         404: Message,
       },
@@ -634,6 +638,8 @@ export const contract = c.router({
           .max(10000),
         // lesson 46: the rows are numbered in the grid's order, so the server must number them the same way
         sort: z.string().max(1000).optional(),
+        // lesson 47a: only the rows the view shows are numbered, like the grid
+        filter: z.string().max(FILTER_PARAM_MAX).optional(),
       }),
       responses: {
         200: z.object({ deleted: z.number().int(), total: z.number().int() }),
@@ -854,6 +860,23 @@ export const contract = c.router({
       body: z.object({}),
       responses: { 200: z.object({ sorted: z.number().int() }), 400: Message, 401: Message, 404: Message },
       summary: "Reorder a table's rows by a view's sorts, once",
+    },
+    // Lesson 47a: a view's filter conditions (the whole list each time, like sorts)
+    filters: {
+      method: 'GET',
+      path: '/views/:id/filters',
+      pathParams: z.object({ id: z.string() }),
+      responses: { 200: ViewFilters, 401: Message, 404: Message },
+      summary: "A view's filter conditions",
+    },
+    // 400: a field of another table, an operator the field's type doesn't have, a value that doesn't fit
+    applyFilters: {
+      method: 'POST',
+      path: '/views/:id/filters',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({ filters: ViewFilters }),
+      responses: { 200: ViewFilters, 400: Message, 401: Message, 404: Message },
+      summary: "Replace a view's filter conditions",
     },
     // Lesson 46c: the frozen columns divider was dropped (airtable.com: view/updateFrozenColumnCount)
     freeze: {

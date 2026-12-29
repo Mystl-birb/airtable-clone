@@ -126,6 +126,7 @@ model View {
   // Lesson 46b: "Automatically sort records" (the Sort popup's switch). false = the rows keep their own order until
   // "Sort" puts them in the sort's order once.
   autoSort      Boolean @default(true)
+  filters       Json    @default("{\"conjunction\":\"and\",\"conditions\":[]}")
 
   @@index([tableId, position])
 }
