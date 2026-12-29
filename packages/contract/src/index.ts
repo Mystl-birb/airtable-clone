@@ -56,9 +56,14 @@ export const MAX_COLUMN_WIDTH = 2000;
 const ColumnWidths = z.record(z.string(), z.number().int());
 export type ColumnWidths = z.infer<typeof ColumnWidths>;
 
-// Lesson 45: a view's hidden fields and its own field order (the primary field is in neither: always shown, always
-// first). Python comparison: a dataclass with two list[str] fields.
-export const ViewColumns = z.object({ hiddenFieldIds: z.array(z.string()), fieldOrder: z.array(z.string()) });
+// Lesson 46c: frozenColumns = how many of the shown columns stay put when the grid scrolls sideways (Name always
+// counts, so 1 = only Name). FROZEN_MAX = ours.
+export const FROZEN_MAX = 20;
+export const ViewColumns = z.object({
+  hiddenFieldIds: z.array(z.string()),
+  fieldOrder: z.array(z.string()),
+  frozenColumns: z.number().int(),
+});
 export type ViewColumns = z.infer<typeof ViewColumns>;
 
 // Lesson 45: the order the grid and the Hide fields list show a view's fields in: the primary field, then the
@@ -826,6 +831,15 @@ export const contract = c.router({
       body: z.object({ sorts: ViewSorts }),
       responses: { 200: ViewSorts, 400: Message, 401: Message, 404: Message },
       summary: "Replace a view's sorts",
+    },
+    // Lesson 46c: the frozen columns divider was dropped (airtable.com: view/updateFrozenColumnCount)
+    freeze: {
+      method: 'POST',
+      path: '/views/:id/freeze',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({ count: z.number().int().min(1).max(FROZEN_MAX) }),
+      responses: { 200: ViewColumns, 401: Message, 404: Message },
+      summary: 'Set how many columns a view freezes',
     },
   },
   imports: {

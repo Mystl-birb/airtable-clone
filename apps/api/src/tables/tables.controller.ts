@@ -740,7 +740,7 @@ export class TablesController {
         const views =
           source.views.length > 0
             ? source.views
-            : [{ name: 'Grid view', position: 0, columnWidths: {}, hiddenFields: [], fieldOrder: [], sorts: [] }];
+            : [{ name: 'Grid view', position: 0, columnWidths: {}, hiddenFields: [], fieldOrder: [], sorts: [], frozenColumns: 1 }];
         // lesson 45: the hidden fields and the field order are lists of field ids: each swapped the same way
         const copyIds = (json: Prisma.JsonValue) =>
           Array.isArray(json) ? json.flatMap((id) => (typeof id === 'string' && newFieldId[id] ? [newFieldId[id]] : [])) : [];
@@ -769,6 +769,7 @@ export class TablesController {
             hiddenFields: copyIds(v.hiddenFields),
             fieldOrder: copyIds(v.fieldOrder),
             sorts: copySorts(v.sorts),
+            frozenColumns: v.frozenColumns,
           })),
         });
         return tx.table.findUniqueOrThrow({ where: { id: table.id }, select: TABLE_WITH_VIEWS });

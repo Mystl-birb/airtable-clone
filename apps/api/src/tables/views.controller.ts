@@ -46,9 +46,16 @@ export class ViewsController {
 
   // Lesson 45: what the web gets back: only ids of fields that still exist (a deleted field's id stays in the jsonb
   // until the next change, like its cells: restoring the field brings its place back too)
-  private toColumns(view: { hiddenFields: Prisma.JsonValue; fieldOrder: Prisma.JsonValue }, fieldIds: Set<string>) {
+  private toColumns(
+    view: { hiddenFields: Prisma.JsonValue; fieldOrder: Prisma.JsonValue; frozenColumns: number },
+    fieldIds: Set<string>,
+  ): ViewColumns {
     const keep = (ids: string[]) => ids.filter((id) => fieldIds.has(id));
-    return { hiddenFieldIds: keep(this.toIds(view.hiddenFields)), fieldOrder: keep(this.toIds(view.fieldOrder)) };
+    return {
+      hiddenFieldIds: keep(this.toIds(view.hiddenFields)),
+      fieldOrder: keep(this.toIds(view.fieldOrder)),
+      frozenColumns: view.frozenColumns, // lesson 46c
+    };
   }
 
   // Lesson 45: a view the user may see, with its table's fields (id + isPrimary, table order)
@@ -59,6 +66,7 @@ export class ViewsController {
         id: true,
         hiddenFields: true,
         fieldOrder: true,
+        frozenColumns: true,
         table: { select: { fields: { orderBy: { position: 'asc' }, select: { id: true, isPrimary: true } } } },
       },
     });
@@ -123,7 +131,7 @@ export class ViewsController {
 
       const source = await this.prisma.view.findFirst({
         where: this.ownedView(params.id, user.id),
-        select: { tableId: true, name: true, type: true, columnWidths: true, hiddenFields: true, fieldOrder: true },
+        select: { tableId: true, name: true, type: true, columnWidths: true, hiddenFields: true, fieldOrder: true,  frozenColumns: true, },
       });
       if (!source) return { status: 404, body: { message: 'View not found' } };
 
@@ -136,8 +144,9 @@ export class ViewsController {
           hiddenFields: source.hiddenFields as Prisma.InputJsonValue, // lesson 45: same hidden fields + order
           fieldOrder: source.fieldOrder as Prisma.InputJsonValue,
           position: await this.nextPosition(source.tableId),
+          frozenColumns: source.frozenColumns, // lesson 46c: same frozen columns
         },
-        select: { id: true, name: true },
+        select: { id: true, name: true, },
       });
       return { status: 201, body: copy };
     });
@@ -235,7 +244,7 @@ export class ViewsController {
       const fields = new Map(view.table.fields.map((f) => [f.id, f]));
       if (body.fieldIds.some((id) => !fields.has(id))) return { status: 400, body: { message: 'Unknown field' } };
       if (body.fieldIds.some((id) => fields.get(id)?.isPrimary)) {
-        return { status: 400, body: { message: 'The primary field cannot be hidden' } };
+      return { status: 200, body: { ...now, hiddenFieldIds: [...new Set(hiddenFieldIds)] } };
       }
 
       const now = this.toColumns(view, new Set(fields.keys()));
@@ -269,7 +278,7 @@ export class ViewsController {
         .filter((id) => id !== field.id);
       order.splice(Math.min(body.index, order.length), 0, field.id);
       await this.prisma.view.update({ where: { id: view.id }, data: { fieldOrder: order } });
-      return { status: 200, body: { hiddenFieldIds: now.hiddenFieldIds, fieldOrder: order } };
+      return { status: 200, body: { ...now, fieldOrder: order } };
     });
   }
   // Lesson 46: a view's sorts as the contract wants them: only well-formed ones, of fields that still exist
@@ -318,6 +327,21 @@ export class ViewsController {
       await this.prisma.view.update({ where: { id: view.id }, data: { sorts: body.sorts as Prisma.InputJsonValue } });
       await ensureSortIndexes(this.prisma, body.sorts, fields);
       return { status: 200, body: body.sorts };
+    });
+  }
+  
+  // POST /api/views/:id/freeze (lesson 46c): the divider's drop. The count is of the SHOWN columns in the view's order;
+  // a count above the number of columns is kept as asked and the grid uses what exists.
+  @TsRestHandler(contract.views.freeze)
+  freeze(@Req() req: Request) {
+    return tsRestHandler(contract.views.freeze, async ({ params, body }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+      const view = await this.viewWithFields(params.id, user.id);
+      if (!view) return { status: 404, body: { message: 'View not found' } };
+      await this.prisma.view.update({ where: { id: view.id }, data: { frozenColumns: body.count } });
+      const fieldIds = new Set(view.table.fields.map((f) => f.id));
+      return { status: 200, body: this.toColumns({ ...view, frozenColumns: body.count }, fieldIds) };
     });
   }
 }
