@@ -20,6 +20,7 @@ import { SESSION_COOKIE, SessionService } from '../auth/session.service';
 import { convertCells } from './convert-cells';
 import { defaultTable } from './default-table';
 import { fakeCellsSql } from './fake-cells';
+import { sortOrderSql } from './sort-sql';
 
 // jsonb can hold any JSON (a number, an array...). Cells must be an object, so anything else becomes {}.
 function toObject(value: Prisma.JsonValue): Record<string, unknown> {
@@ -29,7 +30,7 @@ function toObject(value: Prisma.JsonValue): Record<string, unknown> {
 // Database row → the contract's FieldSummary, checked by its zod schema (lesson 27): the type must be known and
 // the options must fit it (defaults fill in what's missing, so lesson 26's {} options are fine).
 // A row that still doesn't fit shows as a plain text field instead of breaking the whole table.
-function toFieldSummary(field: Field): FieldSummary {
+export function toFieldSummary(field: Field): FieldSummary {
   const { id, name, isPrimary } = field;
   const parsed = FieldSummary.safeParse({ id, name, isPrimary, type: field.type, options: field.options });
   return parsed.success ? parsed.data : { id, name, isPrimary, type: 'singleLineText', options: {} };
@@ -309,16 +310,23 @@ export class TablesController {
       if (!table) return { status: 404, body: { message: 'Table not found' } };
       const fields = table.fields.map(toFieldSummary);
 
-            // The count and the page run at the same time (Promise.all = Python's asyncio.gather)
+      // Prisma's findMany can't order by a value inside jsonb, so a sorted page is raw SQL. ${...} values are still
+      // parameters ($1, $2...); only `order` is SQL text, and sortOrderSql made it from checked field ids.
+      const order = sortOrderSql(query.sort, fields);
+      // The count and the page run at the same time (Promise.all = Python's asyncio.gather)
       const [total, records] = await Promise.all([
         this.prisma.record.count({ where: { tableId: table.id } }),
-        this.prisma.record.findMany({
-          where: { tableId: table.id },
-          orderBy: { position: 'asc' },
-          skip: query.offset,
-          take: query.limit,
-          select: { id: true, cells: true, createdAt: true },
-        }),
+        order
+          ? this.prisma.$queryRaw<{ id: string; cells: Prisma.JsonValue; createdAt: Date }[]>`
+              SELECT id, cells, "createdAt" FROM "Record" WHERE "tableId" = ${table.id}
+              ORDER BY ${order} LIMIT ${query.limit} OFFSET ${query.offset}`
+          : this.prisma.record.findMany({
+              where: { tableId: table.id },
+              orderBy: { position: 'asc' },
+              skip: query.offset,
+              take: query.limit,
+              select: { id: true, cells: true, createdAt: true },
+            }),
       ]);
       return {
         status: 200,
@@ -447,13 +455,15 @@ export class TablesController {
 
       const table = await this.prisma.table.findFirst({
         where: this.ownedTable(params.id, user.id),
-        select: { id: true },
+        select: { id: true, fields: true }, // lesson 46: the sort needs the fields
       });
       if (!table) return { status: 404, body: { message: 'Table not found' } };
 
+     
+      const order = sortOrderSql(body.sort, table.fields.map(toFieldSummary)) ?? Prisma.raw('position');
       const deleted = await this.prisma.$executeRaw`
         WITH ordered AS (
-          SELECT id, row_number() OVER (ORDER BY position) - 1 AS i FROM "Record" WHERE "tableId" = ${table.id}
+          SELECT id, row_number() OVER (ORDER BY ${order}) - 1 AS i FROM "Record" WHERE "tableId" = ${table.id}
         )
         DELETE FROM "Record" AS r
          USING ordered AS o, jsonb_to_recordset(${JSON.stringify(body.ranges)}::jsonb) AS g("from" int, "to" int)
@@ -730,10 +740,19 @@ export class TablesController {
         const views =
           source.views.length > 0
             ? source.views
-            : [{ name: 'Grid view', position: 0, columnWidths: {}, hiddenFields: [], fieldOrder: [] }];
+            : [{ name: 'Grid view', position: 0, columnWidths: {}, hiddenFields: [], fieldOrder: [], sorts: [] }];
         // lesson 45: the hidden fields and the field order are lists of field ids: each swapped the same way
         const copyIds = (json: Prisma.JsonValue) =>
           Array.isArray(json) ? json.flatMap((id) => (typeof id === 'string' && newFieldId[id] ? [newFieldId[id]] : [])) : [];
+        // lesson 46: sorts name fields too: each one moves to its copy's field id
+        const copySorts = (json: Prisma.JsonValue) =>
+          Array.isArray(json)
+            ? json.flatMap((s) =>
+                s && typeof s === 'object' && !Array.isArray(s) && typeof s.fieldId === 'string' && newFieldId[s.fieldId]
+                  ? [{ fieldId: newFieldId[s.fieldId], direction: s.direction === 'desc' ? 'desc' : 'asc' }]
+                  : [],
+              )
+            : [];
         const copyWidths = (json: Prisma.JsonValue) => {
           const widths: Record<string, number> = {};
           for (const [fieldId, width] of Object.entries(toObject(json))) {
@@ -749,6 +768,7 @@ export class TablesController {
             columnWidths: copyWidths(v.columnWidths),
             hiddenFields: copyIds(v.hiddenFields),
             fieldOrder: copyIds(v.fieldOrder),
+            sorts: copySorts(v.sorts),
           })),
         });
         return tx.table.findUniqueOrThrow({ where: { id: table.id }, select: TABLE_WITH_VIEWS });

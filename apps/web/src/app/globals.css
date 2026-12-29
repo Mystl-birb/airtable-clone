@@ -12674,3 +12674,268 @@ button.grid__check {
 .hide-types__clear[aria-disabled='true'] {
   opacity: 0.5;
 }
+
+/* ---------- Lesson 46: Sort (scratchpad base26/) ---------- */
+/* With sorts: "Sorted by N field(s)" on light orange with dark text; hover and open add the 2px grey inset ring
+   (measured: bg rgb(255,224,204), ring rgba(0,0,0,.1); same pattern as Hide fields) */
+.view-tool.is-sorted {
+  background-color: rgb(255, 224, 204);
+  color: rgb(29, 31, 37);
+}
+.view-tool.is-sorted:hover,
+.view-tool.is-sorted[aria-expanded='true'] {
+  background-color: rgb(255, 224, 204);
+  box-shadow: rgba(0, 0, 0, 0.1) 0 0 0 2px inset;
+}
+/* A sorted column: cells rgb(255,242,234), rgb(248,236,228) on row hover; its header rgba(255,242,234,.3).
+   Selected cells, ranges and ticked rows keep their own colours (the :not()s). */
+.grid__th.is-sorted:not(:hover):not(.is-menu-open) {
+  background-color: rgba(255, 242, 234, 0.3);
+}
+.grid__row[role='row']:not(.is-checked) .grid__td.is-sorted:not(.is-cursor):not(.is-in-range) {
+  background-color: rgb(255, 242, 234);
+}
+.grid__row[role='row']:not(.is-checked):hover .grid__td.is-sorted:not(.is-cursor):not(.is-in-range) {
+  background-color: rgb(248, 236, 228);
+}
+
+/* The editor (once a sort exists): 452 wide, no padding of its own; the body has 12, the grey footer none */
+.sort-edit {
+  width: 452px;
+}
+.sort-edit__body {
+  padding: 12px;
+}
+.sort-edit__list {
+  margin: 0;
+  padding: 8px 0 0;
+  list-style: none;
+}
+/* A sort row: 28 tall + 8 under it, 8 in from the sides: field 240, direction 120 (12 after each), × 28 */
+.sort-edit__row {
+  display: flex;
+  margin: 0 8px;
+  padding-bottom: 8px;
+}
+.sort-edit__field,
+.sort-edit__dir {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 28px;
+  margin-right: 12px;
+  padding: 0 8px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 3px;
+  background-color: #fff;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--app-text);
+  cursor: pointer;
+}
+.sort-edit__field {
+  width: 240px;
+}
+.sort-edit__dir {
+  width: 120px;
+}
+.sort-edit__field .app-icon,
+.sort-edit__dir .app-icon {
+  flex: none;
+  margin-left: 4px;
+}
+.sort-edit__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.sort-edit__field:focus,
+.sort-edit__dir:focus,
+.sort-edit__remove:focus,
+.sort-edit__add:focus,
+.sort-edit__auto:focus {
+  outline: none;
+}
+.sort-edit__field:focus-visible,
+.sort-edit__dir:focus-visible,
+.sort-edit__remove:focus-visible,
+.sort-edit__add:focus-visible,
+.sort-edit__auto:focus-visible {
+  outline: 2px solid var(--app-blue);
+  outline-offset: -2px;
+}
+/* "Remove sort" ×: 28x28, radius 3, at .5 (hover 1: Airtable's link-unquiet class, not seen in a dump) */
+.sort-edit__remove {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 3px;
+  opacity: 0.5;
+}
+.sort-edit__remove:hover {
+  opacity: 1;
+}
+/* "Add another sort": 32 tall, 500, Plus at .75 with 12 after it, text 13px/19.5 400; 8 in on both sides */
+.sort-edit__add {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 3px;
+  font-size: 13px;
+  line-height: 19.5px;
+  font-weight: 400;
+  color: var(--app-text);
+}
+.sort-edit__add .app-icon {
+  flex: none;
+  margin-right: 12px;
+  opacity: 0.75;
+}
+.sort-edit__add:hover .app-icon {
+  opacity: 1; /* ours */
+}
+/* Footer: 44 tall, grey rgb(242,244,248), a faint top line, padding 0 4; "Automatically sort records" = a label
+   with padding 8, radius 3, at .85, the 19.2x12 switch 8px in on both sides */
+.sort-edit__foot {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 4px;
+  border-top: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 0 0 3px 3px;
+  background-color: rgb(242, 244, 248);
+}
+.sort-edit__auto {
+  display: flex;
+  align-items: center;
+  padding: 8px;
+  border-radius: 3px;
+  font-size: 13px;
+  line-height: 18px;
+  opacity: 0.85;
+  cursor: pointer;
+}
+.sort-edit__auto:hover {
+  opacity: 1; /* ours (link-quiet) */
+}
+.sort-edit__auto .dup-switch__track {
+  margin: 0 8px;
+}
+.sort-edit__auto[aria-checked='true'] .dup-switch__track {
+  background-color: var(--app-blue);
+}
+.sort-edit__auto[aria-checked='true'] .dup-switch__knob {
+  transform: translateX(7.2px);
+}
+
+/* The field picker ("Find a field"), over a row's field box (225 wide) or "Add another sort" (428 wide), 30 under
+   the box's top: white, radius 3, a 2px grey ring; input 32 tall padding 8; a line 0 8 8; list max 220; options
+   padding 8 with a see-through 1px border, icon 16 + 4 */
+.sort-picker {
+  position: fixed;
+  z-index: 1;
+  border-radius: 3px;
+  background-color: #fff;
+  box-shadow: rgba(0, 0, 0, 0.1) 0 0 0 2px;
+}
+.sort-picker__input {
+  display: block;
+  width: 100%;
+  height: 32px;
+  padding: 8px;
+  border: 0;
+  border-radius: 2px;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  color: inherit;
+}
+.sort-picker__input::placeholder {
+  color: rgb(142, 143, 146); /* ours, like the other "Find a field" boxes */
+  opacity: 1;
+}
+.sort-picker__line {
+  height: 0;
+  margin: 0 8px 8px;
+  border: 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+.sort-picker__list {
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.sort-picker__option {
+  display: flex;
+  align-items: center;
+  padding: 8px;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.sort-picker__option .app-icon {
+  flex: none;
+  margin-right: 4px;
+}
+.sort-picker__option span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sort-picker__option.is-active {
+  background-color: rgba(0, 0, 0, 0.05); /* ours: the highlight wasn't in a dump */
+}
+.sort-picker__empty {
+  padding: 8px;
+  opacity: 0.5; /* ours */
+}
+
+/* The direction menu: 200 wide, radius 6, the high shadow, 8 under its button, left edges lined up; list padding
+   12; options 34 (padding 8, radius 3); a Check 8px after the chosen one */
+.sort-dir-menu {
+  position: fixed;
+  z-index: 1;
+  width: 200px;
+  border-radius: 6px;
+  background-color: #fff;
+  box-shadow: var(--elev-high);
+}
+.sort-dir-menu__list {
+  margin: 0;
+  padding: 12px;
+  list-style: none;
+}
+.sort-dir-menu__list:focus {
+  outline: none;
+}
+.sort-dir-menu__option {
+  display: flex;
+  align-items: center;
+  padding: 8px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.sort-dir-menu__option span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.sort-dir-menu__option .app-icon {
+  flex: none;
+  margin-left: 8px;
+}
+.sort-dir-menu__option:hover,
+.sort-dir-menu__option:focus {
+  outline: none;
+  background-color: rgba(0, 0, 0, 0.05); /* ours */
+}

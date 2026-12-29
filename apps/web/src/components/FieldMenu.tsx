@@ -5,22 +5,13 @@ import { createPortal } from 'react-dom';
 import type { FieldSummary, FieldType } from '@airtable/contract';
 import { AppIcon, type IconName } from './AppIcon';
 import { usePopup } from '@/lib/usePopup';
+import { sortLabels } from '@/lib/useViewSorts';
 
 // What an item does. Items without an action are decorative for now (they only close the menu): Sort /
 // Filter / Group have their own lessons, the others are features we don't build.
-type Action = 'edit' | 'delete' | 'copyId' | 'copyUrl' | 'hide';
+type Action = 'edit' | 'delete' | 'copyId' | 'copyUrl' | 'hide' | 'sortAsc' | 'sortDesc';
 type Item = { icon: IconName; label: React.ReactNode; key: string; action?: Action; disabled?: boolean; danger?: boolean };
 
-// The sort pair in the menu, by type. Measured: a date-like field "Earliest → Latest" / "Latest → Earliest", a text
-// field "A → Z" / "Z → A". Not measured (ours, from airtable.com's sort menu): numbers "1 → 9", a single select
-// "First → Last" (option order), a checkbox "☐ → ☑".
-function sortLabels(type: FieldType): [string, string] {
-  if (type === 'date' || type === 'createdTime') return ['Earliest → Latest', 'Latest → Earliest'];
-  if (type === 'number') return ['1 → 9', '9 → 1'];
-  if (type === 'singleSelect' || type === 'multipleSelects') return ['First → Last', 'Last → First'];
-  if (type === 'checkbox') return ['☐ → ☑', '☑ → ☐'];
-  return ['A → Z', 'Z → A'];
-}
 
 // airtable.com's column menu (right-click a header, or its ⌄), its groups between dividers in order (lesson 44
 // capture, scratchpad base23/ w008 + w162). The primary field adds "Change primary field" and greys out Insert left,
@@ -29,9 +20,10 @@ function sortLabels(type: FieldType): [string, string] {
 function groups(field: FieldSummary): Item[][] {
   const primary = field.isPrimary;
   const [up, down] = sortLabels(field.type);
-  const sort = (key: string, text: string, icon: IconName): Item => ({
+  const sort = (key: string, text: string, icon: IconName, action: Action): Item => ({
     key,
     icon,
+    action, // lesson 46: sorts the view by this field alone (ours: replaces the other sorts)
     label: (
       <span className="field-menu__sort">
         Sort <span>{text}</span>
@@ -53,7 +45,7 @@ function groups(field: FieldSummary): Item[][] {
       { key: 'description', icon: 'Info', label: 'Edit field description' },
       { key: 'permissions', icon: 'Lock', label: 'Edit field permissions', disabled: true }, // greyed on airtable.com
     ],
-    [sort('sortUp', up, 'SortAscending'), sort('sortDown', down, 'SortDescending')],
+    [sort('sortUp', up, 'SortAscending', 'sortAsc'), sort('sortDown', down, 'SortDescending', 'sortDesc')],
     [
       { key: 'filter', icon: 'FunnelSimple', label: 'Filter by this field' },
       { key: 'group', icon: 'Group', label: 'Group by this field' },
@@ -77,6 +69,7 @@ export function FieldMenu({
   onEdit,
   onDelete,
   onHide,
+  onSort,
 }: {
   field: FieldSummary;
   anchorRef: RefObject<HTMLElement | null>; // the header cell: the menu hangs under it, Esc gives it the focus back
@@ -84,6 +77,7 @@ export function FieldMenu({
   onEdit: () => void;
   onDelete: () => void;
   onHide: () => void;
+  onSort: (direction: 'asc' | 'desc') => void;
 }) {
   const menuRef = useRef<HTMLUListElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
@@ -108,6 +102,8 @@ export function FieldMenu({
     if (item.action === 'edit') onEdit();
     if (item.action === 'delete') onDelete();
     if (item.action === 'hide') onHide();
+    if (item.action === 'sortAsc') onSort('asc');
+    if (item.action === 'sortDesc') onSort('desc');
     // The clipboard API only works on https or localhost (ours: no "Copied" toast, none was captured)
     if (item.action === 'copyId') void navigator.clipboard?.writeText(field.id);
     if (item.action === 'copyUrl') {

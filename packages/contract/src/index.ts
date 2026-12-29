@@ -72,6 +72,31 @@ export function orderFields<F extends { id: string; isPrimary: boolean }>(fields
   return [...primary, ...listed, ...rest.filter((f) => !rank.has(f.id))];
 }
 
+// Lesson 46: a view's sorts, in order: the first one decides, the next ones break its ties (then the row's
+// position). SORT_MAX = ours. Python comparison: list[tuple[field_id, 'asc' | 'desc']].
+export const SORT_MAX = 10;
+export const SortSpec = z.object({ fieldId: z.string().min(1).max(64), direction: z.enum(['asc', 'desc']) });
+export type SortSpec = z.infer<typeof SortSpec>;
+export const ViewSorts = z.array(SortSpec).max(SORT_MAX);
+
+// The sorts as ONE text for the records API: "fldA:asc,fldB:desc" ('' = no sort). It goes into the URL
+// (?sort=...), so it is also part of the TanStack Query key: another sort = other pages in the cache.
+export function sortParam(sorts: SortSpec[]): string {
+  return sorts.map((s) => `${s.fieldId}:${s.direction}`).join(',');
+}
+
+// The other way round, forgiving: a broken or repeated part is skipped instead of failing the whole request.
+// Python comparison: [tuple(p.split(':')) for p in param.split(',')] with a check on each.
+export function parseSortParam(param: string | undefined): SortSpec[] {
+  const sorts: SortSpec[] = [];
+  for (const part of (param ?? '').split(',').slice(0, SORT_MAX)) {
+    const [fieldId, direction] = part.split(':');
+    const parsed = SortSpec.safeParse({ fieldId, direction });
+    if (parsed.success && !sorts.some((s) => s.fieldId === parsed.data.fieldId)) sorts.push(parsed.data);
+  }
+  return sorts;
+}
+
 // A view name: trimmed, 1–255 like table names (255 = our own limit)
 const ViewName = z.string().trim().min(1, 'Enter a name').max(255, 'That name is too long');
 
@@ -482,6 +507,7 @@ export const contract = c.router({
       query: z.object({
         offset: z.coerce.number().int().min(0).default(0),
         limit: z.coerce.number().int().min(1).max(RECORD_PAGE_MAX).default(100),
+        sort: z.string().max(1000).optional(), // lesson 46: sortParam(...) of the view's sorts
       }),
       responses: {
         200: RecordPage,
@@ -597,6 +623,8 @@ export const contract = c.router({
           )
           .min(1)
           .max(10000),
+        // lesson 46: the rows are numbered in the grid's order, so the server must number them the same way
+        sort: z.string().max(1000).optional(),
       }),
       responses: {
         200: z.object({ deleted: z.number().int(), total: z.number().int() }),
@@ -780,6 +808,24 @@ export const contract = c.router({
       body: z.object({ fieldId: z.string(), index: z.number().int().min(0) }),
       responses: { 200: ViewColumns, 400: Message, 401: Message, 404: Message },
       summary: 'Move a field to another place in a view',
+    },
+      // Lesson 46: a view's sorts (airtable.com: view/applySorts saves them all at once, so does ours)
+    sorts: {
+      method: 'GET',
+      path: '/views/:id/sorts',
+      pathParams: z.object({ id: z.string() }),
+      responses: { 200: ViewSorts, 401: Message, 404: Message },
+      summary: "A view's sorts",
+    },
+    // The whole list every time (add, remove, change a field or direction). 400: a field of another table, or the
+    // same field twice.
+    applySorts: {
+      method: 'POST',
+      path: '/views/:id/sorts',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({ sorts: ViewSorts }),
+      responses: { 200: ViewSorts, 400: Message, 401: Message, 404: Message },
+      summary: "Replace a view's sorts",
     },
   },
   imports: {

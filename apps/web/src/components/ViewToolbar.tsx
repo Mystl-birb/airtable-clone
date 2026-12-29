@@ -17,6 +17,7 @@ import {
 } from './ToolbarPopups';
 import { useTable } from '@/lib/useTable';
 import { useMoveField, useShowOrHide, useViewFields } from '@/lib/useViewColumns';
+import { useActiveSorts, useApplySorts } from '@/lib/useViewSorts';
 
 type Tool = 'hide' | 'filter' | 'group' | 'sort' | 'color' | 'height' | 'share';
 
@@ -82,6 +83,11 @@ export function ViewToolbar({
   // only ids of fields that exist count (the server already drops the rest; this covers a field deleted just now)
   const hiddenCount = ordered.filter((f) => hidden.has(f.id)).length;
   const hideLabel = hiddenCount ? `${hiddenCount} hidden field${hiddenCount === 1 ? '' : 's'}` : null;
+    // Lesson 46: with sorts the button says "Sorted by N field(s)" on light orange (measured: rgb(255,224,204))
+  const { sorts } = useActiveSorts(table?.fields, viewId);
+  const applySorts = useApplySorts(viewId);
+  const sortLabel = sorts.length ? `Sorted by ${sorts.length} field${sorts.length === 1 ? '' : 's'}` : null;
+  const labelFor = (tool: Tool) => (tool === 'hide' && hideLabel) || (tool === 'sort' && sortLabel) || null;
 
   const [open, setOpen] = useState<{ tool: Tool; at: At } | null>(null);
   const anchorRef = useRef<HTMLButtonElement | null>(null); // the button whose popup is open
@@ -121,14 +127,16 @@ export function ViewToolbar({
           <button
             key={t.key}
             type="button"
-            className={`view-tool${t.tip ? ' has-tip' : ''}${t.key === 'hide' && hideLabel ? ' is-active' : ''}`}
-            aria-label={(t.key === 'hide' && hideLabel) || t.aria}
+            className={`view-tool${t.tip ? ' has-tip' : ''}${t.key === 'hide' && hideLabel ? ' is-active' : ''}${
+              t.key === 'sort' && sortLabel ? ' is-sorted' : ''
+            }`}
+            aria-label={labelFor(t.key) || t.aria}
             aria-haspopup="true"
             aria-expanded={open?.tool === t.key}
             onClick={(e) => toggle(t.key, e.currentTarget)}
           >
             <AppIcon name={t.key === 'height' ? heightIcon : t.icon} size={16} />
-            {t.label && <span className="view-tool__label">{(t.key === 'hide' && hideLabel) || t.label}</span>}
+            {t.label && <span className="view-tool__label">{labelFor(t.key) || t.label}</span>}
             {t.tip && (
               <span className="rail-tip rail-tip--below" aria-hidden="true">
                 {t.tip}
@@ -167,7 +175,9 @@ export function ViewToolbar({
       )}
       {common && open.tool === 'filter' && <FilterPopover {...common} />}
       {common && open.tool === 'group' && <GroupPopover {...common} fields={fields} />}
-      {common && open.tool === 'sort' && <SortPopover {...common} fields={fields} />}
+      {common && open.tool === 'sort' && (
+        <SortPopover {...common} fields={fields} sorts={sorts} onChange={(next) => applySorts.mutate(next)} />
+      )}
       {common && open.tool === 'color' && <ColorPopover {...common} />}
       {common && open.tool === 'height' && (
       <RowHeightMenu {...common} value={rowHeight} onChange={onRowHeight} />

@@ -117,6 +117,9 @@ model View {
   // goes after the listed ones, in the table's order. Both start empty: nothing hidden, the table's order.
   hiddenFields Json @default("[]")
   fieldOrder   Json @default("[]")
+  // Lesson 46: the view's sorts, in order ([{"fieldId": "fld…", "direction": "asc" | "desc"}, …]; [] = no sort,
+  // rows in their position order). The records API orders by them in Postgres.
+  sorts        Json @default("[]")
 
   @@index([tableId, position])
 }
