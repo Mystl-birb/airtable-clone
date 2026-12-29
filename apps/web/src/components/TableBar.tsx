@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
+import { useTableNav } from '@/lib/useTableNav';
 import type { BaseDetail } from '@airtable/contract';
 import { AppIcon } from './AppIcon';
 import { Skeleton } from './Skeleton';
@@ -33,7 +34,7 @@ function below(el: HTMLElement): At {
 // this bar lives in the layout, above the page that owns tableId.
 export function TableBar({ baseId, base }: { baseId: string; base: BaseDetail | undefined }) {
   const router = useRouter();
-  const { tableId } = useParams<{ tableId?: string }>();
+  const { tableId, show } = useTableNav(); // lesson 46d: the clicked table, even before the URL changes
   const tables = base?.tables;
 
   // Which popup is open (null = closed) and where. Only one at a time: opening one closes the others.
@@ -147,10 +148,16 @@ export function TableBar({ baseId, base }: { baseId: string; base: BaseDetail | 
               return (
                 <div key={t.id} data-table-id={t.id} className={`table-tab${active ? ' is-active' : ''}`}>
                   <Link
-                    href={`/base/${baseId}/${t.id}`}
+                    href={`/base/${baseId}/${t.id}/${t.views[0]?.id ?? ''}`}
                     role="tab"
                     aria-selected={active}
                     className="table-tab__link"
+                    onClick={(e) => {
+                      // Ctrl / Shift / middle click = a new tab or window: leave it to the browser
+                      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+                      e.preventDefault();
+                      if (!active && t.views[0]) show(t.id, t.views[0].id); // lesson 46d: swap at once
+                    }}
                     onDoubleClick={() => {
                       closeAll();
                       setRenamingId(t.id);

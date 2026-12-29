@@ -10,6 +10,7 @@ import { BaseTopBar } from './BaseTopBar';
 import { SnackbarProvider } from './Snackbar';
 import { TableBar } from './TableBar';
 import { ViewArea } from './ViewArea';
+import { TableNavProvider } from '@/lib/useTableNav';
 
 // The base page's frame: rail on the left, then a column with the top bar, the table tabs (lesson 29) and the
 // view area under them (view header + sidebar, lesson 30) around the page. Class "app" too: it brings the
@@ -45,8 +46,11 @@ export function BaseFrame({ baseId, user, children }: { baseId: string; user: Cu
           ) : (
             <>
               <BaseTopBar baseId={baseId} base={base.data} />
-              <TableBar baseId={baseId} base={base.data} />
-              <ViewArea>{children}</ViewArea>
+              {/* lesson 46d: the tab bar and the view area read the open table from here, not from the URL */}
+              <TableNavProvider baseId={baseId}>
+                <TableBar baseId={baseId} base={base.data} />
+                <ViewArea>{children}</ViewArea>
+              </TableNavProvider>
             </>
           )}
         </div>

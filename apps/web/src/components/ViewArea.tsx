@@ -1,7 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
+import { useTableNav } from '@/lib/useTableNav';
+import { Grid } from './Grid';
 import { useBase } from '@/lib/useBase';
 import { useCreateView, useDeleteView, useDuplicateView, useRenameView } from '@/lib/useViews';
 import { RowHeightContext } from '@/lib/rowHeight';
@@ -28,8 +30,8 @@ type Renaming = { id: string; place: 'row' | 'head' } | null;
 // /base/{baseId}/{tableId}/{viewId}. This component lives in the layout, above the page that owns those
 // params, so useParams reads them (like TableBar). All four view actions run here.
 export function ViewArea({ children }: { children: React.ReactNode }) {
-  const { baseId, tableId, viewId } = useParams<{ baseId: string; tableId?: string; viewId?: string }>();
-  const router = useRouter();
+  const { baseId } = useParams<{ baseId: string }>();
+  const { tableId, viewId, show } = useTableNav(); // lesson 46d: what the screen shows (the click, then the URL)
   const { data: base } = useBase(baseId);
   const views = base?.tables.find((t) => t.id === tableId)?.views ?? [];
   const view = views.find((v) => v.id === viewId); // undefined while loading or before TableGate fixes the URL
@@ -91,7 +93,7 @@ export function ViewArea({ children }: { children: React.ReactNode }) {
 
   // ---- the view actions ----
   function open(id: string) {
-    if (tableId && id !== viewId) router.push(`/base/${baseId}/${tableId}/${id}`);
+    if (tableId && id !== viewId) show(tableId, id); // views swap at once too
   }
   async function create(name: string) {
     if (!tableId) return;
@@ -182,7 +184,13 @@ export function ViewArea({ children }: { children: React.ReactNode }) {
           />
         </nav>
         <div className="view-content">
-          <RowHeightContext value={rowHeight}>{children}</RowHeightContext>
+          <RowHeightContext value={rowHeight}>
+            {children}
+            {/* Lesson 46d: the grid lives here, not in the page. It follows the clicked table at once, and when
+                the server's page arrives, the ids (= key) are the same, so it isn't drawn a second time.
+                Only for a view the base really has: TableGate fixes a wrong URL first. */}
+            {view && tableId && <Grid key={view.id} tableId={tableId} viewId={view.id} />}
+          </RowHeightContext>
         </div>
       </div>
       {menuAt && view && (
