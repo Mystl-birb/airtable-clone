@@ -1,4 +1,4 @@
-import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { RecordPage, RecordRow, TableDetail } from '@airtable/contract';
 import { browserApi } from './api';
 import { todayIso } from './dates';
@@ -205,5 +205,68 @@ export function useGenerateRecords(tableId: string | undefined) {
       return res.body;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['tables', tableId, 'records'] }),
+  });
+}
+
+// Lesson 44b: the people a User cell can hold (the table's base users: the owner alone until sharing, lesson 52).
+// Shared by every User cell and the User form, so one request per table; they rarely change (staleTime 5 min).
+export function useCollaborators(tableId: string) {
+  return useQuery({
+    queryKey: ['tables', tableId, 'collaborators'],
+    queryFn: async () => {
+      const res = await browserApi.tables.collaborators({ params: { id: tableId } });
+      if (res.status !== 200) throw new Error('Could not load the users.');
+      return res.body;
+    },
+    staleTime: 5 * 60_000,
+  });
+}
+
+// Lesson 44b: a file into an Attachment cell. XMLHttpRequest for the same reason as the CSV upload (lesson 33c):
+// fetch() can't report how much of the body has been sent, the progress bar needs it. The answer is the record
+// with its new cell, written into whichever cached page holds it (like useUpdateCell's onSuccess).
+type AttachmentUpload = {
+  recordId: string;
+  fieldId: string;
+  file: File;
+  signal: AbortSignal;
+  onProgress: (percent: number) => void;
+};
+function uploadAttachment({ recordId, fieldId, file, signal, onProgress }: AttachmentUpload): Promise<RecordRow> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `/api/records/${encodeURIComponent(recordId)}/attachments?fieldId=${encodeURIComponent(fieldId)}`);
+    xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+    xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name));
+    xhr.responseType = 'json';
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
+    };
+    xhr.onload = () => {
+      if (xhr.status !== 201) {
+        reject(new Error(xhr.response?.message ?? 'The file could not be uploaded.'));
+        return;
+      }
+      const record = xhr.response as RecordRow | null;
+      if (record && typeof record.id === 'string' && record.cells) resolve(record);
+      else reject(new Error('The server sent an unexpected answer.'));
+    };
+    xhr.onerror = () => reject(new Error('Network error: the file was not uploaded.'));
+    xhr.onabort = () => reject(new DOMException('Upload cancelled', 'AbortError'));
+    signal.addEventListener('abort', () => xhr.abort(), { once: true });
+    xhr.send(file);
+  });
+}
+
+export function useUploadAttachment(tableId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: uploadAttachment,
+    onSuccess: (record) =>
+      queryClient.setQueriesData<RecordPage | null>({ queryKey: ['tables', tableId, 'records'] }, (page) =>
+        page && page.records.some((r) => r.id === record.id)
+          ? { ...page, records: page.records.map((r) => (r.id === record.id ? record : r)) }
+          : page,
+      ),
   });
 }

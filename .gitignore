@@ -4,3 +4,5 @@ dist
 .env
 *.tsbuildinfo
 CLAUDE.md
+# lesson 44b: files uploaded into Attachment cells (apps/api/uploads)
+uploads

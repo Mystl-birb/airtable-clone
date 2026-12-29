@@ -18,4 +18,6 @@ export const FIELD_ICON: Record<FieldType, IconName> = {
   phoneNumber: 'Phone', // phone number / URL / email: lesson 33c-3's type menu
   url: 'Link',
   email: 'EnvelopeSimple',
+  createdTime: 'CalendarBlankLightning', // lesson 44b: the Add-field list's icon for it
+  multipleSelects: 'Multiselect', // lesson 44b (measured: the Tags header in base24/)
 };

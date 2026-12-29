@@ -1,7 +1,7 @@
 'use client';
 
 import { fieldOptionsSchemas, type DATE_FORMATS, type TIME_FORMATS } from '@airtable/contract';
-import { formatDay, formatTime } from '@/lib/dates';
+import { formatDay, formatTime, timeZones, zoneName } from '@/lib/dates';
 import { AppIcon } from './AppIcon';
 import { Toggle } from './FieldOptions';
 import { OptionSelect } from './OptionSelect';
@@ -22,14 +22,23 @@ const TIME_NAMES: Record<(typeof TIME_FORMATS)[number], string> = { '12hour': '1
 // - Display time zone (always there); every switch starts off;
 // - Default option: "Default to" + a blue "Current date" token: on = new records start on today's date.
 // The switches and the dropdowns are lesson 41's Toggle and OptionSelect.
+// Lesson 44b: also the Created time field's settings (measured, scratchpad base24/ w496): the same rows without
+// "Default option", plus a "Time zone" dropdown ("GMT/UTC", then every zone) under "Use the same time zone for all
+// collaborators" while that is on.
 export function DateFieldOptions({
   options,
   onChange,
+  createdTime,
 }: {
   options: Record<string, unknown>;
   onChange: (patch: Record<string, unknown>) => void;
+  createdTime?: boolean;
 }) {
-  const date = fieldOptionsSchemas.date.parse(options); // what's not set yet → its default
+  // what's not set yet → its default (a created time field has no defaultToday, and a time zone)
+  const date = createdTime
+    ? { ...fieldOptionsSchemas.createdTime.parse(options), defaultToday: false }
+    : { ...fieldOptionsSchemas.date.parse(options), timeZone: 'UTC' };
+  const zonePicker = createdTime && date.includeTime && date.sameTimeZone;
   const now = new Date();
   return (
     <div className="field-options field-options--date">
@@ -60,11 +69,21 @@ export function DateFieldOptions({
               onChange={(timeFormat) => onChange({ timeFormat })}
             />
           </div>
-          <div className="date-options__row">
+          <div className={zonePicker ? 'date-options__row date-options__row--open' : 'date-options__row'}>
             <Toggle checked={date.sameTimeZone} onChange={(sameTimeZone) => onChange({ sameTimeZone })}>
               Use the same time zone for all collaborators
             </Toggle>
           </div>
+          {zonePicker && (
+            <div className="date-options__time">
+              <OptionSelect
+                label="Time zone"
+                value={date.timeZone}
+                options={timeZones().map((zone) => ({ value: zone, label: zoneName(zone) }))}
+                onChange={(timeZone) => onChange({ timeZone })}
+              />
+            </div>
+          )}
         </>
       )}
       <div className="date-options__row">
@@ -72,6 +91,7 @@ export function DateFieldOptions({
           Display time zone
         </Toggle>
       </div>
+      {!createdTime && (
       <div className="date-options__default">
         <p className="date-options__small">Default option</p>
         <div className="date-options__row date-options__row--token">
@@ -86,6 +106,7 @@ export function DateFieldOptions({
           </Toggle>
         </div>
       </div>
+      )}
     </div>
   );
 }

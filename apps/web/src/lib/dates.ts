@@ -71,6 +71,44 @@ export function zoneLabel(date: Date): string {
   return sign + pad(Math.floor(abs / 60)) + (abs % 60 ? pad(abs % 60) : '');
 }
 
+// Lesson 44b (created time with "Use the same time zone for all collaborators"): the wall clock of another zone as a
+// local Date, so formatDay / formatTime (which read the local clock) show that zone's day and time. Intl tells the
+// day and time of a moment in any IANA zone ("Asia/Ho_Chi_Minh"); a bad zone name falls back to the local clock.
+// Python comparison: dt.astimezone(ZoneInfo(zone)).replace(tzinfo=None).
+export function inZone(date: Date, timeZone: string): Date {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+    }).formatToParts(date);
+    const n = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+    return new Date(n('year'), n('month') - 1, n('day'), n('hour'), n('minute'), n('second'));
+  } catch {
+    return date;
+  }
+}
+// That zone's "+07" (its offset = its wall clock minus UTC's); "UTC" itself shows "+00" (ours)
+export function zoneLabelIn(date: Date, timeZone: string): string {
+  const wall = inZone(date, timeZone);
+  const utc = inZone(date, 'UTC');
+  const offset = Math.round((wall.getTime() - utc.getTime()) / 60_000);
+  const sign = offset < 0 ? '-' : '+';
+  const abs = Math.abs(offset);
+  return sign + pad(Math.floor(abs / 60)) + (abs % 60 ? pad(abs % 60) : '');
+}
+// Every zone the browser knows, for the Time zone dropdown ("GMT/UTC" first, measured as the shown value)
+export function timeZones(): string[] {
+  const all = (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.('timeZone');
+  return ['UTC', ...(all ?? []).filter((z) => z !== 'UTC')];
+}
+export const zoneName = (zone: string) => (zone === 'UTC' ? 'GMT/UTC' : zone.replace(/_/g, ' '));
+
 // The editor's grey hints (measured for US-style dates: "Date format: mm/dd/yyyy", "Time format: hh:mm pm"; the
 // friendly and 24 hour ones are ours)
 export function dayPlaceholder(format: DateFormat): string {

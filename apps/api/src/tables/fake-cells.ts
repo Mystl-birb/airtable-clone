@@ -41,9 +41,14 @@ function fakeValue(field: FieldSummary, start: Prisma.Sql): Prisma.Sql | null {
       return Prisma.sql`'person' || (${start} + n + 1) || '@example.com'`;
     case 'singleSelect':
       return field.options.choices.length ? pick(field.options.choices.map((c) => c.id)) : null;
+    case 'multipleSelects': // lesson 44b: a list with one random option (ours)
+      return field.options.choices.length
+        ? Prisma.sql`jsonb_build_array(${pick(field.options.choices.map((c) => c.id))})`
+        : null;
     case 'singleCollaborator':
     case 'multipleAttachments':
     case 'aiText':
+    case 'createdTime': // lesson 44b: computed from the record, never stored
       return null;
   }
 }

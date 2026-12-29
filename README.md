@@ -72,7 +72,7 @@ Every colour, size and hover state is measured from airtable.com with Playwright
 - [x] 41. Text + number fields
 - [x] 42. Checkbox + single select fields
 - [x] 43. Date field
-- [ ] 44. Edit / delete a field
+- [x] 44. Edit / delete a field
 - [ ] 45. Hide fields
 - [ ] 46. Sort
 - [ ] 47. Filter

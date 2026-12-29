@@ -11895,3 +11895,709 @@ button.grid__check {
 .convert-confirm__foot .add-field__create {
   margin-left: 0; /* the gap already spaces them */
 }
+
+/* ---------- Lesson 44b: user / attachment / created time fields, the invite window ----------
+   Measured on airtable.com (scratchpad base24/: w060 User form, w079 its Options list, w130 the user cell list,
+   w137 + w144 the invite window and its Permissions menu, w169 the attachment form, c180 the selected attachment
+   cell, w496 created time). "ours" = not seen there. */
+
+/* A user: a pill 22 tall, grey with a faint line, the 20px blue avatar 1px in (thin white ring), the name 4px after */
+.user-pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: 100%;
+  height: 22px;
+  padding: 0 8px 0 0;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 9999px;
+  background-color: rgb(242, 244, 248);
+  color: rgb(29, 31, 37);
+  font-size: 13px;
+  line-height: 19.5px;
+  white-space: nowrap;
+}
+.user-pill__name {
+  min-width: 0;
+  padding-left: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* "Current user": the same pill in blue, a white circle with the User icon */
+.user-pill--current {
+  border-color: rgb(13, 82, 172);
+  background-color: rgb(241, 245, 255);
+  color: rgb(13, 82, 172);
+}
+.user-pill__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 1px solid rgb(255, 255, 255);
+  border-radius: 50%;
+  background-color: rgb(255, 255, 255);
+}
+.user-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background-color: rgb(22, 110, 225);
+  color: rgb(255, 255, 255);
+  font-weight: 400;
+}
+.user-avatar--20 {
+  width: 20px;
+  height: 20px;
+  border: 1px solid rgb(255, 255, 255);
+  font-size: 10px;
+  line-height: 10px;
+}
+.user-avatar--36 {
+  width: 36px;
+  height: 36px;
+  margin-right: 8px;
+  font-size: 18px;
+  line-height: 36px;
+}
+/* in a cell: like a select's pill (the cell's padding is 4 6 for them); several side by side (gap ours) */
+.grid-cell__users {
+  display: flex;
+  gap: 4px;
+  margin-top: -2px;
+  overflow: hidden;
+}
+.user-editor__value {
+  gap: 4px;
+  overflow: hidden;
+}
+
+/* The user cell's list: 250 wide at the cell's bottom, a 2px grey ring, radius 3 */
+.user-popover {
+  position: fixed;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 250px;
+  border-radius: 3px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: rgba(0, 0, 0, 0.1) 0 0 0 2px;
+  color: rgb(29, 31, 37);
+  font-size: 13px;
+  line-height: 18px;
+}
+.user-popover__search {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  padding: 8px;
+  border: 0;
+  border-radius: 2px;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.user-popover__line {
+  margin: 0 8px 8px;
+  border: 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+.user-popover__list {
+  max-height: 302px; /* ours: 5 rows + Invite, then it scrolls */
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+/* rows 52 tall (padding 8, a clear 1px border), "Invite a new user" 38; grey .05 under the mouse / arrows */
+.user-popover__row {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 52px;
+  padding: 8px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.user-popover__row--invite {
+  height: 38px;
+}
+.user-popover__row.is-active {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.user-popover__who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.user-popover__name,
+.user-popover__email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.user-popover__email {
+  font-size: 11px;
+  line-height: 18px;
+  opacity: 0.75;
+}
+.user-popover__check {
+  flex: none;
+  margin-left: auto; /* ours: the users already in a multiple-users cell */
+}
+
+/* The User form: two switches (12 between), a 2px .05 line, "Default option" + its 36 high button */
+.user-options__switches {
+  padding: 0 16px 12px;
+}
+.user-options__switches > .toggle--inline {
+  margin-bottom: 12px;
+}
+.user-options__notify {
+  display: flex;
+  align-items: center;
+}
+.user-options__notify .toggle--inline {
+  margin-bottom: 0;
+}
+.user-options__notify .toggle__label {
+  margin: 0 8px;
+}
+.user-options__default {
+  margin: 0 16px;
+  padding: 16px 0 8px;
+  border-top: 2px solid rgba(0, 0, 0, 0.05);
+}
+.user-options__small {
+  margin: 0 0 8px;
+  color: rgb(97, 102, 112);
+  font-size: 11px;
+  line-height: 16.5px;
+}
+.user-options__button {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 6px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: var(--elev-low);
+  text-align: left;
+}
+.user-options__button.is-open {
+  box-shadow: rgb(22, 110, 225) 0 0 0 2px inset; /* ours: like the other dropdowns of the form */
+}
+.user-options__value {
+  display: flex;
+  flex: auto;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 19.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* its list ("Options"): as wide as the button, 4px under it; search 36 (padding 0 8), a line, rows 36 */
+.user-options__panel {
+  position: fixed;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-height: 280px; /* measured 279.7 */
+  border-radius: 6px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: var(--elev-high);
+}
+.user-options__search {
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  outline: none;
+  background: transparent;
+}
+.user-options__line {
+  flex: none;
+  margin: 0 8px 8px;
+  border: 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+.user-options__list {
+  flex: auto;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.user-options__option {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 8px;
+  cursor: pointer;
+}
+.user-options__option.is-active {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+/* The attachment form: Format, a "Files" button (8 above and under), its note at .75 (16 under) */
+.attach-options__format {
+  margin: 8px 0;
+}
+.attach-options__value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.attach-options__note {
+  margin: 0 0 16px;
+  padding: 0 0 4px;
+  opacity: 0.75;
+}
+
+/* The selected attachment cell: padding 3 3 2, a 24px grey 📎 (radius 3, 2px gap), "↓ Drop files here" 11px 500 .5 */
+.grid-cell__attach-bar {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  margin: -3px -3px -4px;
+}
+.grid-cell__attach {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  margin-right: 2px;
+  padding: 4px;
+  border-radius: 3px;
+  background-color: rgba(0, 0, 0, 0.05);
+  cursor: pointer;
+}
+.grid-cell__drop {
+  display: flex;
+  flex: auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding-right: 16px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+  opacity: 0.5;
+}
+.grid-cell__drop-text {
+  margin-left: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* the files of a cell (ours: never captured with a file in it): 24 high previews side by side */
+.grid-cell__files {
+  display: flex;
+  gap: 4px;
+  height: 24px;
+  margin: -2px 0;
+  overflow: hidden;
+}
+.grid-cell__attach-bar .grid-cell__files {
+  margin: 0;
+}
+.grid-cell__file {
+  display: flex;
+  flex: none;
+  height: 24px;
+  overflow: hidden;
+  border-radius: 3px;
+  box-shadow: rgba(0, 0, 0, 0.1) 0 0 0 1px inset;
+}
+.grid-cell__file-img {
+  display: block;
+  width: auto;
+  max-width: 72px;
+  height: 24px;
+  object-fit: cover;
+}
+.grid-cell__file-doc {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 24px;
+  background-color: rgb(242, 244, 248);
+  color: rgb(97, 102, 112);
+}
+
+/* "Invite a new user": a dimmed page, a 512 white box in the middle (padding 32, radius 6, a 2px .1 ring) */
+.invite {
+  position: fixed;
+  inset: 0;
+  z-index: 10004;
+  color: rgb(29, 31, 37);
+  font-size: 13px;
+  line-height: 18px;
+}
+.invite__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background-color: rgba(0, 0, 0, 0.25);
+}
+.invite__layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  pointer-events: none;
+}
+.invite__box {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 512px;
+  max-height: 100%;
+  padding: 32px;
+  overflow: auto;
+  border-radius: 6px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: rgba(0, 0, 0, 0.1) 0 0 0 2px;
+  font-size: 13px;
+  line-height: 19.5px;
+  pointer-events: auto;
+  animation: create-dialog-bounce-in 240ms;
+}
+.invite__title {
+  margin: 0 0 16px;
+  font-size: 22.4px;
+  font-weight: 500;
+  line-height: 33.6px;
+  letter-spacing: 0.224px;
+}
+.invite__block {
+  display: block;
+  margin: 0 0 16px;
+}
+.invite__block--last {
+  margin-bottom: 32px;
+}
+.invite__label {
+  display: block;
+  margin: 0 0 4px;
+  opacity: 0.75;
+  cursor: default;
+}
+/* Email: 2/3 of the box (298.7), 32 tall, padding 8, radius 3, a 2px ring .1 (.25 when hovered / focused) */
+.invite__email {
+  display: block;
+  box-sizing: border-box;
+  width: 66.6667%;
+  height: 32px;
+  margin: 0;
+  padding: 8px;
+  border: 0;
+  border-radius: 3px;
+  outline: none;
+  background: transparent;
+  box-shadow: rgba(0, 0, 0, 0.1) 0 0 0 2px;
+  color: inherit;
+  font-size: 13px;
+  line-height: 18px;
+}
+.invite__email:hover,
+.invite__email:focus {
+  box-shadow: rgba(0, 0, 0, 0.25) 0 0 0 2px;
+}
+.invite__radio {
+  display: flex;
+  align-items: center;
+  margin: 0 0 8px;
+  cursor: pointer;
+}
+.invite__radio input {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  margin: 0 8px 0 0;
+}
+.invite__radio-text {
+  display: block;
+  flex: auto;
+  min-width: 0;
+}
+.invite__radio-title {
+  display: block;
+  font-size: 14.4px;
+  font-weight: 500;
+  line-height: 21.6px;
+}
+.invite__radio-sub {
+  display: block;
+}
+.invite__quiet {
+  opacity: 0.75;
+}
+.invite__help {
+  display: inline-flex;
+  margin-left: 8px;
+  color: rgb(97, 102, 112);
+  vertical-align: top;
+  opacity: 0.75;
+}
+/* Permissions: half the box (224), 27.5 tall, padding 4 8, radius 6, the low shadow, "Creator" + ⌄ 8 apart */
+.invite__permission {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 50%;
+  height: 27.5px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: var(--elev-low);
+  line-height: 19.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.invite__permission:focus-visible {
+  outline: none;
+  box-shadow: rgb(22, 110, 225) 0 0 0 1px inset, rgb(22, 110, 225) 0 0 0 1px;
+}
+.invite__permission-label {
+  flex: auto;
+}
+.invite__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.invite__cancel,
+.invite__send {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 22px;
+  cursor: pointer;
+}
+.invite__cancel {
+  margin: 0 16px;
+}
+.invite__cancel:hover {
+  background-color: rgba(0, 0, 0, 0.05); /* ours: like the field form's Cancel */
+}
+.invite__send {
+  background-color: rgb(22, 110, 225);
+  box-shadow: var(--elev-low);
+  color: rgb(255, 255, 255);
+  font-weight: 500;
+}
+.invite__send[aria-disabled='true'] {
+  opacity: 0.5;
+}
+.invite__close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: 16px 16px 0 0;
+  padding: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.invite__close .app-icon {
+  opacity: 0.75;
+}
+.invite__close:hover {
+  background-color: rgba(0, 0, 0, 0.05); /* ours */
+}
+/* Its Permissions menu: right edge on the button's, 8 under it, radius 6, the high elevation, list padding 12 */
+.invite-menu {
+  position: fixed;
+  z-index: 10005;
+  box-sizing: border-box;
+  overflow: auto;
+  border-radius: 6px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: var(--elev-high);
+  color: rgb(29, 31, 37);
+  font-size: 13px;
+  line-height: 18px;
+}
+.invite-menu__list {
+  box-sizing: border-box;
+  width: 253px;
+  margin: 0;
+  padding: 12px;
+  list-style: none;
+}
+.invite-menu__item {
+  padding: 8px;
+  border-radius: 3px;
+  outline: none;
+  cursor: pointer;
+}
+.invite-menu__item:hover,
+.invite-menu__item:focus {
+  background-color: rgba(0, 0, 0, 0.05); /* ours: the highlight wasn't captured */
+}
+.invite-menu__row {
+  display: flex;
+  align-items: center;
+}
+.invite-menu__label {
+  flex: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.invite-menu__check {
+  flex: none;
+  margin-left: 8px;
+}
+.invite-menu__note {
+  display: block;
+  margin-top: 4px;
+  color: rgb(97, 102, 112);
+  font-size: 11px;
+  line-height: 18px;
+}
+
+/* ---------- Lesson 44b: Multiple select (scratchpad base24/ w290-w317, c313-c317) ---------- */
+/* A pill's name truncates by itself now that a × can follow it */
+.choice-pill__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* × on a pill: 12px icon 4px after the name (from the screenshot's pixels, w317) */
+.choice-pill__remove {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  margin: 0 -2px 0 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.choice-pill__remove:hover {
+  opacity: 0.6; /* ours */
+}
+/* Unselected cell: pills side by side, 4px apart (mr-half), cut off at the cell's edge */
+.grid-cell__multi {
+  display: flex;
+  gap: 4px;
+  overflow: hidden;
+}
+.grid-cell__multi .choice-pill {
+  flex: none;
+  color: rgb(29, 31, 37);
+}
+/* Selected cell: the pills (with ×) + the "+" wrap, 4px in from the cell's edges, and the box grows over the rows
+   below (measured 57.3 tall with two lines); white with the cursor's ring */
+.multi-editor {
+  position: absolute;
+  top: 0;
+  left: -1px;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 4px;
+  box-sizing: border-box;
+  width: calc(100% + 1px);
+  min-height: 100%;
+  padding: 4.67px 4px 4px 4.67px;
+  border-radius: 1px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: rgb(22, 110, 225) 0 0 0 2px;
+  cursor: default;
+}
+.grid__td.is-editing .multi-editor {
+  box-shadow: rgb(22, 110, 225) 0 0 0 1px;
+}
+.multi-editor .choice-pill {
+  flex: none;
+  max-width: 100%;
+  color: rgb(29, 31, 37);
+}
+.multi-editor__add,
+.select-options__multi-add {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 4px;
+  border: 0;
+  border-radius: 3px;
+  background-color: rgba(0, 0, 0, 0.05);
+  color: rgb(29, 31, 37);
+  cursor: pointer;
+}
+.multi-editor__add {
+  width: 24px;
+  height: 22px;
+}
+.multi-editor__add:hover,
+.select-options__multi-add:hover {
+  background-color: rgba(0, 0, 0, 0.1); /* airtable.com's darken2: the exact shade not measured */
+}
+/* The form's Default box: 368x32 (grows with the pills), padding 7 8, radius 6, white, control shadow */
+.select-options__multi-default {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 32px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: rgba(0, 0, 0, 0.32) 0 0 1px 0, rgba(0, 0, 0, 0.08) 0 0 2px 0, rgba(0, 0, 0, 0.08) 0 1px 3px 0;
+}
+.select-options__multi-default .choice-pill {
+  flex: none;
+  max-width: 100%;
+  height: 18px;
+  color: rgb(29, 31, 37);
+  line-height: 18px;
+}
+.select-options__multi-add {
+  width: 18px;
+  height: 18px;
+  padding: 1px;
+}

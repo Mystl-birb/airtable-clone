@@ -10,10 +10,11 @@ import { z } from 'zod';
 
 // Airtable's field types, by the names its public API uses. A new base gets the first six (measured on
 // airtable.com, lesson 26); number / checkbox / date are built in lessons 41-43; phone number / URL / email came
-// with the CSV import (lesson 33c-3: its type menu offers them).
+// with the CSV import (lesson 33c-3: its type menu offers them). Lesson 44b: createdTime (computed: its cells are
+// never stored, the grid shows each record's createdAt).
 export const FIELD_TYPES = [
   'singleLineText', 'multilineText', 'singleCollaborator', 'singleSelect', 'multipleAttachments', 'aiText',
-  'number', 'checkbox', 'date', 'phoneNumber', 'url', 'email',
+  'number', 'checkbox', 'date', 'phoneNumber', 'url', 'email', 'createdTime', 'multipleSelects',
 ] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 
@@ -119,10 +120,24 @@ export const fieldOptionsSchemas = {
   // Lesson 41: defaultValue = what a NEW record gets in this cell (measured: existing rows stay empty)
   singleLineText: z.object({ defaultValue: z.string().max(10_000).optional() }),
   multilineText: z.object({}),
-  singleCollaborator: z.object({}),
+  // Lesson 44b (measured: "Allow adding multiple users" off, "Notify users with base access when they're added" on).
+  // notify is stored but sends nothing (ours: no e-mails). defaultValue = CURRENT_USER or a user id: the user a NEW
+  // record gets ("Default option" dropdown: "Current user" token, then the base's users).
+  singleCollaborator: z.object({
+    allowMultiple: z.boolean().default(false),
+    notify: z.boolean().default(true),
+    defaultValue: z.string().optional(),
+  }),
   // Lesson 42: defaultValue = a choice id, the option a NEW record gets (measured: the new row got "asdasd")
   singleSelect: z.object({ choices: z.array(SelectChoice).max(1000).default([]), defaultValue: z.string().optional() }),
-  multipleAttachments: z.object({}),
+  // Lesson 44b (measured, scratchpad base24/ w290-w306): the single select's options, but the default is a LIST of
+  // choice ids (the form's Default box takes several options)
+  multipleSelects: z.object({
+    choices: z.array(SelectChoice).max(1000).default([]),
+    defaultValue: z.array(z.string()).max(1000).optional(),
+  }),
+  // Lesson 44b: the form's Format dropdown shows "Files" (measured; the other formats weren't captured: ours, only one)
+  multipleAttachments: z.object({ format: z.enum(['files']).default('files') }),
   aiText: z.object({}),
   // precision 1 = airtable.com's default for a new number field (measured "1 (1.0)"); the rest: lesson 41
   number: z.object({
@@ -152,15 +167,41 @@ export const fieldOptionsSchemas = {
   phoneNumber: z.object({}),
   url: z.object({}),
   email: z.object({}),
+  // Lesson 44b: the date settings without a default (measured form: Date format, Include time, Time format, "Use the
+  // same time zone for all collaborators", Time zone "GMT/UTC", Display time zone). includeTime starts on (ours:
+  // the capture only edited an existing field). timeZone = an IANA name like "Asia/Ho_Chi_Minh"; used only when
+  // sameTimeZone is on (everyone then sees that zone's clock), otherwise each viewer's own zone.
+  createdTime: z.object({
+    dateFormat: z.enum(DATE_FORMATS).default('local'),
+    includeTime: z.boolean().default(true),
+    timeFormat: z.enum(TIME_FORMATS).default('12hour'),
+    sameTimeZone: z.boolean().default(false),
+    timeZone: z.string().max(100).default('UTC'),
+    showTimeZone: z.boolean().default(false),
+  }),
 } satisfies Record<FieldType, z.ZodTypeAny>; // satisfies = "every type must have an entry" (a missing one won't compile)
 
 // 2. CELL VALUE per type (an empty cell is simply missing / null, so null isn't listed here).
 // The length limits are ours (airtable.com's are not visible).
-const Attachment = z.object({ id: z.string(), url: z.string().url(), filename: z.string() });
+// Lesson 44b: url = where the API serves the file ("/api/attachments/<table>/<id>/<name>", a path on our own site,
+// so not z.string().url(), which wants https://...); size in bytes and the MIME type come from the upload.
+export const Attachment = z.object({
+  id: z.string(),
+  url: z.string().max(2_000),
+  filename: z.string().max(255),
+  size: z.number().int().min(0).optional(),
+  type: z.string().max(255).optional(),
+});
+export type Attachment = z.infer<typeof Attachment>;
+export const ATTACHMENT_MAX_BYTES = 50 * 1024 * 1024; // ours (the web proxy lets 60 MB through)
+// Lesson 44b: the "Default option" value meaning "whoever adds the record" (airtable.com's "Current user" token)
+export const CURRENT_USER = 'currentUser';
 export const cellValueSchemas = {
   singleLineText: z.string().max(10_000),
   multilineText: z.string().max(100_000),
-  singleCollaborator: z.string(), // a user id
+  // a user id; Lesson 44b: a list of user ids when the field allows multiple users (either is kept, so turning the
+  // switch on or off later keeps the people: the cell shows what it can)
+  singleCollaborator: z.union([z.string(), z.array(z.string()).min(1).max(100)]),
   singleSelect: z.string(), // a choice id (cellSchema() below also checks that the choice exists)
   multipleAttachments: z.array(Attachment),
   aiText: z.string(), // written by the AI, never typed by the user
@@ -176,6 +217,8 @@ export const cellValueSchemas = {
   phoneNumber: z.string().max(1_000),
   url: z.string().max(10_000),
   email: z.string().max(1_000),
+  multipleSelects: z.array(z.string()).min(1).max(1000), // choice ids, in the order they were added (lesson 44b)
+  createdTime: z.never(), // computed: nothing may be stored (cleanCells drops leftovers, updateCell answers 400)
 } satisfies Record<FieldType, z.ZodTypeAny>;
 export type CellValue<T extends FieldType> = z.infer<(typeof cellValueSchemas)[T]>;
 
@@ -205,6 +248,8 @@ export const FieldSummary = z.discriminatedUnion('type', [
   fieldOf('phoneNumber'),
   fieldOf('url'),
   fieldOf('email'),
+  fieldOf('createdTime'),
+  fieldOf('multipleSelects'),
 ]);
 
 export type FieldSummary = z.infer<typeof FieldSummary>;
@@ -216,6 +261,14 @@ export function cellSchema(field: FieldSummary): z.ZodTypeAny {
     const ids = field.options.choices.map((choice) => choice.id);
     return cellValueSchemas.singleSelect.refine((id) => ids.includes(id), 'Not one of the choices');
   }
+  // Lesson 44b: every id one of the choices, each once
+  if (field.type === 'multipleSelects') {
+    const ids = field.options.choices.map((choice) => choice.id);
+    return cellValueSchemas.multipleSelects.refine(
+      (list) => list.every((id) => ids.includes(id)) && new Set(list).size === list.length,
+      'Not one of the choices',
+    );
+  }
   return cellValueSchemas[field.type];
 }
 
@@ -223,7 +276,8 @@ export function cellSchema(field: FieldSummary): z.ZodTypeAny {
 // Python comparison: {f.id: f.options.default_value for f in fields if f.options.default_value is not None}
 // Lesson 43: today = the day in the USER's time zone (the browser sends it, the server can't know it); a date field
 // with "Default to Current date" gets that day, or this moment if it includes time.
-export function defaultCells(fields: FieldSummary[], today?: string): Record<string, unknown> {
+// Lesson 44b: userId = who adds the record (the "Current user" default).
+export function defaultCells(fields: FieldSummary[], today?: string, userId?: string): Record<string, unknown> {
   const now = new Date();
   const cells: Record<string, unknown> = {};
   for (const field of fields) {
@@ -235,6 +289,14 @@ export function defaultCells(fields: FieldSummary[], today?: string): Record<str
     if (field.type === 'singleSelect') {
       const id = field.options.defaultValue;
       if (id && field.options.choices.some((c) => c.id === id)) cells[field.id] = id;
+    }
+    if (field.type === 'multipleSelects' && field.options.defaultValue) {
+      const kept = field.options.defaultValue.filter((id) => field.options.choices.some((c) => c.id === id));
+      if (kept.length) cells[field.id] = kept;
+    }
+    if (field.type === 'singleCollaborator' && field.options.defaultValue) {
+      const id = field.options.defaultValue === CURRENT_USER ? userId : field.options.defaultValue;
+      if (id) cells[field.id] = field.options.allowMultiple ? [id] : id;
     }
     if (field.type === 'date' && field.options.defaultToday) {
       cells[field.id] = field.options.includeTime ? now.toISOString() : today ?? now.toISOString().slice(0, 10);
