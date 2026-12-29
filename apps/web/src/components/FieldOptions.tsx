@@ -10,6 +10,7 @@ import {
 } from '@airtable/contract';
 import { AppIcon } from './AppIcon';
 import { CheckboxOptions, SelectOptions } from './ChoiceFieldOptions';
+import { DateFieldOptions } from './DateFieldOptions';
 import { OptionSelect, type SelectOption } from './OptionSelect';
 
 type NumberOptions = ReturnType<(typeof fieldOptionsSchemas)['number']['parse']>;
@@ -143,6 +144,7 @@ export function FieldOptions({
   // Lesson 42
   if (type === 'checkbox') return <CheckboxOptions options={options} onChange={onChange} />;
   if (type === 'singleSelect') return <SelectOptions options={options} onChange={onChange} />;
+  if (type === 'date') return <DateFieldOptions options={options} onChange={onChange} />; // lesson 43
 
   if (type !== 'number') return null;
 

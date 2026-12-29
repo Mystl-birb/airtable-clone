@@ -1,6 +1,7 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { RecordPage, RecordRow, TableDetail } from '@airtable/contract';
 import { browserApi } from './api';
+import { todayIso } from './dates';
 
 // Lesson 33: a table's records come in pages of PAGE_SIZE rows (100 = ours; the API allows up to 500).
 // The grid asks only for the pages under the visible rows, so a 100k-row table never loads all at once.
@@ -37,7 +38,8 @@ export function useAddRecord(tableId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async () => {
-      const res = await browserApi.tables.addRecord({ params: { id: tableId }, body: {} });
+      // Lesson 43: today = the user's own date, for date fields that start on the current date
+      const res = await browserApi.tables.addRecord({ params: { id: tableId }, body: { today: todayIso() } });
       if (res.status !== 201) throw new Error('Could not add the record.');
       return res.body;
     },
