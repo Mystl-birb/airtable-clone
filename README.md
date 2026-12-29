@@ -74,7 +74,7 @@ Every colour, size and hover state is measured from airtable.com with Playwright
 - [x] 43. Date field
 - [x] 44. Edit / delete a field
 - [x] 45. Hide fields
-- [ ] 46. Sort
+- [x] 46. Sort
 - [ ] 47. Filter
 - [ ] 48. Group
 - [ ] 49. Search in view (`pg_trgm` + full-text search)

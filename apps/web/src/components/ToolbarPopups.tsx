@@ -360,13 +360,16 @@ export function GroupPopover({ fields, ...common }: Common & { fields: FieldSumm
   );
 }
 
-// ---- Sort (lesson 46, measured: scratchpad base26/). Two faces:
-// - no sort yet: lesson 31's list (320 wide, "Find a field" focused). Clicking a field (or Enter = the first match,
-//   ours) sorts by it A → Z, and the popup turns into the editor;
-// - the editor (452 wide): a row per sort (field box, direction box, ×), "Add another sort", and the grey footer
-//   with "Automatically sort records" (on; turning it off is lesson 46b, so it does nothing yet).
-// Every change is saved at once (onChange = useApplySorts), so the grid re-sorts while the popup stays open.
-type SortProps = Common & { fields: FieldSummary[]; sorts: SortSpec[]; onChange: (sorts: SortSpec[]) => void };
+
+// Lesson 46b: + the "Automatically sort records" switch and, while it's off, Cancel / Sort (sort once)
+type SortProps = Common & {
+  fields: FieldSummary[];
+  sorts: SortSpec[];
+  autoSort: boolean;
+  onChange: (sorts: SortSpec[]) => void;
+  onAutoSort: (on: boolean) => void;
+  onSortOnce: () => void;
+};
 
 export function SortPopover(props: SortProps) {
   return props.sorts.length === 0 ? <SortFieldList {...props} /> : <SortEditor {...props} />;
@@ -407,7 +410,24 @@ function SortFieldList({ fields, onChange, at, anchorRef, onClose }: SortProps) 
 // index null = the picker of "Add another sort"
 type Picker = { index: number | null; top: number; left: number; width: number };
 
-function SortEditor({ fields, sorts, onChange, at, anchorRef, onClose }: SortProps) {
+function SortEditor({ fields, sorts, autoSort, onChange, onAutoSort, onSortOnce, at, anchorRef, onClose }: SortProps) {
+  // Lesson 46b: a row is dragged by its handle (2+ sorts). drag.order = the list while dragging; saved once, on drop.
+  // Native drag like the Hide fields list (airtable.com: the other rows slide aside; ours: they jump).
+  const [drag, setDrag] = useState<{ id: string; order: SortSpec[] } | null>(null);
+  const shown = drag?.order ?? sorts;
+  function dragOver(e: React.DragEvent, over: SortSpec) {
+    if (!drag) return;
+    e.preventDefault(); // "a drop is allowed here"
+    if (drag.id === over.fieldId) return;
+    const moved = drag.order.find((s) => s.fieldId === drag.id)!;
+    const next = drag.order.filter((s) => s.fieldId !== drag.id);
+    next.splice(drag.order.findIndex((s) => s.fieldId === over.fieldId), 0, moved); // takes the hovered row's place
+    setDrag({ id: drag.id, order: next });
+  }
+  function dragEnd() {
+    if (drag && drag.order.map((s) => s.fieldId).join() !== sorts.map((s) => s.fieldId).join()) onChange(drag.order);
+    setDrag(null);
+  }
   const [picker, setPicker] = useState<Picker | null>(null);
   const [dirMenu, setDirMenu] = useState<{ index: number; top: number; left: number } | null>(null);
   const byId = new Map(fields.map((f) => [f.id, f]));
@@ -446,18 +466,29 @@ function SortEditor({ fields, sorts, onChange, at, anchorRef, onClose }: SortPro
   const menuSort = dirMenu ? sorts[dirMenu.index] : undefined;
 
   return (
-    <Popover at={at} anchorRef={anchorRef} onClose={onClose} className="sort-edit" label="Sort by">
+    <Popover
+      at={at}
+      anchorRef={anchorRef}
+      onClose={onClose}
+      className={`sort-edit${sorts.length > 1 ? ' is-multi' : ''}`}
+      label="Sort by"
+    >
       <div onPointerDown={closeInner}>
         <div className="sort-edit__body">
           <PopTitle text="Sort by" help="Learn more about sorting" />
           <hr className="view-pop__line" />
           <ul className="sort-edit__list">
-            {sorts.map((s, i) => {
+            {shown.map((s, i) => {
               const field = byId.get(s.fieldId);
               if (!field) return null;
               const [up, down] = sortLabels(field.type);
               return (
-                <li key={s.fieldId} className="sort-edit__row">
+                <li
+                  key={s.fieldId}
+                  className={`sort-edit__row${drag?.id === s.fieldId ? ' is-dragging' : ''}`}
+                  onDragOver={(e) => dragOver(e, s)}
+                  onDrop={(e) => e.preventDefault()}
+                >
                   <button
                     type="button"
                     role="combobox"
@@ -489,6 +520,26 @@ function SortEditor({ fields, sorts, onChange, at, anchorRef, onClose }: SortPro
                   >
                     <AppIcon name="X" size={16} />
                   </button>
+                  {sorts.length > 1 && (
+                    <span
+                      className="sort-edit__drag"
+                      aria-hidden="true"
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.effectAllowed = 'move';
+                        // the drag picture = the whole row, held where the mouse grabbed it
+                        const row = e.currentTarget.closest('li')!;
+                        const r = row.getBoundingClientRect();
+                        e.dataTransfer.setDragImage(row, e.clientX - r.left, e.clientY - r.top);
+                        setPicker(null);
+                        setDirMenu(null);
+                        setDrag({ id: s.fieldId, order: sorts });
+                      }}
+                      onDragEnd={dragEnd}
+                    >
+                      <AppIcon name="DotsSixVertical" size={16} />
+                    </span>
+                  )}
                 </li>
               );
             })}
@@ -507,13 +558,29 @@ function SortEditor({ fields, sorts, onChange, at, anchorRef, onClose }: SortPro
           )}
         </div>
         <div className="sort-edit__foot">
-          {/* lesson 46b turns this off (Cancel / Sort once); for now it stays on */}
-          <button type="button" role="switch" aria-checked="true" className="sort-edit__auto">
+          {/* Lesson 46b: off = rows keep their order; "Sort" orders them once, "Cancel" only closes (measured) */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={autoSort}
+            className="sort-edit__auto"
+            onClick={() => onAutoSort(!autoSort)}
+          >
             <span className="dup-switch__track">
               <span className="dup-switch__knob" />
             </span>
             Automatically sort records
           </button>
+          {!autoSort && (
+            <div className="sort-edit__actions">
+              <button type="button" className="sort-edit__cancel" onClick={onClose}>
+                Cancel
+              </button>
+              <button type="button" className="sort-edit__once" onClick={onSortOnce}>
+                Sort
+              </button>
+            </div>
+          )}
         </div>
         {picker && (
           <SortFieldPicker

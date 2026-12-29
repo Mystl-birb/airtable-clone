@@ -12848,6 +12848,82 @@ button.grid__check {
   transform: translateX(7.2px);
 }
 
+/* ---- Lesson 46b (measured, scratchpad base28/): drag handles + "Automatically sort records" off ---- */
+/* 2+ sorts: every row gets a drag handle after its x and the popup grows to 480 (still right-aligned) */
+.sort-edit.is-multi {
+  width: 480px;
+}
+/* DotsSixVertical in a 28x28 box, radius 3, at .5, cursor grab; 1 while hovered */
+.sort-edit__drag {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 3px;
+  opacity: 0.5;
+  cursor: grab;
+}
+.sort-edit__drag:hover {
+  opacity: 1;
+}
+.sort-edit__drag:active {
+  cursor: grabbing; /* ours */
+}
+/* The row being dragged: .5 (measured). airtable.com slides the other rows (transform .2s); ours: they jump */
+.sort-edit__row.is-dragging {
+  opacity: 0.5;
+}
+/* Switch off: the footer gets Cancel + Sort on the right (box margin 8). Cancel: padding 4, radius 3, .75, 4 before
+   Sort. Sort: 28 tall, padding 0 8, radius 6, blue, white 13px/22 500, the small button shadow */
+.sort-edit__foot {
+  justify-content: space-between;
+}
+.sort-edit__actions {
+  display: flex;
+  align-items: center;
+  margin: 8px;
+}
+.sort-edit__cancel {
+  margin-right: 4px;
+  padding: 4px;
+  border-radius: 3px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--app-text);
+  opacity: 0.75;
+}
+.sort-edit__cancel:hover {
+  opacity: 1; /* ours (link-unquiet) */
+}
+.sort-edit__once {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background-color: rgb(22, 110, 225);
+  box-shadow:
+    rgba(0, 0, 0, 0.32) 0 0 1px 0,
+    rgba(0, 0, 0, 0.08) 0 0 2px 0,
+    rgba(0, 0, 0, 0.08) 0 1px 3px 0;
+  font-size: 13px;
+  line-height: 22px;
+  font-weight: 500;
+  color: #fff;
+}
+.sort-edit__cancel:focus,
+.sort-edit__once:focus {
+  outline: none;
+}
+.sort-edit__cancel:focus-visible,
+.sort-edit__once:focus-visible {
+  outline: 2px solid var(--app-blue);
+  outline-offset: 2px;
+}
+
 /* The field picker ("Find a field"), over a row's field box (225 wide) or "Add another sort" (428 wide), 30 under
    the box's top: white, radius 3, a 2px grey ring; input 32 tall padding 8; a line 0 8 8; list max 220; options
    padding 8 with a see-through 1px border, icon 16 + 4 */
