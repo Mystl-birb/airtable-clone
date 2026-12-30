@@ -68,11 +68,13 @@ function placeFor(tool: Tool, r: DOMRect): At {
 export function ViewToolbar({
   tableId,
   viewId,
+  hasOtherViews = false,
   rowHeight,
   onRowHeight,
 }: {
   tableId?: string;
   viewId?: string;
+  hasOtherViews?: boolean; // the Filter popup's "Copy from another view" shows only then (decorative)
   rowHeight: RowHeight;
   onRowHeight: (value: RowHeight) => void;
 }) {
@@ -197,6 +199,7 @@ export function ViewToolbar({
           tableId={tableId}
           fields={ordered}
           filters={filters}
+          canCopy={hasOtherViews}
           onChange={(next) => applyFilters.mutate(next)}
         />
       )}

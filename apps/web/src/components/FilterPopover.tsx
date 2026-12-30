@@ -148,9 +148,11 @@ export function FilterPopover({
   fields,
   filters,
   onChange,
+  canCopy = false,
   ...common
 }: Common & {
   tableId: string;
+  canCopy?: boolean; // the table has another view: "Copy from another view" shows (decorative)
   fields: FieldSummary[]; // the view's order, primary first
   filters: ViewFilters;
   onChange: (next: ViewFilters) => void;
@@ -359,7 +361,7 @@ export function FilterPopover({
   return (
     <Popover
       {...common}
-      className={`filter-pop${has ? ' has-conditions' : ''}`}
+      className={`filter-pop${has ? ' has-conditions' : ''}${canCopy ? ' has-copy' : ''}`}
       label="Filter"
       focus=".filter-pop__add"
     >
@@ -409,6 +411,15 @@ export function FilterPopover({
         <button type="button" className="view-pop__help" aria-label="Learn more about advanced filtering">
           <AppIcon name="Question" size={16} />
         </button>
+        {/* airtable.com (user's screenshot, 2026-12-30): only when the table has another view. Ours: decorative */}
+        {canCopy && (
+          <>
+            <span className="filter-pop__gap" aria-hidden="true" />
+            <button type="button" className="filter-pop__copy">
+              Copy from another view
+            </button>
+          </>
+        )}
       </div>
       {renderDrop()}
     </Popover>

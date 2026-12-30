@@ -50,7 +50,11 @@ export function useAddRecord(tableId: string, query: RecordQuery = NO_QUERY) {
   return useMutation({
     mutationFn: async () => {
       // Lesson 43: today = the user's own date, for date fields that start on the current date
-      const res = await browserApi.tables.addRecord({ params: { id: tableId }, body: { today: todayIso() } });
+      // Lesson 47c: the view's sort + filter, so the answer says where the row is in THIS view (or that it's hidden)
+      const res = await browserApi.tables.addRecord({
+        params: { id: tableId },
+        body: { today: todayIso(), sort: query.sort || undefined, filter: query.filter || undefined },
+      });
       if (res.status !== 201) throw new Error('Could not add the record.');
       return res.body;
     },
@@ -86,9 +90,11 @@ export function useAddRecord(tableId: string, query: RecordQuery = NO_QUERY) {
 // old one, but cancelling it could leave that page stuck as "loading" for rows on screen. Edits come one at a time
 // and pages load in a few ms, so the window is tiny; a reload of that page shows the saved value anyway.
 // Python comparison: try: cache[k] = new; api.save() / except: cache[k] = old.
-type CellChange = { recordId: string; fieldId: string; value: unknown };
+// Lesson 47c: locate = also ask for the record's place in the view (a "Row filtered" row that may match again).
+// The answer: { record, visible (still matches the view's filter), index (its row number, only when located) }.
+export type CellChange = { recordId: string; fieldId: string; value: unknown; locate?: boolean };
 
-function setCell(record: RecordRow, fieldId: string, value: unknown): RecordRow {
+export function setCell(record: RecordRow, fieldId: string, value: unknown): RecordRow {
   const cells = { ...record.cells };
   if (value === null) delete cells[fieldId]; // null = empty: the key is removed, like the API does
   else cells[fieldId] = value;
@@ -107,8 +113,11 @@ export function useUpdateCell(tableId: string, query: RecordQuery = NO_QUERY) {
     );
 
   return useMutation({
-    mutationFn: async ({ recordId, fieldId, value }: CellChange) => {
-      const res = await browserApi.tables.updateCell({ params: { id: recordId }, body: { fieldId, value } });
+    mutationFn: async ({ recordId, fieldId, value, locate }: CellChange) => {
+      const res = await browserApi.tables.updateCell({
+        params: { id: recordId },
+        body: { fieldId, value, sort: query.sort || undefined, filter: query.filter || undefined, locate },
+      });
       if (res.status !== 200) throw new Error('Could not save the cell.');
       return res.body;
     },
@@ -124,7 +133,7 @@ export function useUpdateCell(tableId: string, query: RecordQuery = NO_QUERY) {
     onError: (_error, { recordId, fieldId }, context) => {
       if (context) patch(recordId, (r) => setCell(r, fieldId, context.previous));
     },
-    onSuccess: (record) => {
+    onSuccess: ({ record }) => {
       patch(record.id, () => record);
       if (narrowed(query)) void queryClient.invalidateQueries({ queryKey: recordsKey });
     },

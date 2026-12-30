@@ -8201,6 +8201,31 @@ a.breadcrumb__link:focus {
 .filter-pop__foot .view-pop__help {
   margin-left: 8px;
 }
+/* Lesson 47b fix (user's 1.5x screenshot of airtable.com, 2026-12-30): with another view in the table the foot ends
+   with "Copy from another view" (141 wide, 82.7 right of the ?, 16 from the edge) and the popup grows to fit it
+   (533 empty). Omni's dots are coloured there (pixels rgb(188,79,34)); ours were black. */
+.filter-pop.has-copy {
+  width: max-content;
+  min-width: 327.5px;
+}
+.filter-pop__gap {
+  flex: 1 0 auto;
+  min-width: 82.7px;
+}
+.filter-pop__copy {
+  flex: none;
+  font-weight: 500;
+  color: rgb(69, 113, 216); /* pixels */
+}
+.filter-pop__copy:hover {
+  text-decoration: underline; /* ours: hover not captured */
+}
+.filter-pop__copy:focus-visible {
+  outline: 2px solid var(--app-blue);
+}
+.filter-pop__omni-icon {
+  color: rgb(188, 79, 34); /* pixels */
+}
 
 /* Group (280) and Sort (320): padding 12 */
 .group-pop {
@@ -13170,6 +13195,53 @@ button.grid__check {
   color: rgb(29, 31, 37);
   opacity: 0.5;
   pointer-events: none;
+}
+
+/* ---- Lesson 47c "Row filtered" (measured, scratchpad base30 / base31) ----
+   The row that no longer matches the filter: absolute, over the other rows (airtable.com z 100000; ours 4, under
+   the sticky header's 5), ring rgb(213,68,1) 0 0 0 2px, its row number hidden and the expand button shown.
+   The tag: right under the row (top 32 = the row height), left -1, padding 4 8, radius 0 0 3 3, bg rgb(213,68,1),
+   13px/16.25 400 white, FunnelSimple 16 (mr 4) + "Row filtered" + Question 16 (ml 8) = 128.5 x 24.3.
+   Ours: the strip under the row (height 0) lets the tag stick to the left while the columns scroll. */
+.grid__popped {
+  position: absolute;
+  left: 0;
+  z-index: 4;
+  width: max-content;
+  min-width: 100%;
+}
+.grid__popped > .grid__row {
+  box-shadow: rgb(213, 68, 1) 0 0 0 2px;
+}
+.grid__row.is-popped .grid__num-text {
+  visibility: hidden;
+}
+.grid__row.is-popped .grid__expand {
+  opacity: 1;
+}
+.grid__popped-strip {
+  height: 0;
+}
+.grid__popped-tag {
+  position: sticky;
+  left: -1px;
+  display: inline-flex;
+  align-items: center;
+  margin-left: -1px;
+  padding: 4px 8px;
+  border-radius: 0 0 3px 3px;
+  background-color: rgb(213, 68, 1);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 16.25px;
+  color: rgb(255, 255, 255);
+  white-space: nowrap;
+}
+.grid__popped-tag .app-icon:first-child {
+  margin-right: 4px;
+}
+.grid__popped-tag .app-icon:last-child {
+  margin-left: 8px;
 }
 
 /* The editor (once a sort exists): 452 wide, no padding of its own; the body has 12, the grey footer none */
