@@ -28,6 +28,7 @@ import { AppIcon } from './AppIcon';
 import { CellEditor, TEXT_EDITABLE, cellText, fitsTyping, type EditorExit } from './CellEditor';
 import { AttachmentThumbs, FindTextContext, GridCell } from './GridCell';
 import { RecordMenu } from './RecordMenu';
+import { ExpandedRecord } from './ExpandedRecord';
 import { SelectCellEditor } from './SelectCellEditor';
 import { MultiSelectCell } from './MultiSelectCellEditor';
 import { DateCellEditor } from './DateCellEditor';
@@ -55,6 +56,7 @@ import {
   setCell,
   useAddChoice,
   useAddRecord,
+  type AddRecordInput,
   useCollaborators,
   useDeleteRecords,
   useDeleteRows,
@@ -217,6 +219,8 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   // selection: set when it was opened inside a selection of several records (their count and row ranges)
   const [menu, setMenu] = useState<{
     recordId: string;
+    index: number; // lesson 50: the row and its record, for "Expand record"
+    record: RecordRow;
     left: number;
     top: number;
     selection: { count: number; ranges: RowRange[] } | null;
@@ -224,11 +228,10 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   const menuAnchor = useRef<HTMLElement | null>(null);
   const deleteRecords = useDeleteRecords(tableId);
   const deleteRows = useDeleteRows(tableId, recordQuery);
-  // Lesson 39. rangeEnd: the far corner of a range of cells (the selected cell is the other corner), null = none.
-  // checked: the ticked rows; checkAnchor: the last row ticked by a click, where a Shift+click range starts.
-  // dragging: the mouse button went down on a cell and is still down (moving over cells grows a range).
-  // onSameClick: the mousedown was on an already selected checkbox cell (the click that follows ticks it) or select
-  // cell (lesson 42: the click opens its list).
+  // Lesson 50: the expanded record window (null = closed): the row's place in the view, and its record when it was
+  // opened from a drawn row (then it shows at once; the arrows open rows by place, with skeletons until loaded)
+  const [expanded, setExpanded] = useState<{ index: number; record?: RecordRow } | null>(null);
+  
   const [rangeEnd, setRangeEnd] = useState<CellPos | null>(null);
   const [checked, setChecked] = useState<Checked>(NONE_CHECKED);
   const checkAnchor = useRef<number | null>(null);
@@ -288,9 +291,17 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   // becomes the "Row filtered" row at the end (index = total: under the last row). Shared by add() and Shift+Enter.
   // query: the view when the click happened. If the filter changed before the answer came, nothing is selected.
   // Lesson 48: cells = a group's values (its "+" row): the new row starts in that group
-  function addRow(fieldId: string | null, cells?: Record<string, unknown>) {
+  // Record menu: near = Insert record above / below, Duplicate record. Ours (not captured): the new row is selected
+  // on its primary cell; a blank inserted row opens its editor like the + row, a copy doesn't.
+  // after = told the new row's place once it is selected (null = the filter hides it): the record window uses it
+  function addRow(
+    fieldId: string | null,
+    cells?: Record<string, unknown>,
+    near?: AddRecordInput['near'],
+    after?: (index: number | null) => void,
+  ) {
     const query = recordQuery;
-    addRecord.mutate(cells, {
+    addRecord.mutate({ cells, near }, {
       onSuccess: ({ record, total, index }) => {
         if (live.current.query !== query) return;
         const field = fieldId ? fieldsById.get(fieldId) : undefined;
@@ -302,7 +313,8 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
           moveTo({ index, fieldId });
           setScrollTarget({ index });
         }
-        if (field && opensEditor(field)) setEditing({ startText: '' });
+        if (field && opensEditor(field) && !near?.duplicate) setEditing({ startText: '' });
+        after?.(index);
       },
     });
   }
@@ -870,7 +882,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     if ((e.target as HTMLElement).closest(EDITOR_PARTS)) return;
     e.preventDefault();
     menuAnchor.current = e.currentTarget;
-    const at = { recordId: record.id, left: e.clientX, top: e.clientY };
+    const at = { recordId: record.id, index, record, left: e.clientX, top: e.clientY };
     if (range && inRange(index, field.id)) {
       const count = range.bottom - range.top + 1;
       setMenu({ ...at, selection: count > 1 ? { count, ranges: [{ from: range.top, to: range.bottom }] } : null });
@@ -884,6 +896,14 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     setChecked(NONE_CHECKED); // ours: like a click on a cell
     moveTo({ index, fieldId: field.id });
     setMenu({ ...at, selection: null });
+  }
+
+  // Lesson 50: open row `index` in the expanded record. An open cell editor saves first; the "Row filtered" row
+  // (index POPPED) opens at the place it had.
+  function expand(index: number, record?: RecordRow) {
+    blurEditor();
+    setMenu(null);
+    setExpanded({ index: index === POPPED ? (popped?.index ?? 0) : index, record });
   }
 
   // The editor was closed by Enter / Tab: the selection moves on from the cell that was edited
@@ -935,9 +955,17 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     }
     // Space opens the expanded record on airtable.com (lesson 50). Until then it only toggles a checkbox, and never
     // scrolls the grid (the browser's own Space)
-    if (e.key === ' ') e.preventDefault();
     const record = cursor.index === POPPED ? popped?.record : recordAt(cursor.index); // lesson 47c
     const field = cursor.fieldId ? fieldsById.get(cursor.fieldId) : undefined;
+    // Lesson 50: Space opens the expanded record (measured, lesson 38), also from the left block; on a checkbox
+    // cell it still ticks (ours). Never the browser's own Space scroll.
+    if (e.key === ' ') {
+      e.preventDefault();
+      if (record && field?.type !== 'checkbox') {
+        expand(cursor.index, record);
+        return;
+      }
+    }
     if (!record || !field) return; // the left block, or a row still loading
     const printable = e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
     // Lesson 42: Backspace / Delete empty the cell (measured on a select cell: airtable.com's clearCells; the
@@ -1063,6 +1091,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
         onClickCell={clickCell}
         onEdit={edit}
         onMenu={openMenu}
+        onExpand={expand}
         onSave={(field, value) => saveCell({ recordId: row.id, fieldId: field.id, value })}
         onAddChoice={(field, name) =>
           addChoice.mutate(
@@ -1340,6 +1369,42 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
         />
       )}
 
+
+      {expanded && (
+        <ExpandedRecord
+          key={expanded.index} // a fresh window per row: its own copy, scroll and focus
+          tableId={tableId}
+          query={recordQuery}
+          index={expanded.index}
+          total={total}
+          start={expanded.record}
+          fields={fields}
+          people={people}
+          onMove={(index) => setExpanded({ index })}
+          onSave={(recordId, fieldId, value) => saveCell({ recordId, fieldId, value })}
+          onDelete={(recordId) => {
+            setExpanded(null);
+            if (cursor?.index === expanded.index) moveTo(null); // the selected row is going
+            deleteRecords.mutate([recordId]);
+          }}
+          // the same request as the record menu's Duplicate; once the copy is in the pages, the window shows it (ours)
+          onDuplicate={(recordId) =>
+            addRow(primaryId ?? null, undefined, { recordId, side: 'below', duplicate: true }, (index) =>
+              setExpanded(index === null ? null : { index }),
+            )
+          }
+          onAttach={(recordId, fieldId) => setAttachTo({ recordId, fieldId })}
+          onInvite={() => setInvite(true)}
+          onClose={() => {
+            setExpanded(null);
+            // the focus goes back to the grid (measured: back on the cell)
+            (scrollRef.current?.querySelector<HTMLElement>('[data-cursor]') ?? scrollRef.current)?.focus({
+              preventScroll: true,
+            });
+          }}
+        />
+      )}
+      
       {invite && (
         <InviteUserDialog
           tableId={tableId}
@@ -1361,6 +1426,17 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
           anchorRef={menuAnchor}
           count={menu.selection?.count}
           onClose={() => setMenu(null)}
+          onExpand={() => expand(menu.index, menu.record)}
+          onInsert={(how) =>
+            addRow(
+              primaryId ?? null,
+              // grouped: a blank row starts with the row's group values, so it stays in that group (ours)
+              how === 'duplicate' || !groups.length
+                ? undefined
+                : Object.fromEntries(groups.map((g) => [g.fieldId, menu.record.cells[g.fieldId] ?? null])),
+              { recordId: menu.recordId, side: how === 'above' ? 'above' : 'below', duplicate: how === 'duplicate' },
+            )
+          }
           onDelete={() => {
             moveTo(null);
             if (!menu.selection) {
@@ -1420,6 +1496,7 @@ function GridRow({
   onClickCell,
   onEdit,
   onMenu,
+  onExpand,
   onSave,
   onAddChoice,
   onCloseEditor,
@@ -1454,6 +1531,7 @@ function GridRow({
   onClickCell: (record: RecordRow, field: FieldSummary) => void;
   onEdit: (index: number, field: FieldSummary, startText: string) => void;
   onMenu: (index: number, record: RecordRow, field: FieldSummary, e: React.MouseEvent<HTMLElement>) => void;
+  onExpand: (index: number, record: RecordRow) => void; // lesson 50: the ↗ button
   onSave: (field: FieldSummary, value: unknown) => void;
   onAddChoice: (field: FieldSummary, name: string) => void;
   onCloseEditor: (exit: EditorExit) => void;
@@ -1502,7 +1580,12 @@ function GridRow({
           </button>
         </span>
         <span className="grid__expand-box">
-          <button type="button" className="grid__expand" aria-label="Expand row">
+          <button
+            type="button"
+            className="grid__expand"
+            aria-label="Expand row"
+            onClick={() => onExpand(index, row.original)}
+          >
             <AppIcon name="ArrowsOutSimple" size={16} />
           </button>
         </span>

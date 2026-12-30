@@ -45,21 +45,31 @@ export function recordPageQuery(tableId: string, page: number, query: RecordQuer
 // - the page the new row falls in gets the record added at its end, if that page is cached and ends right before
 //   the new row. Otherwise (not cached, or out of step after quick clicks) that page is marked stale and loads
 //   again when it's on screen.
+export type AddRecordInput = {
+  cells?: Record<string, unknown>;
+  near?: { recordId: string; side: 'above' | 'below'; duplicate?: boolean };
+};
+
 export function useAddRecord(tableId: string, query: RecordQuery = NO_QUERY) {
   const queryClient = useQueryClient();
   return useMutation({
     // Lesson 48: cells = a group's values (its "+" row), so the new row starts in that group
-    mutationFn: async (cells?: Record<string, unknown>) => {
+    // near = next to a record (record menu: Insert above / below, Duplicate)
+    mutationFn: async ({ cells, near }: AddRecordInput = {}) => {
       // Lesson 43: today = the user's own date, for date fields that start on the current date
       // Lesson 47c: the view's sort + filter, so the answer says where the row is in THIS view (or that it's hidden)
       const res = await browserApi.tables.addRecord({
         params: { id: tableId },
-        body: { today: todayIso(), sort: query.sort || undefined, filter: query.filter || undefined, cells },
+        body: { today: todayIso(), sort: query.sort || undefined, filter: query.filter || undefined, cells, near },
       });
       if (res.status !== 201) throw new Error('Could not add the record.');
       return res.body;
     },
-    onSuccess: ({ record, total }) => {
+    onSuccess: ({ record, total }, input) => {
+      // Next to a record: every row after it moved down one, so the cached pages are all off by one. Reload them and
+      // WAIT (a returned promise is awaited before mutate()'s own onSuccess), so the grid selects the new row only
+      // once the rows on screen are the new ones.
+      if (input?.near) return queryClient.invalidateQueries({ queryKey: ['tables', tableId, 'records'] });
       // Lesson 46/47a: sorted, the new (empty) row's place depends on the sort; filtered, the table's total isn't
       // the view's and the row may not even match: let the server say
       if (narrowed(query)) {

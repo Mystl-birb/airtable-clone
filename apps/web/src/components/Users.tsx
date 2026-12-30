@@ -9,7 +9,7 @@ import { AppIcon } from './AppIcon';
 //   thin white ring) and the name 13px/19.5 after it (4px gap, 8px on the right).
 // - CurrentUserToken: the same pill in blue (bg rgb(241,245,255), line + text rgb(13,82,172)), a white circle with
 //   the User icon 14px instead of a letter. "Current user" = whoever adds the record.
-export function UserAvatar({ user, size }: { user: Pick<Collaborator, 'name'>; size: 20 | 36 }) {
+export function UserAvatar({ user, size }: { user: Pick<Collaborator, 'name'>; size: 20 | 24 | 36 }) {
   return (
     <span className={`user-avatar user-avatar--${size}`} role="img" aria-label={user.name}>
       {user.name.trim().charAt(0).toUpperCase() || '?'}

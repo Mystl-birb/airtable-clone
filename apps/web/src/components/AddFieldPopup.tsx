@@ -343,6 +343,11 @@ export function AddFieldPopup({
               </button>
             </div>
           )}
+          {/* Lesson 44: Save with a new type asks first. Rendered INSIDE the dialog, so usePopup doesn't count
+              clicks on it as "outside" (that would close the whole field dialog). */}
+          {confirming && (
+            <ConvertConfirm onCancel={() => setConfirming(null)} onConfirm={() => save(confirming)} />
+          )}
         </>
       ) : (
         <>

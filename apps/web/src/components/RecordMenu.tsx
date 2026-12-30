@@ -8,8 +8,8 @@ import { usePopup } from '@/lib/usePopup';
 type Item = { icon: IconName; label: string; danger?: boolean }; // danger: the delete item (red label)
 
 // airtable.com's record menu (right-click a cell), its groups between dividers in order (lesson 36 capture).
-// Delete record works; the rest are decorative for now (they only close the menu): Insert above / below and
-// Duplicate need positions in between rows, Expand record is lesson 50, the others are features we don't build.
+// Delete record, Insert record above / below, Duplicate record and Expand record (lesson 50) work; the rest are
+// decorative (they only close the menu): features we don't build.
 const GROUPS: Item[][] = [
   [{ icon: 'Omni', label: 'Ask Omni' }],
   [
@@ -47,12 +47,16 @@ export function RecordMenu({
   count,
   onClose,
   onDelete,
+  onExpand,
+  onInsert,
 }: {
   at: { left: number; top: number }; // the mouse position of the right-click
   anchorRef: RefObject<HTMLElement | null>; // the cell: Esc puts the focus back on it
   count?: number; // lesson 39: how many records are selected (undefined = the one right-clicked record)
   onClose: () => void;
   onDelete: () => void; // the record, or every selected record
+  onExpand?: () => void; // lesson 50: "Expand record"
+  onInsert?: (how: 'above' | 'below' | 'duplicate') => void; // a blank row above / below it, or a copy under it
 }) {
   const groups = count === undefined ? GROUPS : selectionGroups(count);
   const menuRef = useRef<HTMLUListElement>(null);
@@ -95,6 +99,10 @@ export function RecordMenu({
                 onClick={() => {
                   onClose();
                   if (item.danger) onDelete();
+                  else if (item.icon === 'ArrowsOutSimple') onExpand?.(); // lesson 50: Expand record works now
+                  else if (item.icon === 'ArrowUp') onInsert?.('above');
+                  else if (item.icon === 'ArrowDown') onInsert?.('below');
+                  else if (item.icon === 'Copy') onInsert?.('duplicate');
                 }}
               >
                 <AppIcon name={item.icon} size={16} />
