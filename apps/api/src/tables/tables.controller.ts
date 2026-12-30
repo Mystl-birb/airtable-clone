@@ -78,7 +78,7 @@ function checkOptions(type: FieldType, raw: unknown): { data: Prisma.InputJsonOb
 export const TABLE_WITH_VIEWS = {
   id: true,
   name: true,
-  views: { orderBy: { position: 'asc' }, select: { id: true, name: true } },
+  views: { orderBy: { position: 'asc' }, select: { id: true, name: true, type: true } },
 } satisfies Prisma.TableSelect;
 
 @Controller()
@@ -931,6 +931,7 @@ export class TablesController implements OnModuleInit {
             : [
                 {
                   name: 'Grid view',
+                  type: 'grid' as const,
                   position: 0,
                   columnWidths: {},
                   hiddenFields: [],
@@ -978,6 +979,7 @@ export class TablesController implements OnModuleInit {
           data: views.map((v) => ({
             tableId: table.id,
             name: v.name,
+            type: v.type, // lesson 51: a list view stays a list view
             position: v.position,
             columnWidths: copyWidths(v.columnWidths),
             hiddenFields: copyIds(v.hiddenFields),

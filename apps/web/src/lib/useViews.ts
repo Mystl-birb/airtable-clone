@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import type { BaseDetail, ViewSummary } from '@airtable/contract';
+import type { BaseDetail, ViewSummary, ViewType } from '@airtable/contract';
 import { browserApi } from './api';
 
 // The view sidebar's four actions (lesson 30b). The views live in the base page's cache
@@ -29,8 +29,8 @@ function changeViews(
 export function useCreateView(baseId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ tableId, name }: { tableId: string; name: string }) => {
-      const res = await browserApi.views.create({ params: { tableId }, body: { name } });
+    mutationFn: async ({ tableId, name, type }: { tableId: string; name: string; type: ViewType }) => {
+      const res = await browserApi.views.create({ params: { tableId }, body: { name, type } });
       if (res.status !== 201) throw new Error('Could not create the view.');
       return res.body;
     },

@@ -102,12 +102,18 @@ model Table {
 // One saved way of looking at a table (lesson 30b): "Grid view", listed in the view sidebar. Later lessons add
 // what a view remembers (filters, sorts, hidden fields: lesson 31+). type is always "grid" for now; Calendar,
 // Gallery and the others stay decorative. Deleting a view removes the row (no trash for views on airtable.com).
+// Lesson 51: the view types that work. Calendar, Gallery, Kanban... stay decorative in the Create new menu.
+enum ViewType {
+  grid
+  list
+}
+
 model View {
   id        String   @id @default(cuid())
   tableId   String
   table     Table    @relation(fields: [tableId], references: [id], onDelete: Cascade)
   name      String
-  type      String   @default("grid")
+  type      ViewType @default(grid) // lesson 51: grid or list (a Postgres enum)
   position  Int // sidebar order, 0 = first
   createdAt DateTime @default(now())
   // Lesson 37: the grid's column widths in px, by field id ({"fld…": 240}). A field not in it = 180 (the default).
@@ -130,6 +136,9 @@ model View {
   // Lesson 48: the view's group levels, outermost first ([{"fieldId": "fld…", "direction": "asc" | "desc"}, …], at most
   // 3; [] = not grouped). The records API orders by them BEFORE the sorts, so each group's rows come together.
   groups        Json    @default("[]")
+  // Lesson 51: a list view's Prefix field (Customize rows): the id of a checkbox, select or user field drawn in
+  // front of the first field of each row; null = none. A deleted field's id just stops showing.
+  prefixField   String?
 
   @@index([tableId, position])
 }

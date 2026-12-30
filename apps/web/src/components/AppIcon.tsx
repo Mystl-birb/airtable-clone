@@ -46,7 +46,9 @@ export type IconName =
   // attachment cells + the attachment form's "Files" format (lesson 44b)
   | 'Paperclip' | 'CarouselElementFeature' | 'FileText'
   // lesson 19b: the account page's API notice
-  | 'Warning';
+  | 'Warning'
+  // lesson 51: the List toolbar's Set levels
+  | 'LevelsForListFeature';
 
 export function AppIcon({ name, size = 20, className = '' }: { name: IconName; size?: number; className?: string }) {
   return (

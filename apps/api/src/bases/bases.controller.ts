@@ -281,7 +281,7 @@ export class BasesController {
             where: { deletedAt: null },
             orderBy: { position: 'asc' },
             // lesson 30b: each tab's views, for the view sidebar
-            select: { id: true, name: true, views: { orderBy: { position: 'asc' }, select: { id: true, name: true } } },
+            select: { id: true, name: true, views: { orderBy: { position: 'asc' }, select: { id: true, name: true, type: true } } },
           },
         },
       });

@@ -11,7 +11,9 @@ import type { RowHeight } from './ToolbarPopups';
 import { AppIcon } from './AppIcon';
 import { ViewMenu } from './ViewMenu';
 import { ViewNameInput } from './ViewNameInput';
-import { ViewSidebar } from './ViewSidebar';
+import { VIEW_ICON, ViewSidebar } from './ViewSidebar';
+import { ListView } from './ListView';
+import type { ViewType } from '@airtable/contract';
 import { ViewToolbar } from './ViewToolbar';
 
 // How long the sidebar stays after the mouse leaves it while it only "peeks" (airtable.com: it started closing
@@ -95,9 +97,9 @@ export function ViewArea({ children }: { children: React.ReactNode }) {
   function open(id: string) {
     if (tableId && id !== viewId) show(tableId, id); // views swap at once too
   }
-  async function create(name: string) {
+  async function create(name: string, type: ViewType) {
     if (!tableId) return;
-    const created = await createView.mutateAsync({ tableId, name }); // throws if it failed: the dialog stays
+    const created = await createView.mutateAsync({ tableId, name, type }); // throws if it failed: the dialog stays
     open(created.id);
   }
   function saveName(id: string, name: string | null) {
@@ -152,13 +154,19 @@ export function ViewArea({ children }: { children: React.ReactNode }) {
               disabled={!view}
               onClick={toggleMenu}
             >
-              <AppIcon name="GridFeature" size={16} className="view-icon--grid" />
+              <AppIcon name={VIEW_ICON[view?.type ?? 'grid'].icon} size={16} className={VIEW_ICON[view?.type ?? 'grid'].tone} />
               <span className="view-head__label">{view?.name}</span>
               <AppIcon name="ChevronDown" size={16} />
             </button>
           )}
         </div>
-<ViewToolbar tableId={tableId} viewId={viewId} rowHeight={rowHeight} onRowHeight={setRowHeight} />
+        <ViewToolbar
+          tableId={tableId}
+          viewId={viewId}
+          viewType={view?.type ?? 'grid'}
+          rowHeight={rowHeight}
+          onRowHeight={setRowHeight}
+        />
       </div>
       <div className="view-body">
         {/* inert while closed: its buttons and the search box can't be reached with Tab */}
@@ -189,7 +197,9 @@ export function ViewArea({ children }: { children: React.ReactNode }) {
             {/* Lesson 46d: the grid lives here, not in the page. It follows the clicked table at once, and when
                 the server's page arrives, the ids (= key) are the same, so it isn't drawn a second time.
                 Only for a view the base really has: TableGate fixes a wrong URL first. */}
-            {view && tableId && <Grid key={view.id} tableId={tableId} viewId={view.id} />}
+            {/* Lesson 51: a list view draws the List instead of the grid (same records, sort, filter and groups) */}
+            {view && tableId && view.type === 'list' && <ListView key={view.id} tableId={tableId} viewId={view.id} />}
+            {view && tableId && view.type !== 'list' && <Grid key={view.id} tableId={tableId} viewId={view.id} />}
           </RowHeightContext>
         </div>
       </div>

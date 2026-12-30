@@ -14951,3 +14951,540 @@ textarea.record-field__input {
 .acct-delete svg {
   margin-right: 8px;
 }
+
+/* ==== Lesson 51: the List view (measured on airtable.com, scratchpad base35/ + base36/) ==== */
+/* The frame: white, under the toolbar like the grid; one scroll box (padding 0 8) with the lines inside */
+.list-wrap {
+  position: absolute;
+  inset: 0;
+  background-color: rgb(255, 255, 255);
+  color: rgb(29, 31, 37);
+  font-size: 13px;
+  line-height: 18px;
+}
+.list-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: 0 8px;
+}
+.list-inner {
+  position: relative;
+}
+.list-loading {
+  padding-top: 16px;
+}
+.list-line {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+/* the thin line down the left of a group's rows: 8 in, 48.7 wide, its right border is the line */
+.list-branch {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 8px;
+  z-index: 1;
+  border-right: 0.667px solid rgba(0, 0, 0, 0.1);
+  pointer-events: none;
+}
+
+/* The header line: field names 11px/18 grey, 24 tall, 4 under them, then the line (from where the columns start) */
+.list-cols {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  box-sizing: border-box;
+  height: 28.7px;
+  padding: 0 0 4.7px calc(var(--left) - 2px); /* columns start where the row columns do; text 2 in */
+}
+.list-cols::after {
+  content: '';
+  position: absolute;
+  left: var(--left);
+  right: 0;
+  bottom: 0;
+  border-bottom: 0.667px solid rgba(0, 0, 0, 0.1);
+}
+.list-cols__cell {
+  position: relative;
+  display: flex;
+  flex: none;
+  box-sizing: border-box;
+  height: 24px;
+  padding: 0 8px;
+}
+.list-cols__cell:first-child {
+  padding-left: 2px;
+}
+.list-cols__cell + .list-cols__cell {
+  padding-left: 14px; /* ours: lines the name up with the row text (ml 6 + p 8) */
+}
+.list-cols__name {
+  overflow: hidden;
+  min-width: 0;
+  color: rgb(97, 102, 112);
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* the resize handle on each column's right edge (16 wide, 8 past it): a grey 3x21 bar while the header line is
+   hovered, blue while the handle itself is */
+.list-cols__resize {
+  position: absolute;
+  top: -1px;
+  right: -8px;
+  z-index: 3;
+  box-sizing: border-box;
+  width: 16px;
+  height: 24px;
+  padding-top: 3px;
+  cursor: ew-resize;
+}
+.list-cols__bar {
+  display: block;
+  width: 3px;
+  height: 21px;
+  margin-left: 3px;
+  border-radius: 2px;
+  background-color: rgb(145, 149, 156);
+  opacity: 0;
+}
+.list-cols:hover .list-cols__bar {
+  opacity: 1;
+}
+.list-cols__resize:hover .list-cols__bar {
+  background-color: rgb(22, 110, 225);
+}
+body.is-col-resizing,
+body.is-col-resizing * {
+  cursor: ew-resize !important;
+  user-select: none;
+}
+
+/* A row: 38 tall, padding 0 8, radius 3; its line under it (0.667, from where the columns start). Hover: grey
+   rgb(242,244,248), the line hidden, the checkbox, the cells as boxes, "Open >" */
+.list-row {
+  position: relative;
+  display: flex;
+  box-sizing: border-box;
+  height: 38px;
+  padding: 0 8px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.list-row::after {
+  content: '';
+  position: absolute;
+  left: var(--left);
+  right: 0;
+  bottom: -0.7px;
+  border-bottom: 0.667px solid rgba(0, 0, 0, 0.1);
+}
+.list-row:hover,
+.list-row.is-editing {
+  background-color: rgb(242, 244, 248);
+}
+.list-row:hover::after,
+.list-row.is-editing::after {
+  visibility: hidden;
+}
+.list-row.is-loading {
+  align-items: center;
+  cursor: default;
+}
+.list-row.is-loading::after {
+  left: 76px;
+}
+/* the checkbox block (66): an 18 space, the 24 checkbox column (box 14x14, radius 3, grey inset ring), 24 space */
+.list-row__gutter {
+  display: flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  width: 66px;
+  padding-left: 18px;
+  opacity: 0;
+}
+.list-row:hover .list-row__gutter,
+.list-row.is-ticked .list-row__gutter {
+  opacity: 1;
+}
+.list-row__check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: rgb(145, 149, 156) 0 0 0 1px inset, rgba(0, 0, 0, 0.08) 0 0 2px 0, rgba(0, 0, 0, 0.08) 0 1px 3px 0;
+  color: rgb(255, 255, 255);
+  cursor: pointer;
+}
+.list-row__check[aria-checked='true'] {
+  background-color: rgb(22, 110, 225); /* ours: the grid's ticked look (lesson 39) */
+  box-shadow: none;
+}
+/* the cells: as wide as their column; text 13px/19.5 on one line. The primary one starts 8 in, the others 14 */
+.list-cell {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px 0 14px;
+}
+.list-cell.is-primary {
+  padding: 0 0 0 8px;
+}
+.list-cell__value {
+  overflow: hidden;
+  min-width: 0;
+  line-height: 19.5px;
+}
+.list-cell__value .grid-cell__text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.list-cell__empty {
+  color: rgb(97, 102, 112);
+  line-height: 19.5px;
+}
+/* hovered row: each cell's value becomes a white box (p 6 8, radius 6, the control shadow), 8 out to the left */
+.list-row:hover .list-cell:not(.list-cell--checkbox):not(.list-cell--createdTime):not(.list-cell--aiText):not(.is-editing) > :is(.list-cell__value, .list-cell__empty) {
+  flex: 0 1 auto;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin-left: -8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: var(--elev-low);
+}
+.list-row:hover .list-cell:not(.is-primary):not(.list-cell--checkbox):not(.list-cell--createdTime):not(.list-cell--aiText):not(.is-editing) > :is(.list-cell__value, .list-cell__empty) {
+  flex: 1 1 auto; /* measured: the box is the column's full width (width-full) */
+}
+/* "Open >": 11px/18 500 + ChevronRight, 8 after the primary box and 16 before the next column, hover only */
+.list-row__open {
+  display: none;
+  flex: none;
+  align-items: center;
+  margin: 0 16px 0 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgb(29, 31, 37);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+  cursor: pointer;
+}
+.list-row:hover .list-row__open {
+  display: flex;
+}
+/* editing: the record window's own editors, fitted into the cell; a long text opens over the rows below (ours) */
+.list-cell.is-editing {
+  z-index: 5;
+}
+.list-cell.is-editing > .record-field__input,
+.list-cell.is-editing > .record-field__box {
+  width: calc(100% + 8px);
+  margin-left: -8px;
+}
+.list-cell.is-editing > .record-field__long {
+  position: absolute;
+  top: 3px;
+  left: 6px;
+  right: 0;
+  z-index: 5;
+}
+.list-cell.is-editing > .record-field__check {
+  margin-left: 0;
+}
+
+/* "+ Add record" (measured: padding 8, opacity .75, the + 16 then 2px) */
+.list-add-line {
+  display: flex;
+  align-items: center;
+  height: 34px;
+}
+.list-add {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 8px;
+  border: 0;
+  background: none;
+  color: rgb(29, 31, 37);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  opacity: 0.75;
+  cursor: pointer;
+}
+.list-add:hover {
+  opacity: 1;
+}
+
+/* A group header (70): the field name 11px grey (24 in), then ⌄, the value 14px/18 600, the count, ⋯ on hover */
+.list-group {
+  box-sizing: border-box;
+  height: 70px;
+  padding-top: 16px;
+}
+.list-group__field {
+  margin-left: 24px;
+  color: rgb(97, 102, 112);
+  font-size: 11px;
+  line-height: 18px;
+}
+.list-group__line {
+  display: flex;
+  align-items: center;
+  height: 30px;
+}
+.list-group__toggle {
+  display: flex;
+  align-items: center;
+  margin-right: -4px;
+  padding: 0 4px 0 0;
+  border: 0;
+  background: none;
+  color: rgb(29, 31, 37);
+  cursor: pointer;
+}
+.list-group__toggle.is-collapsed svg {
+  transform: rotate(-90deg); /* ours: the collapsed look wasn't captured */
+}
+.list-group__value {
+  overflow: hidden;
+  padding: 6px 0 6px 8px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.list-group__empty {
+  opacity: 0.75;
+}
+.list-group__count {
+  margin-left: 4px;
+  padding: 2px 6px;
+  color: rgb(97, 102, 112);
+  font-size: 13px;
+  line-height: 16.25px;
+}
+.list-group__more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: rgb(29, 31, 37);
+  opacity: 0;
+  cursor: pointer;
+}
+.list-group:hover .list-group__more,
+.list-group__more[aria-expanded='true'] {
+  opacity: 1;
+}
+.list-group__more:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+/* The round + (48, blue, 24 from the bottom-right corner, the medium shadow) and its menu (224 wide) */
+.list-fab {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background-color: rgb(22, 110, 225);
+  box-shadow: rgba(0, 0, 0, 0.24) 0 0 1px 0, rgba(0, 0, 0, 0.08) 0 0 2px 0, rgba(0, 0, 0, 0.08) 0 2px 4px 0;
+  color: rgb(255, 255, 255);
+  cursor: pointer;
+}
+.list-fab-menu {
+  width: 224px;
+}
+
+/* Customize rows (525 wide, padding 16): two sections, label + note on the left (164, 64 gap), control right */
+.rows-pop {
+  box-sizing: border-box;
+  width: 525px;
+  padding: 16px;
+}
+.rows-pop__section {
+  display: flex;
+  align-items: flex-start;
+}
+.rows-pop__section--first {
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 0.667px solid rgba(0, 0, 0, 0.1);
+}
+.rows-pop__about {
+  flex: none;
+  width: 164.3px;
+  margin-right: 64px;
+}
+.rows-pop__label {
+  margin: 0 0 4px;
+  opacity: 0.75;
+}
+.rows-pop__note {
+  margin: 0;
+  font-size: 11px;
+  line-height: 18px;
+  opacity: 0.75;
+}
+.rows-pop__control {
+  flex: auto;
+  min-width: 0;
+}
+/* the Prefix field dropdown = lesson 41's OptionSelect, drawn like the measured select: 32 tall, p 4 8, radius 3,
+   a 1px ring rgba(0,0,0,.1), 8 short of the column's right edge; its label is for screen readers only */
+.rows-pop .option-select {
+  margin-right: 8px;
+}
+.rows-pop .option-select__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.rows-pop .option-select__button {
+  padding: 4px 8px;
+  border-radius: 3px;
+  box-shadow: rgba(0, 0, 0, 0.1) 0 0 0 1px;
+}
+.rows-pop .option-select__button.is-open {
+  box-shadow: rgb(22, 110, 225) 0 0 0 2px inset;
+}
+/* the Prefix field in a row: before the first field, a fixed width (checkbox 36, select / user 140 = ours); the
+   header line keeps a blank slot as wide, so the columns still line up */
+.list-cell.is-prefix {
+  padding: 0 8px;
+}
+.list-cols__prefix {
+  flex: none;
+}
+.list-cols__prefix + .list-cols__cell {
+  padding-left: 2px;
+}
+.rows-pop__fields {
+  margin: 0 -8px 0 -16px;
+}
+.rows-pop__search {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  margin-bottom: 4px;
+  padding: 0 16px;
+}
+.rows-pop__search-icon {
+  flex: none;
+  margin-left: 4px;
+  opacity: 0.5;
+}
+.rows-pop__input {
+  flex: auto;
+  min-width: 0;
+  padding: 8px 4px 8px 12px;
+  border: 0;
+  border-radius: 2px;
+  outline: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 18px;
+}
+.rows-pop__list {
+  max-height: 326px;
+  margin: 0;
+  padding: 0 16px;
+  overflow: auto;
+  list-style: none;
+}
+.rows-pop__list li {
+  margin-bottom: 4px;
+}
+.rows-pop__row {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 26px;
+  padding: 4px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.rows-pop__row:hover {
+  background-color: rgba(0, 0, 0, 0.05); /* ours: the hover colour wasn't captured */
+}
+/* the small switch: 16x10, padding 2, grey / blue, a 6px white knob (.085s) */
+.rows-pop__switch {
+  display: flex;
+  flex: none;
+  justify-content: flex-start;
+  box-sizing: border-box;
+  width: 16px;
+  height: 10px;
+  padding: 2px;
+  border-radius: 9999px;
+  background-color: rgb(145, 149, 156);
+  transition: 0.085s ease-in;
+}
+.rows-pop__switch.is-on {
+  justify-content: flex-end;
+  background-color: rgb(22, 110, 225);
+}
+.rows-pop__knob {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: rgb(255, 255, 255);
+}
+.rows-pop__icon {
+  flex: none;
+  margin: 0 8px 0 16px;
+}
+.rows-pop__name {
+  flex: auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
