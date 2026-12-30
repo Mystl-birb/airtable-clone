@@ -549,9 +549,17 @@ export const contract = c.router({
       method: 'POST',
       path: '/tables/:id/records',
       pathParams: z.object({ id: z.string() }),
-      body: z.object({ today: z.string().refine(isIsoDate, 'Use a date like 2026-12-24').optional() }),
+      // Lesson 47c: the view's sort + filter come along, so the answer can say where the new row is IN THE VIEW:
+      // total = the rows the view shows now, index = the new row's place among them (null = the filter hides it;
+      // the grid then shows it as a "Row filtered" row while it stays selected).
+      body: z.object({
+        today: z.string().refine(isIsoDate, 'Use a date like 2026-12-24').optional(),
+        sort: z.string().max(1000).optional(),
+        filter: z.string().max(FILTER_PARAM_MAX).optional(),
+      }),
       responses: {
-        201: z.object({ record: RecordRow, total: z.number().int() }),
+        201: z.object({ record: RecordRow, total: z.number().int(), index: z.number().int().nullable() }),
+        400: Message,
         401: Message,
         404: Message,
       },
@@ -564,9 +572,19 @@ export const contract = c.router({
       method: 'PATCH',
       path: '/records/:id',
       pathParams: z.object({ id: z.string() }),
-      body: z.object({ fieldId: z.string(), value: z.unknown() }),
+      // Lesson 47c: filter (+ sort) = the view the edit was made in. visible = the record still matches its filter
+      // (always true without one). locate: true also asks for its place in the view (index), used when a "Row
+      // filtered" row matches again and must go back to its spot; otherwise index is null (it costs a numbering of
+      // the whole view, so only on request).
+      body: z.object({
+        fieldId: z.string(),
+        value: z.unknown(),
+        sort: z.string().max(1000).optional(),
+        filter: z.string().max(FILTER_PARAM_MAX).optional(),
+        locate: z.boolean().optional(),
+      }),
       responses: {
-        200: RecordRow,
+        200: z.object({ record: RecordRow, visible: z.boolean(), index: z.number().int().nullable() }),
         400: Message,
         401: Message,
         404: Message,
