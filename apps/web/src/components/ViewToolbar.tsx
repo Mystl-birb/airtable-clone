@@ -19,6 +19,7 @@ import { useMoveField, useShowOrHide, useViewFields } from '@/lib/useViewColumns
 import { useActiveSorts, useApplySorts, useAutoSort, useSortOnce } from '@/lib/useViewSorts';
 import { useActiveFilters, useApplyFilters } from '@/lib/useViewFilters';
 import { FilterPopover } from './FilterPopover';
+import { useActiveGroups, useApplyGroups, useCollapsedGroups } from '@/lib/useViewGroups';
 
 type Tool = 'hide' | 'filter' | 'group' | 'sort' | 'color' | 'height' | 'share';
 
@@ -103,8 +104,17 @@ export function ViewToolbar({
       : filteredNames.length
         ? `Filtered by ${filteredNames.length} fields`
         : null;
+  // Lesson 48 (measured): grouped, "Grouped by 1 field" / "Grouped by 2 fields" on light purple rgb(224,218,253)
+  const { groups } = useActiveGroups(table?.fields, viewId);
+  const applyGroups = useApplyGroups(viewId);
+  const collapse = useCollapsedGroups(viewId ?? '');
+  const groupLabel = groups.length ? `Grouped by ${groups.length} field${groups.length === 1 ? '' : 's'}` : null;
   const labelFor = (tool: Tool) =>
-    (tool === 'hide' && hideLabel) || (tool === 'filter' && filterLabel) || (tool === 'sort' && sortLabel) || null;
+    (tool === 'hide' && hideLabel) ||
+    (tool === 'filter' && filterLabel) ||
+    (tool === 'group' && groupLabel) ||
+    (tool === 'sort' && sortLabel) ||
+    null;
 
   const [open, setOpen] = useState<{ tool: Tool; at: At } | null>(null);
   const anchorRef = useRef<HTMLButtonElement | null>(null); // the button whose popup is open
@@ -146,6 +156,7 @@ export function ViewToolbar({
             type="button"
             className={`view-tool${t.tip ? ' has-tip' : ''}${t.key === 'hide' && hideLabel ? ' is-active' : ''}${
               t.key === 'sort' && sortLabel ? ' is-sorted' : ''
+            }${t.key === 'group' && groupLabel ? ' is-grouped' : ''
             }${t.key === 'filter' && filterLabel ? ' is-filtered' : ''
             }`}
             aria-label={labelFor(t.key) || t.aria}
@@ -200,7 +211,16 @@ export function ViewToolbar({
           onChange={(next) => applyFilters.mutate(next)}
         />
       )}
-      {common && open.tool === 'group' && <GroupPopover {...common} fields={fields} />}
+      {common && open.tool === 'group' && (
+        <GroupPopover
+          {...common}
+          fields={fields}
+          groups={groups}
+          onChange={(next) => applyGroups.mutate(next)}
+          onCollapseAll={collapse.collapseAll}
+          onExpandAll={collapse.expandAll}
+        />
+      )}
       {common && open.tool === 'sort' && (
         <SortPopover
           {...common}

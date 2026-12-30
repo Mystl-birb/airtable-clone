@@ -13678,3 +13678,280 @@ button.grid__check {
   font-weight: 600;
   color: rgb(0, 173, 121);
 }
+
+/* ---------- Lesson 48: Group (measured, scratchpad base32/) ---------- */
+/* Grouped: "Grouped by N field(s)" on light purple rgb(224,218,253), the hide/sort inset ring on hover / open.
+   A grouped column: cells rgb(242,240,254), header rgba(242,240,254,.3) (measured); row hover rgb(234,232,246) = ours
+   (sort's and filter's hover are ~7 darker, the same step here). */
+.view-tool.is-grouped {
+  background-color: rgb(224, 218, 253);
+  color: rgb(29, 31, 37);
+}
+.view-tool.is-grouped:hover,
+.view-tool.is-grouped[aria-expanded='true'] {
+  background-color: rgb(224, 218, 253);
+  box-shadow: rgba(0, 0, 0, 0.1) 0 0 0 2px inset;
+}
+.grid__th.is-grouped:not(:hover):not(.is-menu-open) {
+  background-color: rgba(242, 240, 254, 0.3);
+}
+.grid__row[role='row']:not(.is-checked) .grid__td.is-grouped:not(.is-cursor):not(.is-in-range) {
+  background-color: rgb(242, 240, 254);
+}
+.grid__row[role='row']:not(.is-checked):hover .grid__td.is-grouped:not(.is-cursor):not(.is-in-range) {
+  background-color: rgb(234, 232, 246);
+}
+
+/* A group header line: 48 tall, grey rgb(246,248,252), a line on top rgb(221,225,227) (the group box's edge); the
+   innermost level also has one under it (.667 measured; ours 1px). As wide as the rows. */
+.grid__group-head {
+  display: flex;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 100%;
+  background-color: rgb(246, 248, 252);
+  box-shadow: inset 0 1px rgb(221, 225, 227);
+}
+.grid__group-head.is-innermost {
+  border-bottom: 1px solid rgb(221, 225, 227);
+}
+/* The left part stays put while the columns scroll (sticky, like the frozen columns), as wide as them */
+.grid__group-label {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  height: 100%;
+  overflow: hidden;
+  background-color: rgb(246, 248, 252);
+  box-shadow: inset 0 1px rgb(221, 225, 227);
+}
+/* ⌄ 32 wide, padding 0 8, full height; turned to point right when the group is folded (ours: the folded look was
+   not captured) */
+.grid__group-toggle {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 100%;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: rgb(29, 31, 37);
+  cursor: pointer;
+}
+.grid__group-toggle .app-icon {
+  transition: transform 0.15s ease; /* ours */
+}
+.grid__group-head.is-collapsed .grid__group-toggle .app-icon {
+  transform: rotate(-90deg);
+}
+.grid__group-toggle:focus {
+  outline: none;
+}
+.grid__group-toggle:focus-visible {
+  outline: 2px solid var(--app-blue);
+  outline-offset: -2px;
+}
+/* field name 9px/13.5 caps, ls .9, grey, pt 4; value 14px/18 600, 22 tall */
+.grid__group-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+  margin-right: 8px;
+}
+.grid__group-name {
+  margin: 0;
+  padding-top: 4px;
+  font-size: 9px;
+  line-height: 13.5px;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: rgb(97, 102, 112);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.grid__group-value {
+  display: flex;
+  align-items: center;
+  height: 22px;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.grid__group-value > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.grid__group-empty {
+  font-weight: 400;
+  opacity: 0.75; /* ours */
+}
+/* The count at the right of the left part, over a fade into the grey (measured: linear-gradient(to right,
+   transparent, rgb(246,248,252) 18%)); the number 11px/16.5 grey, margin 0 15 0 20 */
+.grid__group-count {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  background-image: linear-gradient(to right, rgba(0, 0, 0, 0), rgb(246, 248, 252) 18%);
+}
+.grid__group-count p {
+  margin: 0 15px 0 20px;
+  font-size: 11px;
+  line-height: 16.5px;
+  color: rgb(97, 102, 112);
+}
+/* One cell per scrolling column: a number column shows "Sum" (11px grey, px 4) + its total (13px/19.5 grey, right) */
+.grid__group-cell {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 0 8px;
+}
+.grid__group-sum {
+  display: flex;
+  align-items: baseline;
+  font-size: 13px;
+  line-height: 19.5px;
+  color: rgb(97, 102, 112);
+  white-space: nowrap;
+}
+.grid__group-sum-label {
+  padding: 0 4px;
+  font-size: 11px;
+}
+/* the space between two groups (9, measured) */
+.grid__group-gap {
+  width: 100%;
+}
+
+/* The Group popup's editor: 480 wide; title row with Collapse all / Expand all (11px/18 at .75, 12 apart) */
+.group-edit {
+  width: 480px;
+}
+.group-edit__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 8px;
+}
+.group-edit__head .view-pop__title {
+  margin: 0;
+}
+.group-edit__all {
+  display: flex;
+}
+.group-edit__all-btn {
+  margin-right: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--app-text);
+  opacity: 0.75;
+  cursor: pointer;
+}
+.group-edit__all-btn:last-child {
+  margin-right: 0;
+}
+.group-edit__all-btn:hover {
+  opacity: 1; /* ours */
+}
+/* ⋯ "group level options": 24x28, radius 3, 4 before the trash */
+.group-edit__more {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 28px;
+  margin-right: 4px;
+  border-radius: 3px;
+}
+.group-edit__more:hover,
+.group-edit__more[aria-expanded='true'] {
+  background-color: rgba(0, 0, 0, 0.05); /* ours */
+}
+.group-edit__more:focus {
+  outline: none;
+}
+.group-edit__more:focus-visible {
+  outline: 2px solid var(--app-blue);
+  outline-offset: -2px;
+}
+/* "Add subgroup": 500 at .75 (the label stays 13px/19.5 400) */
+.group-edit__add {
+  font-weight: 500;
+  opacity: 0.75;
+}
+.group-edit__add:hover {
+  opacity: 1; /* ours */
+}
+/* footer: padding 12, grey rgb(242,244,248), a faint top line; 11px/17.6 + the blue underlined link (ml 4) */
+.group-edit__foot {
+  padding: 12px;
+  border-top: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 0 0 3px 3px;
+  background-color: rgb(242, 244, 248);
+  font-size: 11px;
+  line-height: 17.6px;
+  color: var(--app-text);
+}
+.group-edit__link {
+  margin-left: 4px;
+  color: rgb(22, 110, 225);
+  text-decoration: underline;
+}
+/* the ⋯ menu (measured 275x92, role=menu, two radio items 34 tall); radius / place ours */
+.group-empty-menu {
+  position: fixed;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 275px;
+  padding: 12px;
+  border-radius: 6px;
+  background-color: #fff;
+  box-shadow: var(--elev-high);
+}
+.group-empty-menu__item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 34px;
+  padding: 8px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--app-text);
+  text-align: left;
+  cursor: pointer;
+}
+.group-empty-menu__item span {
+  flex: 1 1 auto;
+}
+.group-empty-menu__item .app-icon {
+  flex: none;
+  margin-left: 8px;
+}
+.group-empty-menu__item:hover,
+.group-empty-menu__item:focus {
+  outline: none;
+  background-color: rgba(0, 0, 0, 0.05);
+}

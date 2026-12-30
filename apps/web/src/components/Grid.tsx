@@ -15,6 +15,8 @@ import {
   DEFAULT_COLUMN_WIDTH,
   MAX_COLUMN_WIDTH,
   MIN_COLUMN_WIDTH,
+  GROUP_MAX,
+  formatNumber,
   type FieldSummary,
   type RecordPage,
   type Attachment,
@@ -42,6 +44,8 @@ import { useColumnWidths, useResizeColumn } from '@/lib/useColumnWidths';
 import { useFreezeColumns, useShowOrHide, useViewFields } from '@/lib/useViewColumns';
 import { useActiveSorts, useApplySorts } from '@/lib/useViewSorts';
 import { useActiveFilters } from '@/lib/useViewFilters';
+import { useActiveGroups, useApplyGroups, useCollapsedGroups, useGroupList } from '@/lib/useViewGroups';
+import { buildGroupLayout, type GroupHead, type LayoutLine } from '@/lib/groupLayout';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
 import {
   PAGE_SIZE,
@@ -141,13 +145,20 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   const { data: table } = useTable(tableId);
   // Lesson 46: the view's sorts ('' = none) go into every page request and its cache key; sortedIds = the columns
   // to tint. Pages load only once the sorts are known (sortsReady), so an unsorted list never flashes first.
-  const { param: sort, sortedIds, ready: sortsReady } = useActiveSorts(table?.fields, viewId);
+  const { param: sortOnly, sortedIds, ready: sortsReady } = useActiveSorts(table?.fields, viewId);
+  // Lesson 48: the view's group levels. Grouping = sorting by the group fields FIRST (the rows of a group come
+  // together), so the records API simply gets them in front of the sorts: one order for the pages, deleting rows,
+  // a new row's place and the "Row filtered" row. groupedIds = the columns to tint.
+  const { groups, param: groupParam, groupedIds, ready: groupsReady } = useActiveGroups(table?.fields, viewId);
+  const sort = groupParam && sortOnly ? `${groupParam},${sortOnly}` : groupParam || sortOnly;
   // Lesson 47a: the view's filter, the same way; recordQuery = both, for every page request and its cache key
   const { param: filter, filteredIds, ready: filtersReady } = useActiveFilters(table?.fields, viewId);
   const recordQuery = useMemo(() => ({ sort, filter }), [sort, filter]);
-  const queryReady = sortsReady && filtersReady;
+  const queryReady = sortsReady && filtersReady && groupsReady;
   const applySorts = useApplySorts(viewId); // the column menu's Sort items
-  const rowHeight = ROW_PX[useRowHeight()];
+  const applyGroups = useApplyGroups(viewId); // lesson 48: its "Group by this field"
+  const rowHeightName = useRowHeight();
+  const rowHeight = ROW_PX[rowHeightName];
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // keepPreviousData: while a new sort's first page loads, the old one (and its total) stays, so the grid keeps
@@ -158,6 +169,19 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     placeholderData: keepPreviousData,
   });
   const total = firstPage.data?.total ?? 0;
+  // Lesson 48: the groups (values, counts, sums) and the collapsed ones → the grid's lines (groupLayout.ts).
+  // null = not grouped: line i is simply row i, as before.
+  const groupList = useGroupList(tableId, groupParam, filter, queryReady, firstPage.dataUpdatedAt);
+  const collapse = useCollapsedGroups(viewId);
+  const layout = useMemo(
+    () =>
+      groupList && groups.length
+        ? buildGroupLayout(groupList.groups, groups, total, ROW_PX[rowHeightName], collapse.state)
+        : null,
+    [groupList, groups, total, rowHeightName, collapse.state],
+  );
+  // a record's line (-1 = in a collapsed group)
+  const toLine = (index: number) => (layout ? (layout.rowLine[index] ?? -1) : index);
   const adding = useIsMutating({ mutationKey: generateKey(tableId) }) > 0;
   const addRecord = useAddRecord(tableId, recordQuery);
   // The row to bring into view after an add. An object, so adding twice to the same index still counts as new.
@@ -228,23 +252,27 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   const columnSizing = useMemo(() => ({ ...savedWidths, ...draft }), [savedWidths, draft]);
 
   const virtualizer = useVirtualizer({
-    count: total,
+    count: layout ? layout.lines.length : total,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => rowHeight, // every row has the same height: no measuring needed
+    // every row has the same height: no measuring needed. Lesson 48: grouped, each line has its own (headers 48,
+    // "+" rows 31, gaps 9), known in advance too.
+    estimateSize: (i) => (layout ? (layout.lines[i]?.size ?? rowHeight) : rowHeight),
     overscan: OVERSCAN,
     scrollMargin: HEAD_HEIGHT,
     scrollPaddingStart: HEAD_HEIGHT, // a row scrolled into view from above stops under the sticky header
     scrollPaddingEnd: BOTTOM_ROOM,
   });
-  // A new row height (toolbar) = every row's position changes: drop the old positions
-  useEffect(() => {
+  // A new row height (toolbar) = every row's position changes: drop the old positions. Lesson 48: so does a new
+  // group layout (before drawing: useLayoutEffect, else one frame shows the lines at the old places).
+  useLayoutEffect(() => {
     virtualizer.measure();
-  }, [virtualizer, rowHeight]);
+  }, [virtualizer, rowHeight, layout]);
 
   // After an add: align 'auto' = scroll only if the row isn't already in view (then it lands at the bottom, with
   // BOTTOM_ROOM under it). Runs after the render that already has the new total, so the virtualizer knows the row.
   useEffect(() => {
-    if (scrollTarget) virtualizer.scrollToIndex(scrollTarget.index, { align: 'auto' });
+    const line = scrollTarget ? toLine(scrollTarget.index) : -1;
+    if (line >= 0) virtualizer.scrollToIndex(line, { align: 'auto' });
   }, [scrollTarget, virtualizer]);
 
   // The + row / the pill's + (lessons 34 + 47c): the new row, its primary cell selected with the editor open, as on
@@ -258,9 +286,10 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   // Lesson 47c: the API says where the new row is in this view (index), or null = hidden by the filter. Hidden, it
   // becomes the "Row filtered" row at the end (index = total: under the last row). Shared by add() and Shift+Enter.
   // query: the view when the click happened. If the filter changed before the answer came, nothing is selected.
-  function addRow(fieldId: string | null) {
+  // Lesson 48: cells = a group's values (its "+" row): the new row starts in that group
+  function addRow(fieldId: string | null, cells?: Record<string, unknown>) {
     const query = recordQuery;
-    addRecord.mutate(undefined, {
+    addRecord.mutate(cells, {
       onSuccess: ({ record, total, index }) => {
         if (live.current.query !== query) return;
         const field = fieldId ? fieldsById.get(fieldId) : undefined;
@@ -287,8 +316,17 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   }
 
   const items = virtualizer.getVirtualItems(); // the rows to draw now, each with its index and pixel position
-  const firstIndex = items.length ? items[0].index : 0;
-  const lastIndex = items.length ? items[items.length - 1].index : -1;
+  // The record indexes of the first and last drawn rows (lesson 48: grouped, the drawn lines also hold headers,
+  // "+" rows and gaps, which have none)
+  let firstIndex = 0;
+  let lastIndex = -1;
+  for (const item of items) {
+    const line = layout ? layout.lines[item.index] : null;
+    const index = line ? (line.kind === 'row' ? line.index : -1) : item.index;
+    if (index < 0) continue;
+    if (lastIndex < 0) firstIndex = index;
+    lastIndex = index;
+  }
   const firstPageNo = Math.floor(firstIndex / PAGE_SIZE);
   const lastPageNo = Math.floor(Math.max(lastIndex, 0) / PAGE_SIZE);
 
@@ -422,7 +460,16 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     setLastRowHint(false);
   }
   // One step from the selected cell, stopping at the edges (airtable.com doesn't wrap: Tab on the last column stays)
+  // Lesson 48: ↑/↓ skip the rows of collapsed groups (ours); none left that way = it stays
   function step(pos: CellPos, dir: 'up' | 'down' | 'left' | 'right', toEdge = false): CellPos {
+    const next = rawStep(pos, dir, toEdge);
+    if (!layout || (dir !== 'up' && dir !== 'down') || next.index < 0 || toLine(next.index) >= 0) return next;
+    // toEdge (Ctrl+↑/↓) went to the very first / last row: search back inwards from there
+    const delta = (dir === 'down') === !toEdge ? 1 : -1;
+    for (let i = next.index; i >= 0 && i <= lastRow; i += delta) if (toLine(i) >= 0) return { ...next, index: i };
+    return pos;
+  }
+  function rawStep(pos: CellPos, dir: 'up' | 'down' | 'left' | 'right', toEdge = false): CellPos {
     const col = navColumns.indexOf(pos.fieldId);
     const lastCol = navColumns.length - 1;
     // Lesson 47c: from the "Row filtered" row, ↑ = the row drawn above it (at - 1) and ↓ = the one under it, which
@@ -536,7 +583,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     if (!seen || (rangeEnd && dragging.current)) return; // a plain click still scrolls its cell into view
     autoScrolledAt.current = Date.now();
     // lesson 47c: the "Row filtered" row is already where the user is looking (it has no row of its own to scroll to)
-    if (seen.index !== POPPED) virtualizer.scrollToIndex(seen.index, { align: 'auto' });
+    if (seen.index !== POPPED && toLine(seen.index) >= 0) virtualizer.scrollToIndex(toLine(seen.index), { align: 'auto' });
     const el = scrollRef.current;
     const column = seen.fieldId && !frozenLeft.has(seen.fieldId) ? grid.getColumn(seen.fieldId) : undefined;
     if (!el || !column) return;
@@ -572,7 +619,10 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   // grid under the rows, the header, the toolbar, outside the grid). Its own editor parts (portals) and menus
   // opened from it (right-click) don't count. The selection goes with it: its row is gone.
   const hidePopped = useRef(() => {});
-  hidePopped.current = () => moveTo(null);
+  hidePopped.current = () => {
+    blurEditor(); // its open editor saves first (on blur), or moveTo would remove it unsaved
+    moveTo(null);
+  };
   useEffect(() => {
     if (!popped) return;
     const onDown = (e: PointerEvent) => {
@@ -590,8 +640,26 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   // a filter, sort, delete, a new row, the "Row filtered" row leaving the list. The FLIP trick: after each render,
   // compare every drawn row's top with where it was last time (by record id); a row that moved is drawn back at its
   // old place with a transform and animated to its new one. Only rows that are drawn both times can slide; a row
-  // seen within the last second counts too (a filter change shows skeletons for a moment in between). A row height
+  // seen within the last second counts too, and while only skeletons are drawn (a new sort / filter loading) the last
+  // places are kept. A row height
   // change moves everything: no slide then. Python comparison: a dict {record_id: (top, seen_at)} kept between frames.
+  // The "Row filtered" row slides up from its own place to where it floats, half a row higher (user: airtable.com's
+  // slides upward; ours jumped there). Runs once each time a row pops (its record id changes), not on its edits.
+  const poppedId = popped?.record.id;
+  const poppedIndex = popped?.index ?? 0;
+  useLayoutEffect(() => {
+    const el = poppedId ? scrollRef.current?.querySelector<HTMLElement>('.grid__popped') : null;
+    if (!el) return;
+    const top = rowTop(poppedIndex);
+    const from = top - Math.max(top - rowHeight / 2, HEAD_HEIGHT);
+    if (from > 0) {
+      el.animate([{ transform: `translateY(${from}px)` }, { transform: 'translateY(0)' }], {
+        duration: 200,
+        easing: 'ease-out',
+      });
+    }
+  }, [poppedId]);
+
   const rowTops = useRef(new Map<string, { top: number; at: number }>());
   const lastRowHeight = useRef(rowHeight);
   useLayoutEffect(() => {
@@ -620,6 +688,9 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
         easing: 'ease-out',
       });
     }
+    // No row drawn at all (skeletons while a new sort / filter loads, which can take over a second): keep the last
+    // places as they are, so the rows slide from there when they come back
+    if (next.size === 0) return;
     for (const [id, was] of prev) if (!next.has(id) && now - was.at < 1000) next.set(id, was);
     rowTops.current = next;
   });
@@ -858,14 +929,65 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
       }
     }
   }
+  // Lesson 47c/48: the top of a record's row in the scroll box (the "Row filtered" row floats half a row above it).
+  // From the virtualizer's own measurements, so it's right with group headers in between too. index = total (a new
+  // row past the end): under the last line.
+  function rowTop(index: number) {
+    const line = toLine(index);
+    const measured = line >= 0 ? virtualizer.measurementsCache[line] : undefined;
+    if (measured) return measured.start;
+    if (!layout) return HEAD_HEIGHT + index * rowHeight;
+    const last = virtualizer.measurementsCache[layout.lines.length - 1];
+    return last ? last.end : HEAD_HEIGHT;
+  }
+
+  // Lesson 48: the lines of a grouped grid that aren't records
+  function renderLine(line: Exclude<LayoutLine, { kind: 'row' }>, key: React.Key) {
+    if (line.kind === 'gap') return <div key={key} className="grid__group-gap" style={{ height: line.size }} />;
+    if (line.kind === 'add') {
+      return (
+        <button
+          key={key}
+          type="button"
+          className="grid__ghost grid__group-add"
+          aria-label="Insert new record in group"
+          onClick={() => addRow(primaryId ?? null, line.cells)}
+        >
+          <span className="grid__ghost-left">
+            <span className="grid__ghost-plus">
+              <AppIcon name="Plus" size={16} />
+            </span>
+          </span>
+          <span className="grid__ghost-right" style={{ width: columnsWidth }} />
+        </button>
+      );
+    }
+    return (
+      <GroupHeaderRow
+        key={key}
+        head={line}
+        tableId={tableId}
+        field={table?.fields.find((f) => f.id === line.fieldId)}
+        fields={fields}
+        frozenWidth={ACTIONS_WIDTH + frozenWidth}
+        columnWidth={(id) => grid.getColumn(id)?.getSize() ?? DEFAULT_COLUMN_WIDTH}
+        frozenLeft={frozenLeft}
+        onToggle={() => collapse.toggle(line.key)}
+      />
+    );
+  }
+
   // One drawn row (the virtual rows, and lesson 47c's "Row filtered" row with index POPPED). The props that compare
   // with cursor / range / fill need no special case for it: those hold POPPED exactly while it is the selected row.
-  function renderRow(row: Row<RecordRow>, index: number, key: React.Key, isPopped = false) {
+  // Lesson 48: number = the row number shown (1.. inside its group); otherwise index + 1
+  function renderRow(row: Row<RecordRow>, index: number, key: React.Key, isPopped = false, number?: number) {
     return (
       <GridRow
         key={key}
         row={row}
         index={index}
+        number={number ?? index + 1}
+        groupedIds={groupedIds}
         popped={isPopped}
         height={rowHeight}
         primaryId={primaryId}
@@ -982,6 +1104,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
                   fieldMenu?.id === header.column.id && 'is-menu-open', // lesson 44: grey while its menu is open
                   sortedIds.has(header.column.id) && 'is-sorted', 
                   filteredIds.has(header.column.id) && 'is-filtered', // lesson 47a: a filtered column is green
+                  groupedIds.has(header.column.id) && 'is-grouped', // lesson 48: a grouped column is light purple
                 ]
                   .filter(Boolean)
                   .join(' ')}
@@ -1028,12 +1151,23 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
             <>
               <div style={{ height: topSpace }} />
               {items.map((item) => {
-                const record = recordAt(item.index);
+                // lesson 48: grouped, a line can be a group header, a group's "+" row or the gap between groups
+                const line = layout?.lines[item.index];
+                if (line && line.kind !== 'row') return renderLine(line, item.key);
+                const index = line ? line.index : item.index;
+                const record = recordAt(index);
                 const row = record && rowsById[record.id];
                 return row ? (
-                  renderRow(row, item.index, item.key)
+                  renderRow(row, index, item.key, false, line?.number)
                 ) : (
-                  <SkeletonRow key={item.key} index={item.index} height={rowHeight} widths={skeletonWidths} frozen={frozenCount} />
+                  <SkeletonRow
+                    key={item.key}
+                    index={index}
+                    number={line?.number}
+                    height={rowHeight}
+                    widths={skeletonWidths}
+                    frozen={frozenCount}
+                  />
                 );
               })}
               <div style={{ height: bottomSpace }} />
@@ -1043,7 +1177,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
               {popped && rowsById[popped.record.id] && (
                 <div
                   className="grid__popped"
-                  style={{ top: Math.max(HEAD_HEIGHT + popped.index * rowHeight - rowHeight / 2, HEAD_HEIGHT) }}
+                  style={{ top: Math.max(rowTop(popped.index) - rowHeight / 2, HEAD_HEIGHT) }}
                 >
                   {renderRow(rowsById[popped.record.id], POPPED, 'popped', true)}
                   <div className="grid__popped-strip">
@@ -1060,6 +1194,8 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
                   </div>
                 </div>
               )}
+              {/* lesson 48: grouped, each group has its own + row instead */}
+              {!layout && (
               <button
                 type="button"
                 className="grid__ghost"
@@ -1078,6 +1214,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
                   onMouseEnter={() => showGhostTip('right')}
                 />
               </button>
+              )}
             </>
           )}
         </div>
@@ -1125,6 +1262,12 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
           onDelete={() => removeField(fieldMenu)}
           onHide={() => showOrHide.mutate({ fieldIds: [fieldMenu.id], hidden: true })}
           onSort={(direction) => applySorts.mutate([{ fieldId: fieldMenu.id, direction }])}
+          // lesson 48 (ours): the field becomes the next group level (nothing changes if it already is one, or at
+          // the limit)
+          onGroup={() => {
+            if (groups.some((g) => g.fieldId === fieldMenu.id) || groups.length >= GROUP_MAX) return;
+            applyGroups.mutate([...groups, { fieldId: fieldMenu.id, direction: 'asc' }]);
+          }}
         />
       )}
       {editingField && (
@@ -1194,6 +1337,8 @@ function GridRow({
   row,
   index,
   popped,
+  number,
+  groupedIds,
   height,
   primaryId,
   fieldsById,
@@ -1224,6 +1369,8 @@ function GridRow({
   row: Row<RecordRow>;
   index: number;
   popped: boolean; // lesson 47c: the "Row filtered" row (index POPPED): no row number, the expand button shown
+  number: number; // lesson 48: the row number shown (restarts in each group)
+  groupedIds: ReadonlySet<string>;
   height: number;
   primaryId: string | undefined;
   fieldsById: Map<string, FieldSummary>;
@@ -1275,7 +1422,7 @@ function GridRow({
           <AppIcon name="DotsSixVertical" size={12} />
         </span>
         <span className="grid__num">
-          <span className="grid__num-text">{index + 1}</span>
+          <span className="grid__num-text">{number}</span>
           {/* lesson 39 (measured): a real checkbox, "Select row N" / "Deselect row N", blue with a white tick */}
           <button
             type="button"
@@ -1313,6 +1460,7 @@ function GridRow({
           isInRange && 'is-in-range',
           hasFill && 'has-fill',
           filteredIds.has(field.id) && 'is-filtered',
+          groupedIds.has(field.id) && 'is-grouped',
         ]
           .filter(Boolean)
           .join(' ');
@@ -1447,7 +1595,19 @@ function AttachmentCellBar({
 }
 
 // A row whose page hasn't loaded yet (or the first load): its number if known, grey bars in the cells
-function SkeletonRow({ index, height, widths, frozen }: { index?: number; height: number; widths: number[]; frozen: number }) {
+function SkeletonRow({
+  index,
+  number,
+  height,
+  widths,
+  frozen,
+}: {
+  index?: number;
+  number?: number; // lesson 48: the number inside its group
+  height: number;
+  widths: number[];
+  frozen: number;
+}) {
   return (
     <div className="grid__row" style={{ height }} aria-hidden="true">
       <div className="grid__actions">
@@ -1455,7 +1615,7 @@ function SkeletonRow({ index, height, widths, frozen }: { index?: number; height
           <>
             <span className="grid__grab" />
             <span className="grid__num">
-              <span className="grid__num-text">{index + 1}</span>
+              <span className="grid__num-text">{number ?? index + 1}</span>
             </span>
           </>
         )}
@@ -1479,6 +1639,91 @@ function SkeletonRow({ index, height, widths, frozen }: { index?: number; height
 
 // A column header: type icon, name (cut with "…"), the bell on user fields, the ⌄ menu button (shown on hover) and
 // the name tooltip (CSS, on hover), all measured on airtable.com.
+// Lesson 48: a group's header line (measured, scratchpad base32/): 48 tall, the grid's grey rgb(246,248,252).
+// Left (sticky, as wide as the frozen part): the ⌄ button (32 wide, px 8; turned when collapsed), the field name
+// (9px caps, ls .9, grey) over the value (14px/18 600; a select as its pill; empty "(Empty)" = ours), the count at the
+// right (11px grey, m 0 15 0 20) over a fade. Then one cell per scrolling column: a number column shows "Sum" and
+// its total (measured), the others nothing (airtable.com: "Summary" on hover, not built). Inner levels indent 16.
+function GroupHeaderRow({
+  head,
+  tableId,
+  field,
+  fields,
+  frozenWidth,
+  columnWidth,
+  frozenLeft,
+  onToggle,
+}: {
+  head: GroupHead;
+  tableId: string;
+  field: FieldSummary | undefined;
+  fields: FieldSummary[];
+  frozenWidth: number;
+  columnWidth: (fieldId: string) => number;
+  frozenLeft: ReadonlyMap<string, number>;
+  onToggle: () => void;
+}) {
+  const empty = head.value === null || (Array.isArray(head.value) && head.value.length === 0);
+  const name = field?.name ?? '';
+  const indent = head.levels > 1 ? head.level * 16 : 16; // measured: one level = ml 16; two = 0 then 16
+  return (
+    <div
+      role="row"
+      className={[
+        'grid__group-head',
+        head.level === head.levels - 1 && 'is-innermost',
+        head.collapsed && 'is-collapsed',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      style={{ height: head.size }}
+    >
+      <div className="grid__group-label" style={{ width: frozenWidth }}>
+        <button
+          type="button"
+          className="grid__group-toggle"
+          style={{ marginLeft: indent }}
+          aria-expanded={!head.collapsed}
+          aria-label={`${name}: ${empty ? 'Empty' : cellText(head.value) || 'value'}. ${
+            head.collapsed ? 'Collapsed. Press to expand group' : 'Expanded. Press to collapse group'
+          }`}
+          onClick={onToggle}
+        >
+          <AppIcon name="ChevronDown" size={16} />
+        </button>
+        <div className="grid__group-text">
+          <p className="grid__group-name">{name}</p>
+          <div className="grid__group-value">
+            {empty || !field ? (
+              <span className="grid__group-empty">(Empty)</span>
+            ) : (
+              <GridCell tableId={tableId} field={field} value={head.value} />
+            )}
+          </div>
+        </div>
+        <div className="grid__group-count">
+          <p>{head.count.toLocaleString('en-US')}</p>
+        </div>
+      </div>
+      {fields
+        .filter((f) => !frozenLeft.has(f.id))
+        .map((f) => {
+          const sum = head.sums[f.id];
+          return (
+            <div key={f.id} className="grid__group-cell" style={{ width: columnWidth(f.id) }}>
+              {f.type === 'number' && sum !== undefined && (
+                <span className="grid__group-sum">
+                  <span className="grid__group-sum-label">Sum</span>
+                  {sum === null ? '' : formatNumber(sum, f.options)}
+                </span>
+              )}
+            </div>
+          );
+        })}
+    </div>
+  );
+}
+
 function GridHeader({ field }: { field: FieldSummary }) {
   return (
     <>
