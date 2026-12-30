@@ -70,11 +70,14 @@ Every colour, size and hover state is measured from airtable.com with Playwright
 - [x] 39. Selection styles
 - [x] 40. Add-field menu
 - [x] 41. Text + number fields
+- -------------------------------------------------------------------Day 3 progress---------------------------------------------------------------------
 - [x] 42. Checkbox + single select fields
-- [x] 43. Date field
+- [x] 43. Date field, User field, multiple select, phone number, email, URL, created time, last modified time
 - [x] 44. Edit / delete a field
 - [x] 45. Hide fields
 - [x] 46. Sort
+- [x] 46.1: freeze columns bar
+- [x] 46.2: optimistic loading
 - [x] 47. Filter
 - [x] 48. Group
 - [x] 49. Search in view (`pg_trgm` + full-text search)
