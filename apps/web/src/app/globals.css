@@ -8191,6 +8191,7 @@ a.breadcrumb__link:focus {
 .filter-pop__add:hover {
   color: var(--app-text);
 }
+/* Blue once pressed (it keeps the focus). The popup opens with the focus on its box, not here (user, 2026-12-30). */
 .filter-pop__add:focus {
   outline: none;
   color: var(--app-blue);
@@ -8201,10 +8202,10 @@ a.breadcrumb__link:focus {
 .filter-pop__foot .view-pop__help {
   margin-left: 8px;
 }
-/* Lesson 47b fix (user's 1.5x screenshot of airtable.com, 2026-12-30): with another view in the table the foot ends
-   with "Copy from another view" (141 wide, 82.7 right of the ?, 16 from the edge) and the popup grows to fit it
-   (533 empty). Omni's dots are coloured there (pixels rgb(188,79,34)); ours were black. */
-.filter-pop.has-copy {
+/* Lesson 47b fix (user's 1.5x screenshot of airtable.com, 2026-12-30): the foot ends with "Copy from another view"
+   (141 wide, 82.7 right of the ?, 16 from the edge; always shown, decorative: user's request) and the popup grows to
+   fit it (533 empty). Omni's dots are coloured there (pixels rgb(188,79,34)); ours were black. */
+.filter-pop {
   width: max-content;
   min-width: 327.5px;
 }
@@ -8212,13 +8213,18 @@ a.breadcrumb__link:focus {
   flex: 1 0 auto;
   min-width: 82.7px;
 }
+/* Grey like Add condition / Add condition group, blue only once pressed (user, 2026-12-30) */
 .filter-pop__copy {
   flex: none;
   font-weight: 500;
-  color: rgb(69, 113, 216); /* pixels */
+  color: rgb(97, 102, 112);
 }
 .filter-pop__copy:hover {
-  text-decoration: underline; /* ours: hover not captured */
+  color: var(--app-text);
+}
+.filter-pop__copy:focus {
+  outline: none;
+  color: var(--app-blue);
 }
 .filter-pop__copy:focus-visible {
   outline: 2px solid var(--app-blue);
