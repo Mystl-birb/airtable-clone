@@ -48,12 +48,13 @@ export function recordPageQuery(tableId: string, page: number, query: RecordQuer
 export function useAddRecord(tableId: string, query: RecordQuery = NO_QUERY) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async () => {
+    // Lesson 48: cells = a group's values (its "+" row), so the new row starts in that group
+    mutationFn: async (cells?: Record<string, unknown>) => {
       // Lesson 43: today = the user's own date, for date fields that start on the current date
       // Lesson 47c: the view's sort + filter, so the answer says where the row is in THIS view (or that it's hidden)
       const res = await browserApi.tables.addRecord({
         params: { id: tableId },
-        body: { today: todayIso(), sort: query.sort || undefined, filter: query.filter || undefined },
+        body: { today: todayIso(), sort: query.sort || undefined, filter: query.filter || undefined, cells },
       });
       if (res.status !== 201) throw new Error('Could not add the record.');
       return res.body;

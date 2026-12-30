@@ -7,9 +7,9 @@ import { AppIcon, type IconName } from './AppIcon';
 import { usePopup } from '@/lib/usePopup';
 import { sortLabels } from '@/lib/useViewSorts';
 
-// What an item does. Items without an action are decorative for now (they only close the menu): Sort /
-// Filter / Group have their own lessons, the others are features we don't build.
-type Action = 'edit' | 'delete' | 'copyId' | 'copyUrl' | 'hide' | 'sortAsc' | 'sortDesc';
+// What an item does. Items without an action are decorative for now (they only close the menu): Filter has its own
+// lesson, the others are features we don't build. Lesson 48: Group by this field works.
+type Action = 'edit' | 'delete' | 'copyId' | 'copyUrl' | 'hide' | 'sortAsc' | 'sortDesc' | 'group';
 type Item = { icon: IconName; label: React.ReactNode; key: string; action?: Action; disabled?: boolean; danger?: boolean };
 
 
@@ -48,7 +48,7 @@ function groups(field: FieldSummary): Item[][] {
     [sort('sortUp', up, 'SortAscending', 'sortAsc'), sort('sortDown', down, 'SortDescending', 'sortDesc')],
     [
       { key: 'filter', icon: 'FunnelSimple', label: 'Filter by this field' },
-      { key: 'group', icon: 'Group', label: 'Group by this field' },
+      { key: 'group', icon: 'Group', label: 'Group by this field', action: 'group' }, // lesson 48
       { key: 'dependencies', icon: 'FadersHorizontal', label: 'Show dependencies' },
     ],
     [
@@ -70,6 +70,7 @@ export function FieldMenu({
   onDelete,
   onHide,
   onSort,
+  onGroup,
 }: {
   field: FieldSummary;
   anchorRef: RefObject<HTMLElement | null>; // the header cell: the menu hangs under it, Esc gives it the focus back
@@ -78,6 +79,7 @@ export function FieldMenu({
   onDelete: () => void;
   onHide: () => void;
   onSort: (direction: 'asc' | 'desc') => void;
+  onGroup: () => void;
 }) {
   const menuRef = useRef<HTMLUListElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
@@ -104,6 +106,7 @@ export function FieldMenu({
     if (item.action === 'hide') onHide();
     if (item.action === 'sortAsc') onSort('asc');
     if (item.action === 'sortDesc') onSort('desc');
+    if (item.action === 'group') onGroup();
     // The clipboard API only works on https or localhost (ours: no "Copied" toast, none was captured)
     if (item.action === 'copyId') void navigator.clipboard?.writeText(field.id);
     if (item.action === 'copyUrl') {

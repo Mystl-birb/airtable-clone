@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { SESSION_COOKIE, SessionService } from '../auth/session.service';
 import {
   contract,
+  GROUP_MAX,
   orderFields,
   sortParam,
   ViewSorts,
@@ -156,6 +157,7 @@ export class ViewsController {
           sorts: true,
           autoSort: true,
           filters: true,
+          groups: true,
         },
       });
       if (!source) return { status: 404, body: { message: 'View not found' } };
@@ -173,6 +175,7 @@ export class ViewsController {
           sorts: source.sorts as Prisma.InputJsonValue, // lesson 46b: same sorts (46a forgot them here)
           autoSort: source.autoSort,
           filters: source.filters as Prisma.InputJsonValue, // lesson 47a
+          groups: source.groups as Prisma.InputJsonValue, // lesson 48
         },
         select: { id: true, name: true, },
       });
@@ -359,6 +362,48 @@ export class ViewsController {
         data: { filters: body.filters as Prisma.InputJsonValue },
       });
       return { status: 200, body: body.filters };
+    });
+  }
+
+  // GET /api/views/:id/groups (lesson 48): the group levels, of fields that still exist (same rules as sorts)
+  @TsRestHandler(contract.views.groups)
+  groups(@Req() req: Request) {
+    return tsRestHandler(contract.views.groups, async ({ params }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+      const view = await this.prisma.view.findFirst({
+        where: this.ownedView(params.id, user.id),
+        select: { groups: true, table: { select: { fields: { select: { id: true } } } } },
+      });
+      if (!view) return { status: 404, body: { message: 'View not found' } };
+      const groups = this.toSorts(view.groups, new Set(view.table.fields.map((f) => f.id))).slice(0, GROUP_MAX);
+      return { status: 200, body: groups };
+    });
+  }
+
+  // POST /api/views/:id/groups: the whole list (airtable.com: view/updateGroupLevels). Each level's field gets the
+  // sort index (a group level is a sort), so the grouped pages and the GROUP BY are fast.
+  @TsRestHandler(contract.views.applyGroups)
+  applyGroups(@Req() req: Request) {
+    return tsRestHandler(contract.views.applyGroups, async ({ params, body }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+      const view = await this.prisma.view.findFirst({
+        where: this.ownedView(params.id, user.id),
+        select: { id: true, table: { select: { fields: true } } },
+      });
+      if (!view) return { status: 404, body: { message: 'View not found' } };
+      const fields = view.table.fields.map(toFieldSummary);
+      const ids = new Set(fields.map((f) => f.id));
+      const seen = new Set<string>();
+      for (const g of body.groups) {
+        if (!ids.has(g.fieldId)) return { status: 400, body: { message: 'That field is not in this table' } };
+        if (seen.has(g.fieldId)) return { status: 400, body: { message: 'A field can be grouped only once' } };
+        seen.add(g.fieldId);
+      }
+      await this.prisma.view.update({ where: { id: view.id }, data: { groups: body.groups as Prisma.InputJsonValue } });
+      await ensureSortIndexes(this.prisma, body.groups, fields);
+      return { status: 200, body: body.groups };
     });
   }
 
