@@ -539,16 +539,46 @@ export class TablesController implements OnModuleInit {
         if (parsed.success) cells[fieldId] = parsed.data as Prisma.InputJsonValue;
       }
 
-      const { record, total } = await this.prisma.$transaction(async (tx) => {
+      const near = body.near;
+      const result = await this.prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${table.id}))`;
-        const last = await tx.record.aggregate({ where: { tableId: table.id }, _max: { position: true } });
+        let position: number;
+        if (near) {
+          // Insert above / below, Duplicate: the new row takes the place right before / after the record, and every
+          // row from that place on moves down one (ONE UPDATE; positions stay unique because of the lock).
+          // Python comparison: list.insert(i, row) instead of list.append(row).
+          const other = await tx.record.findFirst({
+            where: { id: near.recordId, tableId: table.id },
+            select: { position: true, cells: true },
+          });
+          if (!other) return null;
+          position = near.side === 'below' || near.duplicate ? other.position + 1 : other.position;
+          await tx.$executeRaw`
+            UPDATE "Record" SET position = position + 1 WHERE "tableId" = ${table.id} AND position >= ${position}`;
+          if (near.duplicate) {
+            // the same cells (as stored), the primary text + " copy" (measured in the user's screenshot)
+            const copy = { ...(other.cells as Record<string, Prisma.InputJsonValue>) };
+            const primary = fields.find((f) => f.isPrimary);
+            const name = primary && copy[primary.id];
+            if (primary && typeof name === 'string') copy[primary.id] = `${name} copy`;
+            for (const key of Object.keys(cells)) delete cells[key];
+            Object.assign(cells, copy);
+          }
+        } else {
+          const last = await tx.record.aggregate({ where: { tableId: table.id }, _max: { position: true } });
+          position = (last._max.position ?? -1) + 1;
+        }
         const record = await tx.record.create({
-          data: { tableId: table.id, position: (last._max.position ?? -1) + 1, cells },
+          data: { tableId: table.id, position, cells },
           select: { id: true, createdAt: true },
         });
         const total = await tx.record.count({ where: { tableId: table.id } });
-        return { record, total };
+        // its row number by position: the rows before it (= total - 1 when it went at the end)
+        const index = near ? await tx.record.count({ where: { tableId: table.id, position: { lt: position } } }) : total - 1;
+        return { record, total, index };
       });
+      if (!result) return { status: 404, body: { message: 'Record not found' } };
+      const { record, total, index } = result;
       const row = { id: record.id, cells, createdAt: record.createdAt.toISOString() };
       // Lesson 47c: sorted or filtered, the new row's place (or whether it shows at all) comes from the view. After
       // the transaction: the row is saved, the lock is free, and the numbering only reads.
@@ -557,7 +587,7 @@ export class TablesController implements OnModuleInit {
         if ('error' in place) return { status: 400, body: { message: place.error } };
         return { status: 201, body: { record: row, total: place.total ?? total, index: place.index } };
       }
-      return { status: 201, body: { record: row, total, index: total - 1 } }; // by position: the last row
+      return { status: 201, body: { record: row, total, index } }; // by position
     });
   }
 

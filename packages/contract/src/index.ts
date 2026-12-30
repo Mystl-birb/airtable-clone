@@ -614,6 +614,12 @@ export const contract = c.router({
         // Lesson 48: a group's "+" row: the new row starts with that group's values (each checked against its field;
         // one that doesn't fit is left out), so it lands in the group it was added to
         cells: z.record(z.string(), z.unknown()).optional(),
+        // The record menu's Insert record above / below and Duplicate record: the new row goes right next to
+        // recordId (the rows after it move down one). duplicate = it starts as a copy of that record's cells, the
+        // primary text + " copy" (always below it).
+        near: z
+          .object({ recordId: z.string(), side: z.enum(['above', 'below']), duplicate: z.boolean().optional() })
+          .optional(),
       }),
       responses: {
         201: z.object({ record: RecordRow, total: z.number().int(), index: z.number().int().nullable() }),
@@ -621,7 +627,7 @@ export const contract = c.router({
         401: Message,
         404: Message,
       },
-      summary: 'Add an empty record at the end of a table',
+      summary: 'Add an empty record at the end of a table (or next to a record, or a copy of one)',
     },
     // Lesson 35: one cell typed into (or a checkbox ticked) in the grid. value null = the cell is emptied; anything
     // else must fit the field's type (cellSchema in fields.ts) or the answer is 400 with the reason. Answers the
