@@ -293,7 +293,13 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   // Lesson 48: cells = a group's values (its "+" row): the new row starts in that group
   // Record menu: near = Insert record above / below, Duplicate record. Ours (not captured): the new row is selected
   // on its primary cell; a blank inserted row opens its editor like the + row, a copy doesn't.
-  function addRow(fieldId: string | null, cells?: Record<string, unknown>, near?: AddRecordInput['near']) {
+  // after = told the new row's place once it is selected (null = the filter hides it): the record window uses it
+  function addRow(
+    fieldId: string | null,
+    cells?: Record<string, unknown>,
+    near?: AddRecordInput['near'],
+    after?: (index: number | null) => void,
+  ) {
     const query = recordQuery;
     addRecord.mutate({ cells, near }, {
       onSuccess: ({ record, total, index }) => {
@@ -308,6 +314,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
           setScrollTarget({ index });
         }
         if (field && opensEditor(field) && !near?.duplicate) setEditing({ startText: '' });
+        after?.(index);
       },
     });
   }
@@ -1380,6 +1387,12 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
             if (cursor?.index === expanded.index) moveTo(null); // the selected row is going
             deleteRecords.mutate([recordId]);
           }}
+          // the same request as the record menu's Duplicate; once the copy is in the pages, the window shows it (ours)
+          onDuplicate={(recordId) =>
+            addRow(primaryId ?? null, undefined, { recordId, side: 'below', duplicate: true }, (index) =>
+              setExpanded(index === null ? null : { index }),
+            )
+          }
           onAttach={(recordId, fieldId) => setAttachTo({ recordId, fieldId })}
           onInvite={() => setInvite(true)}
           onClose={() => {

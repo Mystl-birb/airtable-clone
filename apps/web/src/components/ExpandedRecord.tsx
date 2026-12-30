@@ -48,6 +48,7 @@ export function ExpandedRecord({
   onMove,
   onSave,
   onDelete,
+  onDuplicate,
   onAttach,
   onInvite,
   onClose,
@@ -62,6 +63,7 @@ export function ExpandedRecord({
   onMove: (index: number) => void; // the arrows
   onSave: (recordId: string, fieldId: string, value: unknown) => void;
   onDelete: (recordId: string) => void;
+  onDuplicate: (recordId: string) => void; // ⋯ Duplicate record: a copy right under it, then the window shows it
   onAttach: (recordId: string, fieldId: string) => void;
   onInvite: () => void;
   onClose: () => void;
@@ -283,6 +285,7 @@ export function ExpandedRecord({
           anchorRef={moreRef}
           onClose={() => setMenuOpen(false)}
           onDelete={() => onDelete(record.id)}
+          onDuplicate={() => onDuplicate(record.id)}
         />
       )}
     </div>,
@@ -550,15 +553,17 @@ function Loading() {
 }
 
 // The ⋯ menu (measured): the record menu's look, as wide as its items, right edge on the button's, 7px under it,
-// first item focused. Only Delete record does something (user's scope).
+// first item focused. Delete record and Duplicate record do something (user's scope); Send / Print are decorative.
 function RecordOptionsMenu({
   anchorRef,
   onClose,
   onDelete,
+  onDuplicate,
 }: {
   anchorRef: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
   onDelete: () => void;
+  onDuplicate: () => void;
 }) {
   const ref = useRef<HTMLUListElement>(null);
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
@@ -585,6 +590,7 @@ function RecordOptionsMenu({
             onClick={() => {
               onClose();
               if (item.remove) onDelete();
+              else if (item.icon === 'Copy') onDuplicate();
             }}
           >
             <AppIcon name={item.icon} size={16} />

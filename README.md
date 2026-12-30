@@ -78,7 +78,7 @@ Every colour, size and hover state is measured from airtable.com with Playwright
 - [x] 47. Filter
 - [x] 48. Group
 - [x] 49. Search in view (`pg_trgm` + full-text search)
-- [ ] 50. Expanded record
+- [x] 50. Expanded record
 - [ ] 51. Comments
 
 ### Phase 4: sharing, Kanban and the AI chatbot
