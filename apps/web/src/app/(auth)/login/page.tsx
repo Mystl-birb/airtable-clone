@@ -42,7 +42,7 @@ export default async function LoginPage({
                 here
               </button>
             </p>
-            {process.env.NODE_ENV === 'development' && <DevLogin />}
+            {(process.env.NODE_ENV === 'development' || process.env.DEV_LOGIN === 'true') && <DevLogin />}
           </div>
         </div>
         {/* Airtable's "Meet Omni" promo: one picture, decorative here */}

@@ -25,8 +25,9 @@ export default async function SignupPage({
           <img src="/auth/logo.svg" width={40} height={34} alt="Airtable" />
         </div>
         {looksLikeEmail(typed) ? <SignupProfileStep key={typed} email={typed} /> : <SignupEmailStep />}
-        {/* Developer shortcut: `next dev` sets NODE_ENV to 'development'; a production build drops this line */}
-        {process.env.NODE_ENV === 'development' && <DevLogin />}
+        {/* Developer shortcut: `next dev`, or DEV_LOGIN=true on the web service (Railway). Read at request time: this
+            page reads searchParams, so it is rendered per request, never at build time */}
+        {(process.env.NODE_ENV === 'development' || process.env.DEV_LOGIN === 'true') && <DevLogin />}
       </div>
     </main>
   );

@@ -6,7 +6,8 @@ import { useState, type FormEvent } from 'react';
 import { browserApi } from '../lib/api';
 
 // Our own developer shortcut (not on airtable.com): log in as any email, no password.
-// Only rendered by `next dev` (see the sign-up page), and the API refuses it unless DEV_LOGIN=true.
+// Rendered by `next dev` or when the web service has DEV_LOGIN=true (Railway); the API refuses it unless its own
+// DEV_LOGIN=true, and on the public site only for accounts without a password or Google.
 export function DevLogin() {
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -15,7 +16,8 @@ export function DevLogin() {
     mutationFn: async (value: string) => {
       const res = await browserApi.auth.devLogin({ body: { email: value } });
       if (res.status === 200) return res.body;
-      if (res.status === 404) throw new Error('Dev login is off: add DEV_LOGIN=true to apps/api/.env');
+      if (res.status === 404) throw new Error('Dev login is off: set DEV_LOGIN=true on the API');
+      if (res.status === 403) throw new Error(res.body.message);
       if (res.status === 400) throw new Error('Enter a valid email');
       throw new Error('Dev login failed');
     },
