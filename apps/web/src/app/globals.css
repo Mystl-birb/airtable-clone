@@ -14018,3 +14018,489 @@ mark.search-match {
 .grid__th.is-found-current:not(.is-menu-open) {
   background: rgb(241, 207, 107);
 }
+
+/* Row height change slides (ours, user request 2026-12-30): each row grows / shrinks over 200ms ease-out, the same
+   speed as the row slides (lesson 47c), so the rows under it slide along. Rows that mount (scrolling) start at their
+   height, so only a row height change animates. Not for reduced motion either: the user wants the motion. */
+.grid__row {
+  transition: height 0.2s ease-out;
+}
+
+/* ===== Lesson 50: Expanded record (measured base34/) ===== */
+/* backdrop rgba(0,0,0,.25) over everything; the window hangs in a layer 88 from the top and 12 from the other
+   edges, centred: 800 wide, 1104 with the comments panel (304). z 1000 = ours (airtable.com 10004), so the cell
+   editors' lists (z 10000) still open over it. */
+.record-view__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background-color: rgba(0, 0, 0, 0.25);
+}
+.record-view__layer {
+  position: fixed;
+  top: 88px;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none; /* clicks beside the window reach the backdrop (closes it) */
+}
+.record-view {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 800px;
+  max-width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 6px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: var(--elev-high);
+  color: rgb(29, 31, 37);
+  font-size: 13px;
+  line-height: 18px;
+  pointer-events: auto;
+}
+.record-view.is-wide {
+  width: 1104px;
+}
+/* header 48: padding 0 16 0 20, bottom line; arrows 16 wide 4 apart; tools 24 round at .75, 8 apart */
+.record-view__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  box-sizing: border-box;
+  height: 48px;
+  padding: 0 16px 0 20px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+}
+.record-view__arrows {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  align-self: stretch;
+}
+.record-view__arrow {
+  display: flex;
+  align-items: center;
+  width: 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  opacity: 0.75; /* ours (only the disabled .5 was seen) */
+  cursor: pointer;
+}
+.record-view__arrow:hover {
+  opacity: 1; /* ours */
+}
+.record-view__arrow:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+/* the record's name shows in the header once the body scrolls (15px/18.75, fades in .085s ease-in) */
+.record-view__title {
+  flex: auto;
+  min-width: 0;
+  margin: 0 0 0 12px;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 18.75px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transition: opacity 0.085s ease-in;
+}
+.record-view__title.is-shown {
+  opacity: 1;
+}
+.record-view__tool {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  opacity: 0.75;
+  cursor: pointer;
+}
+.record-view__tool:hover,
+.record-view__tool[aria-expanded='true'] {
+  background-color: rgba(0, 0, 0, 0.05); /* ours: airtable.com's "inset control hover" token, value not read */
+}
+.record-view__divider {
+  flex: none;
+  height: 16px;
+  margin-left: 16px;
+  border-left: 1px solid rgba(0, 0, 0, 0.1);
+}
+.record-view__close {
+  margin-left: 16px;
+}
+.record-view__main {
+  display: flex;
+  flex: auto;
+  min-height: 0;
+}
+/* the fields: padding 32 40 40, one centred column 640 wide */
+.record-view__body {
+  flex: auto;
+  min-width: 0;
+  overflow: auto;
+  padding: 32px 40px 40px;
+}
+.record-view__inner {
+  max-width: 640px;
+  margin: 0 auto;
+}
+/* primary field: small label (m 8 0 4), then a 23px/32 box 40 tall that sticks out 8px on each side, then a line */
+.record-primary {
+  margin-bottom: 16px;
+}
+.record-primary__label,
+.record-field__name-row {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+}
+.record-primary__label {
+  margin: 8px 0 4px;
+}
+.record-field__icon {
+  position: relative;
+  top: 3px;
+  flex: none;
+  margin-right: 4px;
+  color: rgb(97, 102, 112);
+}
+.record-field__name {
+  opacity: 0.75;
+  overflow-wrap: anywhere;
+}
+.record-primary__label .record-field__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* the column-menu ⌄ after the name: only on hover, at .5 (decorative here) */
+.record-field__menu {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  opacity: 0;
+  cursor: pointer;
+}
+.record-primary:hover .record-field__menu,
+.record-field:hover .record-field__menu {
+  opacity: 0.5;
+}
+.record-primary__input {
+  display: block;
+  box-sizing: border-box;
+  width: calc(100% + 16px);
+  height: 40px;
+  margin: 0 -8px;
+  padding: 4px 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 6px;
+  background-color: rgb(255, 255, 255);
+  color: inherit;
+  font-family: inherit;
+  font-size: 23px;
+  line-height: 32px;
+  resize: none;
+}
+.record-primary__input:focus,
+.record-field__input:focus,
+.record-field__box:focus-visible,
+.record-field__check:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--app-blue); /* from the screenshot: a 2px blue ring */
+}
+.record-view__line {
+  margin-bottom: 32px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+}
+/* other fields: label 160 (+16) on the left, 13px/20, the editor fills the rest (464); rows 24 apart */
+.record-field {
+  display: flex;
+  margin-bottom: 24px;
+}
+.record-field__label {
+  flex: none;
+  width: 160px;
+  margin: 4px 16px 0 0;
+  line-height: 20px;
+}
+.record-field__value {
+  position: relative;
+  flex: auto;
+  min-width: 0;
+}
+.record-field__input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: var(--elev-low);
+  color: inherit;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 19.5px;
+}
+textarea.record-field__input {
+  height: 72px;
+  padding: 8px 8px 32px;
+  resize: none;
+}
+/* select / user / date / multiple select / attachments: a box like the inputs; the grid's editors open inside it */
+.record-field__box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: var(--elev-low);
+  cursor: pointer;
+}
+.record-field__box > .grid-cell__text {
+  min-width: 0;
+}
+.record-field__chevron {
+  flex: none;
+  margin-left: auto;
+  opacity: 0.75;
+}
+.record-field__box.is-readonly {
+  padding: 6px 0;
+  background: none;
+  box-shadow: none;
+  cursor: default;
+}
+.record-field__attach {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 3px;
+  background-color: rgba(0, 0, 0, 0.05);
+  color: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+/* the grid's editors, fitted into the box instead of a cell */
+.record-field__box .select-editor {
+  flex: auto;
+  min-width: 0;
+  margin: 0;
+}
+.record-field__box .select-editor__value {
+  height: auto;
+  padding: 0;
+}
+.record-field__box .date-editor,
+.record-field__box .multi-editor {
+  left: 0;
+  width: 100%;
+  min-height: 100%;
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px var(--app-blue);
+}
+.record-field__box .date-editor {
+  height: 100%;
+}
+.record-field__box .multi-editor {
+  padding: 4.67px 8px;
+}
+.app:has(.record-view) .user-popover {
+  z-index: 10000; /* the user list opens over the window */
+}
+/* checkbox: 22x22, r 3, control shadow, 5px down */
+.record-field__check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 5px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: var(--elev-low);
+  cursor: pointer;
+}
+.record-view__add-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 13px;
+  line-height: 19.5px;
+  cursor: pointer;
+}
+/* while the record loads (ours): grey blocks where the label and the boxes go */
+.record-view__loading .record-field {
+  align-items: center;
+}
+.record-view__loading .record-primary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* comments + revision history: 304 wide on the right, "Leave a comment" at the bottom (decorative, lesson 51) */
+.record-view__activity {
+  display: flex;
+  flex: 0 0 304px;
+  flex-direction: column;
+  border-left: 1px solid rgba(0, 0, 0, 0.05); /* ours */
+}
+.record-view__feed {
+  flex: auto;
+}
+.record-view__composer {
+  padding: 0 16px 16px;
+}
+.record-view__comment {
+  box-sizing: border-box;
+  height: 40px;
+  padding: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.1); /* ours, from the screenshot */
+  border-radius: 6px;
+  color: rgb(145, 149, 156);
+  font-size: 13px;
+  line-height: 19px;
+}
+/* the ⋯ menu: the record menu's look, as wide as its items, right edge on the button's, 4px over its bottom */
+.record-options {
+  width: auto;
+}
+
+/* Lesson 50 follow-up: long text "@" mentions in the expanded record (MentionTextArea) */
+/* a long text primary: the 23px/32 box, 32px free under the text for the "@" (68 tall: from the user's screenshot),
+   growing with its lines (ours) */
+.record-primary__long,
+.record-field__long {
+  position: relative;
+}
+.record-primary__long {
+  margin: 0 -8px;
+}
+.record-primary__input--long {
+  width: 100%;
+  height: auto;
+  min-height: 68px;
+  margin: 0;
+  padding: 4px 8px 32px;
+  field-sizing: content;
+}
+/* the corner "@" (measured base34/ w108: 28.4x34, p 8, 13px/18 500, op .5, 4px from the right, at the bottom);
+   hover / list open = 1 (airtable.com's link-unquiet) */
+.mention-at {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  margin-right: 4px;
+  padding: 8px;
+  border: 0;
+  background: none;
+  color: rgb(29, 31, 37);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  opacity: 0.5;
+  cursor: pointer;
+}
+.mention-at:hover,
+.mention-at.is-open {
+  opacity: 1;
+}
+/* the list (from the user's 1.5x screenshot: 202 wide, rows 32, avatar 24 + 8, a line before Invite, the
+   highlighted row in a 2px blue ring; shadow + radius by eye) */
+.mention-pop {
+  position: fixed;
+  z-index: 10000;
+  box-sizing: border-box;
+  width: 202px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1), var(--elev-medium);
+  color: rgb(29, 31, 37);
+  font-size: 13px;
+  line-height: 18px;
+  list-style: none;
+}
+.mention-pop__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.mention-pop__row.is-active {
+  box-shadow: inset 0 0 0 2px var(--app-blue);
+}
+.mention-pop__row--invite.has-line {
+  position: relative;
+  margin-top: 1px;
+}
+.mention-pop__row--invite.has-line::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  right: 0;
+  left: 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+.mention-pop__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mention-pop__invite-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background-color: rgb(207, 223, 255);
+  color: rgb(255, 255, 255);
+}
+.user-avatar--24 {
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
+  line-height: 24px;
+}
