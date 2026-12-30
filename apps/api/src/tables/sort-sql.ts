@@ -1,5 +1,5 @@
 import { Prisma, type PrismaClient } from '@prisma/client';
-import { parseSortParam, type FieldSummary, type SortSpec } from '@airtable/contract';
+import { GROUP_MAX, parseSortParam, type FieldSummary, type SortSpec } from '@airtable/contract';
 
 // Lesson 46: sorting in Postgres (the browser never has all 100k rows, so it can't sort them).
 // A cell lives in the jsonb `cells` column under its field id, so "sort by Name" means
@@ -82,4 +82,42 @@ export async function ensureSortIndexes(prisma: PrismaClient, sorts: SortSpec[],
       console.error('Could not create the sort index', index.name, error instanceof Error ? error.message : error);
     }
   }
+}
+
+// Lesson 48: the parts of the groups query (GET /tables/:id/groups) for ?groups=... (the view's group levels):
+//   SELECT <one stored value per level>, count(*), <sum of each number field> FROM "Record" WHERE ...
+//   GROUP BY <level keys> ORDER BY <level keys + directions>
+// Each level's key is the SAME expression its sort uses (sortKey), in the same direction, so the groups come in
+// exactly the order of the rows in the pages (which are sorted by the levels first): group 1 = the first count rows,
+// group 2 = the next ones, and so on. That's also why ours groups text case-insensitively ("Apple" = "apple") and a
+// multiple select by its first option (the sort's rules; airtable.com not measured). The value shown in the header
+// is one row's stored value (the first one Postgres meets). null = levels not usable (unknown fields).
+export function groupQueryParts(param: string | undefined, fields: FieldSummary[]) {
+  const byId = new Map(fields.map((f) => [f.id, f]));
+  const levels = parseSortParam(param)
+    .filter((s) => byId.has(s.fieldId) && SAFE_ID.test(s.fieldId))
+    .slice(0, GROUP_MAX);
+  if (levels.length === 0) return null;
+  const keys = levels.map((s, i) => `${sortKey(byId.get(s.fieldId)!).sql} AS k${i}`);
+  const values = levels.map((s) =>
+    byId.get(s.fieldId)!.type === 'createdTime'
+      ? `to_jsonb((array_agg("createdAt"))[1])`
+      : `(array_agg(cells -> ${literal(s.fieldId)}))[1]`,
+  );
+  // the sums: numbers only (jsonb_typeof), as float8 (JSON numbers); jsonb_build_object takes at most 100 arguments,
+  // so at most 50 number fields (ours)
+  const numbers = fields.filter((f) => f.type === 'number' && SAFE_ID.test(f.id)).slice(0, 50);
+  const sums = numbers.length
+    ? `jsonb_build_object(${numbers
+        .map((f) => {
+          const id = literal(f.id);
+          return `${id}, sum(CASE WHEN jsonb_typeof(cells -> ${id}) = 'number' THEN (cells ->> ${id})::float8 END)`;
+        })
+        .join(', ')})`
+    : `'{}'::jsonb`;
+  return {
+    select: Prisma.raw(`jsonb_build_array(${values.join(', ')}) AS "values", count(*)::int AS count, ${sums} AS sums, ${keys.join(', ')}`),
+    groupBy: Prisma.raw(levels.map((_, i) => `k${i}`).join(', ')),
+    orderBy: Prisma.raw(levels.map((s, i) => `k${i} ${s.direction === 'asc' ? 'ASC' : 'DESC'}`).join(', ')),
+  };
 }

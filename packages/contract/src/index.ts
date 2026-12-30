@@ -90,6 +90,25 @@ export const ViewSorts = z.array(SortSpec).max(SORT_MAX);
 export const ViewSortState = z.object({ sorts: ViewSorts, autoSort: z.boolean() });
 export type ViewSortState = z.infer<typeof ViewSortState>;
 
+// Lesson 48: a view's group levels, outermost first. Same shape as a sort (a field + a direction): grouping IS sorting
+// by those fields first (the rows of one group come together), with a header over each run of equal values.
+// GROUP_MAX = airtable.com's limit is not measured (ours: 3, enough for 2 seen in the capture).
+export const GROUP_MAX = 3;
+export const ViewGroups = z.array(SortSpec).max(GROUP_MAX);
+export type GroupSpec = SortSpec;
+// One innermost group of the grid: its value on each level (as stored in the cells, null = empty), how many rows it
+// has, and the sum of each number field over them (null = no numbers). In the grid's row order.
+// GROUP_ROWS_MAX (ours): past that many groups the list is cut (truncated) and the rest of the rows have no header.
+export const GROUP_ROWS_MAX = 2000;
+export const GroupRow = z.object({
+  values: z.array(z.unknown()),
+  count: z.number().int(),
+  sums: z.record(z.string(), z.number().nullable()),
+});
+export type GroupRow = z.infer<typeof GroupRow>;
+export const GroupList = z.object({ groups: z.array(GroupRow), truncated: z.boolean() });
+export type GroupList = z.infer<typeof GroupList>;
+
 // The sorts as ONE text for the records API: "fldA:asc,fldB:desc" ('' = no sort). It goes into the URL
 // (?sort=...), so it is also part of the TanStack Query key: another sort = other pages in the cache.
 export function sortParam(sorts: SortSpec[]): string {
@@ -100,7 +119,8 @@ export function sortParam(sorts: SortSpec[]): string {
 // Python comparison: [tuple(p.split(':')) for p in param.split(',')] with a check on each.
 export function parseSortParam(param: string | undefined): SortSpec[] {
   const sorts: SortSpec[] = [];
-  for (const part of (param ?? '').split(',').slice(0, SORT_MAX)) {
+  // lesson 48: the grid sends its group levels first, then the sorts
+  for (const part of (param ?? '').split(',').slice(0, SORT_MAX + GROUP_MAX)) {
     const [fieldId, direction] = part.split(':');
     const parsed = SortSpec.safeParse({ fieldId, direction });
     if (parsed.success && !sorts.some((s) => s.fieldId === parsed.data.fieldId)) sorts.push(parsed.data);
@@ -529,6 +549,19 @@ export const contract = c.router({
       },
       summary: "One page of a table's records",
     },
+    // Lesson 48: the groups of a grouped view, for the group headers: groups = sortParam(...) of the view's group
+    // levels, filter = the view's filter (the same rows the pages show).
+    groups: {
+      method: 'GET',
+      path: '/tables/:id/groups',
+      pathParams: z.object({ id: z.string() }),
+      query: z.object({
+        groups: z.string().min(1).max(300),
+        filter: z.string().max(FILTER_PARAM_MAX).optional(),
+      }),
+      responses: { 200: GroupList, 400: Message, 401: Message, 404: Message },
+      summary: "A grouped view's groups: values, row counts and number sums",
+    },
     // Lesson 33 (ours): add `count` fake rows at the end of the table in ONE SQL statement (the tutor's 100k test)
     generate: {
       method: 'POST',
@@ -556,6 +589,9 @@ export const contract = c.router({
         today: z.string().refine(isIsoDate, 'Use a date like 2026-12-24').optional(),
         sort: z.string().max(1000).optional(),
         filter: z.string().max(FILTER_PARAM_MAX).optional(),
+        // Lesson 48: a group's "+" row: the new row starts with that group's values (each checked against its field;
+        // one that doesn't fit is left out), so it lands in the group it was added to
+        cells: z.record(z.string(), z.unknown()).optional(),
       }),
       responses: {
         201: z.object({ record: RecordRow, total: z.number().int(), index: z.number().int().nullable() }),
@@ -878,6 +914,23 @@ export const contract = c.router({
       body: z.object({}),
       responses: { 200: z.object({ sorted: z.number().int() }), 400: Message, 401: Message, 404: Message },
       summary: "Reorder a table's rows by a view's sorts, once",
+    },
+    // Lesson 48: a view's group levels (the whole list each time, like sorts). 400: a field of another table, or the
+    // same field twice.
+    groups: {
+      method: 'GET',
+      path: '/views/:id/groups',
+      pathParams: z.object({ id: z.string() }),
+      responses: { 200: ViewGroups, 401: Message, 404: Message },
+      summary: "A view's group levels",
+    },
+    applyGroups: {
+      method: 'POST',
+      path: '/views/:id/groups',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({ groups: ViewGroups }),
+      responses: { 200: ViewGroups, 400: Message, 401: Message, 404: Message },
+      summary: "Replace a view's group levels",
     },
     // Lesson 47a: a view's filter conditions (the whole list each time, like sorts)
     filters: {

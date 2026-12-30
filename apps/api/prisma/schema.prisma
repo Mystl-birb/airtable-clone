@@ -127,6 +127,9 @@ model View {
   // "Sort" puts them in the sort's order once.
   autoSort      Boolean @default(true)
   filters       Json    @default("{\"conjunction\":\"and\",\"conditions\":[]}")
+  // Lesson 48: the view's group levels, outermost first ([{"fieldId": "fld…", "direction": "asc" | "desc"}, …], at most
+  // 3; [] = not grouped). The records API orders by them BEFORE the sorts, so each group's rows come together.
+  groups        Json    @default("[]")
 
   @@index([tableId, position])
 }

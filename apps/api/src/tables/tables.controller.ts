@@ -6,6 +6,8 @@ import { Prisma, type Field } from '@prisma/client';
 import {
   CREATABLE_FIELD_TYPES,
   FieldSummary,
+  GROUP_ROWS_MAX,
+  GroupRow,
   TEST_COLLABORATOR,
   cellSchema,
   cleanCells,
@@ -23,7 +25,7 @@ import { SESSION_COOKIE, SessionService } from '../auth/session.service';
 import { convertCells } from './convert-cells';
 import { defaultTable } from './default-table';
 import { fakeCellsSql } from './fake-cells';
-import { sortOrderSql } from './sort-sql';
+import { groupQueryParts, sortOrderSql } from './sort-sql';
 import { filterWhereSql } from './filter-sql';
 
 // jsonb can hold any JSON (a number, an array...). Cells must be an object, so anything else becomes {}.
@@ -430,6 +432,37 @@ export class TablesController {
   // for the fields with a default value (lesson 41: measured, a new row got "5.00" and "hello"; old rows don't).
   // Same lock as generate: two quick clicks (or a click during a generate) wait their turn here, so each new row
   // reads a MAX(position) nobody else is using. The count afterwards tells the grid the new row's index.
+  // GET /api/tables/:id/groups (lesson 48): the group headers of a grouped view, in the rows' order. One GROUP BY
+  // over the filtered rows (sort-sql.ts groupQueryParts); the grid adds up the counts to know where each group
+  // starts. Tested on 100k rows: see CLAUDE.md. LIMIT one more than the cap, to know whether the list was cut.
+  @TsRestHandler(contract.tables.groups)
+  groups(@Req() req: Request) {
+    return tsRestHandler(contract.tables.groups, async ({ params, query }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+      const table = await this.prisma.table.findFirst({
+        where: this.ownedTable(params.id, user.id),
+        select: { id: true, fields: true },
+      });
+      if (!table) return { status: 404, body: { message: 'Table not found' } };
+      const fields = table.fields.map(toFieldSummary);
+      const parts = groupQueryParts(query.groups, fields);
+      if (!parts) return { status: 200, body: { groups: [], truncated: false } }; // no usable level: one big list
+      const filter = filterWhereSql(query.filter, fields);
+      if ('error' in filter) return { status: 400, body: { message: filter.error } };
+      const where = filter.where
+        ? Prisma.sql`"tableId" = ${table.id} AND (${filter.where})`
+        : Prisma.sql`"tableId" = ${table.id}`;
+      const rows = await this.prisma.$queryRaw<{ values: unknown[]; count: number; sums: Record<string, number | null> }[]>`
+        SELECT ${parts.select} FROM "Record" WHERE ${where}
+        GROUP BY ${parts.groupBy} ORDER BY ${parts.orderBy} LIMIT ${GROUP_ROWS_MAX + 1}`;
+      const groups: GroupRow[] = rows
+        .slice(0, GROUP_ROWS_MAX)
+        .map((r) => ({ values: r.values, count: r.count, sums: r.sums }));
+      return { status: 200, body: { groups, truncated: rows.length > GROUP_ROWS_MAX } };
+    });
+  }
+
   @TsRestHandler(contract.tables.addRecord)
   addRecord(@Req() req: Request) {
     return tsRestHandler(contract.tables.addRecord, async ({ params, body }) => {
@@ -445,7 +478,15 @@ export class TablesController {
       // Lesson 44b: who "Current user" is. For now the test user (the only one in the list); with real accounts in
       // the list (lesson 52) this becomes user.id, the person adding the row.
       const fields = table.fields.map(toFieldSummary);
-      const cells = defaultCells(fields, body.today, TEST_COLLABORATOR.id) as Prisma.InputJsonObject;
+      const cells = defaultCells(fields, body.today, TEST_COLLABORATOR.id) as Record<string, Prisma.InputJsonValue>;
+      // Lesson 48: a group's "+" row brings that group's values; each must fit its field (cellSchema; a computed
+      // field like created time never does), one that doesn't is skipped. null = the empty group: no value.
+      for (const [fieldId, value] of Object.entries(body.cells ?? {})) {
+        const field = fields.find((f) => f.id === fieldId);
+        if (!field || value === null || field.type === 'aiText') continue;
+        const parsed = cellSchema(field).safeParse(value);
+        if (parsed.success) cells[fieldId] = parsed.data as Prisma.InputJsonValue;
+      }
 
       const { record, total } = await this.prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${table.id}))`;
@@ -814,6 +855,7 @@ export class TablesController {
                   hiddenFields: [],
                   fieldOrder: [],
                   sorts: [],
+                  groups: [],
                   frozenColumns: 1,
                   autoSort: true,
                   filters: NO_FILTERS,
@@ -860,6 +902,7 @@ export class TablesController {
             hiddenFields: copyIds(v.hiddenFields),
             fieldOrder: copyIds(v.fieldOrder),
             sorts: copySorts(v.sorts),
+            groups: copySorts(v.groups), // lesson 48: group levels name fields like sorts do
             frozenColumns: v.frozenColumns,
             autoSort: v.autoSort, // lesson 46b
             filters: copyFilters(v.filters) as Prisma.InputJsonValue, // lesson 47a
