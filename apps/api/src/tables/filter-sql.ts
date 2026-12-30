@@ -1,19 +1,37 @@
 import { Prisma } from '@prisma/client';
-import { activeConditions, parseFilterParam, type ActiveCondition, type FieldSummary } from '@airtable/contract';
+import {
+  activeFilter,
+  asDateFilter,
+  filterDay,
+  filterSpan,
+  isActiveGroup,
+  parseFilterParam,
+  type ActiveCondition,
+  type ActiveGroup,
+  type FieldSummary,
+} from '@airtable/contract';
 
-// Lesson 47a: filtering in Postgres (the browser never has all 100k rows). The active conditions become ONE
-// WHERE, joined by AND or OR. Unlike sort-sql.ts, field ids and values are PARAMETERS ($1, $2...), never SQL
-// text: a filter needs no expression index, so nothing has to be written into the SQL.
+// Lesson 47a/47b: filtering in Postgres (the browser never has all 100k rows). The active tree becomes ONE WHERE:
+// each group is a pair of brackets joined by its own AND / OR. Field ids and values are PARAMETERS ($1, $2...),
+// never SQL text.
 export type FilterSql = { where: Prisma.Sql | null } | { error: string };
 
 export function filterWhereSql(param: string | undefined, fields: FieldSummary[]): FilterSql {
   if (!param) return { where: null };
-  const filters = parseFilterParam(param);
-  if (!filters) return { error: 'That filter is not valid' };
-  const active = activeConditions(filters, fields);
-  if (active.length === 0) return { where: null };
-  const parts = active.map((c) => Prisma.sql`(${conditionSql(c)})`);
-  return { where: Prisma.join(parts, filters.conjunction === 'or' ? ' OR ' : ' AND ') };
+  const parsed = parseFilterParam(param);
+  if (!parsed) return { error: 'That filter is not valid' };
+  const active = activeFilter(parsed, fields);
+  if (active.items.length === 0) return { where: null };
+  const today = parsed.today ?? new Date().toISOString().slice(0, 10); // no day sent: the server's UTC day
+  return { where: groupSql(active, today) };
+}
+
+// (a) AND (b) AND (c OR d): recursion, like the tree. Python comparison: " AND ".join(f"({part})" for part in parts)
+function groupSql(group: ActiveGroup, today: string): Prisma.Sql {
+  const parts = group.items.map(
+    (item) => Prisma.sql`(${isActiveGroup(item) ? groupSql(item, today) : conditionSql(item, today)})`,
+  );
+  return Prisma.join(parts, group.conjunction === 'or' ? ' OR ' : ' AND ');
 }
 
 // The comparison operators (written into the SQL from this fixed list, never from the request)
@@ -28,7 +46,7 @@ function compare(left: Prisma.Sql, operator: ActiveCondition['operator'], right:
   return Prisma.sql`${left} ${Prisma.raw(COMPARE[operator] ?? '=')} ${right}`;
 }
 
-function conditionSql({ field, operator, value }: ActiveCondition): Prisma.Sql {
+function conditionSql({ field, operator, value }: ActiveCondition, today: string): Prisma.Sql {
   const key = Prisma.sql`${field.id}::text`; // the jsonb key, as a parameter
   const text = Prisma.sql`coalesce(cells ->> ${key}, '')`; // the cell as text, '' when empty
 
@@ -50,27 +68,45 @@ function conditionSql({ field, operator, value }: ActiveCondition): Prisma.Sql {
     case 'singleSelect':
     case 'multipleSelects':
     case 'singleCollaborator': {
-      // One option id (a string) or several (an array): both become an array, then "does it share an id with
-      // the wanted ones?". Python comparison: bool(set(cell_ids) & set(wanted))
+      // One id (a string) or several (an array): both become a jsonb array, then compare it with the wanted ids
       const list = Prisma.sql`(CASE jsonb_typeof(cells -> ${key})
         WHEN 'array' THEN cells -> ${key}
         WHEN 'string' THEN jsonb_build_array(cells -> ${key})
         ELSE '[]'::jsonb END)`;
       const wanted = JSON.stringify(Array.isArray(value) ? value : [value]);
+      // Python comparison: bool(set(cell_ids) & set(wanted))
       const shares = Prisma.sql`EXISTS (
         SELECT 1 FROM jsonb_array_elements_text(${list}) AS a(v)
         JOIN jsonb_array_elements_text(${wanted}::jsonb) AS b(v) USING (v))`;
-      return operator === 'is' || operator === 'isAnyOf' ? shares : Prisma.sql`NOT ${shares}`;
+      switch (operator) {
+        case 'hasAllOf': // @> = "contains every element of": set(wanted) <= set(cell_ids)
+          return Prisma.sql`${list} @> ${wanted}::jsonb`;
+        case 'isExactly': // contains each other = the same set
+          return Prisma.sql`(${list} @> ${wanted}::jsonb AND ${wanted}::jsonb @> ${list})`;
+        case 'is':
+        case 'isAnyOf':
+        case 'hasAnyOf':
+          return shares;
+        default: // isNot, isNoneOf, hasNoneOf
+          return Prisma.sql`NOT ${shares}`;
+      }
     }
     case 'date':
     case 'createdTime': {
-      // "yyyy-mm-dd" texts sort like days, so they compare as text. A date-time cell is an ISO UTC time: its
-      // first 10 letters = the UTC day (ours: airtable.com uses the field's time zone).
+      // "yyyy-mm-dd" texts sort like days, so they compare as text. A date-time cell is an ISO UTC time: its first 10
+      // letters = the UTC day (ours: airtable.com uses the field's time zone).
       const day =
         field.type === 'createdTime'
           ? Prisma.sql`to_char("createdAt", 'YYYY-MM-DD')`
           : Prisma.sql`nullif(left(cells ->> ${key}, 10), '')`;
-      return compare(day, operator, Prisma.sql`${value as string}::text`);
+      const df = asDateFilter(value);
+      if (!df) return Prisma.sql`false`;
+      if (operator === 'isWithin') {
+        const span = filterSpan(df, today);
+        return span ? Prisma.sql`${day} BETWEEN ${span[0]}::text AND ${span[1]}::text` : Prisma.sql`false`;
+      }
+      const target = filterDay(df, today);
+      return target ? compare(day, operator, Prisma.sql`${target}::text`) : Prisma.sql`false`;
     }
     default: {
       // text-like fields: any case (ours: airtable.com's case rule wasn't tested)

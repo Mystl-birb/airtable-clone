@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { NO_FILTERS, activeConditions, filterParam, type FieldSummary, type ViewFilters } from '@airtable/contract';
+import { NO_FILTERS, filterParam, filteredFieldIds, type FieldSummary, type ViewFilters } from '@airtable/contract';
+import { todayIso } from './dates';
 import { browserApi } from './api';
 
 // Lesson 47a: each view keeps its own filter conditions. Key ['views', id, 'filters'], next to 'sorts'.
@@ -28,8 +29,9 @@ export function useActiveFilters(fields: FieldSummary[] | undefined, viewId: str
     const list = fields ?? [];
     return {
       filters,
-      param: filterParam(filters, list),
-      filteredIds: new Set(activeConditions(filters, list).map((c) => c.field.id)) as ReadonlySet<string>,
+      // lesson 47b: today goes in when a relative date ("today", "the past week") is used
+      param: filterParam(filters, list, todayIso()),
+      filteredIds: filteredFieldIds(filters, list),
       ready: fields !== undefined && (data !== undefined || isError),
     };
   }, [fields, data, isError]);

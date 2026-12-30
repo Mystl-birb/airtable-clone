@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useIsMutating, useQueries, useQuery } from '@tanstack/react-query';
 import {
   createColumnHelper,
@@ -47,6 +47,7 @@ import {
   PAGE_SIZE,
   generateKey,
   recordPageQuery,
+  setCell,
   useAddChoice,
   useAddRecord,
   useCollaborators,
@@ -54,6 +55,8 @@ import {
   useDeleteRows,
   useUpdateCell,
   useUploadAttachment,
+  type CellChange,
+  type RecordQuery,
   type RowRange,
 } from '@/lib/useRecords';
 import { useDeleteField, useRestoreField, useTable, useUpdateField } from '@/lib/useTable';
@@ -83,6 +86,19 @@ const column = createColumnHelper<RecordRow>();
 // block (number, checkbox, expand), which ← can reach on airtable.com. A row number, not a record id, because the
 // keyboard can jump to rows whose page hasn't loaded yet (Ctrl+↓ in 100k rows): their record id isn't known.
 type CellPos = { index: number; fieldId: string | null };
+
+// Lesson 47c "Row filtered" (measured, scratchpad base30 + base31): a row that an edit (or a new row) puts outside
+// the view's filter doesn't vanish while it is selected. The view's count already leaves it out and the rows below
+// move up, but the row stays drawn half a row above its old place, over its neighbours, with an orange 2px ring
+// and an orange "Row filtered" tag under it. ←/→ inside it keep it; selecting another row (↑/↓, a click), Esc, or
+// anything else that lets go of the selection hides it (its title says so). Its ⓘ only explains (no click action).
+// While it shows, the selected cell's row is POPPED (-1, never a real row number): the drawn rows all compare
+// cursor.index with their own index, so none of them thinks it holds the cursor, without a check in each place.
+// index = where it was (row numbers of the rows below it now start there), query = the view it belongs to.
+const POPPED = -1;
+type Popped = { record: RecordRow; index: number; query: RecordQuery };
+const POPPED_TITLE =
+  "This row is no longer visible based on this view's filters, and will be hidden when you select another row";
 
 // The ticked rows (lesson 39). "Select all" in 100k rows must not build a set of 100k numbers, so it is stored the
 // other way round: all = every row is ticked EXCEPT the ones in rows; otherwise only the ones in rows are ticked.
@@ -155,6 +171,14 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   const [editing, setEditing] = useState<{ startText: string } | null>(null);
   // ↓ on the last row: the hint in the cell (cleared by any move)
   const [lastRowHint, setLastRowHint] = useState(false);
+  // Lesson 47c: the "Row filtered" row (null = none). It belongs to the view's filter of the moment: once the filter
+  // or sort changes it goes, with the selection on it. Set while rendering (React allows a component to change its
+  // own state there: it renders again at once, before anything is drawn), so no effect and no flash.
+  const [popped, setPopped] = useState<Popped | null>(null);
+  if (popped && popped.query !== recordQuery) {
+    setPopped(null);
+    if (cursor?.index === POPPED) setCursor(null);
+  }
   // When the grid last scrolled to the selection by itself: such a scroll must not close a just-opened editor
   const autoScrolledAt = useRef(0);
   const updateCell = useUpdateCell(tableId, recordQuery);
@@ -223,9 +247,34 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     if (scrollTarget) virtualizer.scrollToIndex(scrollTarget.index, { align: 'auto' });
   }, [scrollTarget, virtualizer]);
 
+  // The + row / the pill's + (lessons 34 + 47c): the new row, its primary cell selected with the editor open, as on
+  // airtable.com (measured in base13 and base31; until 47c ours only scrolled to it). Selected, a new row that the
+  // view's filter hides can show as a "Row filtered" row: without the selection it would never be seen.
   function add() {
     setGhostTip(null);
-    addRecord.mutate(undefined, { onSuccess: ({ total }) => setScrollTarget({ index: total - 1 }) });
+    addRow(primaryId ?? null);
+  }
+
+  // Lesson 47c: the API says where the new row is in this view (index), or null = hidden by the filter. Hidden, it
+  // becomes the "Row filtered" row at the end (index = total: under the last row). Shared by add() and Shift+Enter.
+  // query: the view when the click happened. If the filter changed before the answer came, nothing is selected.
+  function addRow(fieldId: string | null) {
+    const query = recordQuery;
+    addRecord.mutate(undefined, {
+      onSuccess: ({ record, total, index }) => {
+        if (live.current.query !== query) return;
+        const field = fieldId ? fieldsById.get(fieldId) : undefined;
+        if (index === null) {
+          setPopped({ record, index: total, query });
+          moveTo({ index: POPPED, fieldId });
+          setScrollTarget({ index: Math.max(total - 1, 0) }); // the last row in view: the new one is just under
+        } else {
+          moveTo({ index, fieldId });
+          setScrollTarget({ index });
+        }
+        if (field && opensEditor(field)) setEditing({ startText: '' });
+      },
+    });
   }
 
   // airtable.com shows one tooltip per half of the + row: at that half's left edge, 5px under the row
@@ -265,14 +314,17 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     const byPage = new Map(pages.map((page, i) => [page, loaded[i]?.records]));
     return (index: number): RecordRow | undefined => byPage.get(Math.floor(index / PAGE_SIZE))?.[index % PAGE_SIZE];
   }, [pages, loaded]);
+  // Lesson 47c: the "Row filtered" record goes to TanStack Table too (it is no longer in any page), so its row has
+  // cells like the others. Not twice: until the pages reload it is still in them.
   const windowRecords = useMemo(() => {
     const list: RecordRow[] = [];
     for (let i = firstIndex; i <= lastIndex; i++) {
       const record = recordAt(i);
       if (record) list.push(record);
     }
+    if (popped && !list.some((r) => r.id === popped.record.id)) list.push(popped.record);
     return list;
-  }, [recordAt, firstIndex, lastIndex]);
+  }, [recordAt, firstIndex, lastIndex, popped]);
 
   // useMemo: a new columns array on every render would make TanStack Table rebuild its columns every time.
   // Each column closes over its field, so the header and the cells know the field's name, type and options.
@@ -360,7 +412,10 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   const lastRow = total - 1;
 
   // Every way of selecting a cell goes through here: the editor closes, the last-row hint and the range go away
+  // Lesson 47c: anywhere but the "Row filtered" row itself = that row goes (airtable.com: "will be hidden when you
+  // select another row"; Esc, which lets go of the selection, hides it too: measured)
   function moveTo(pos: CellPos | null) {
+    if (pos?.index !== POPPED) setPopped(null);
     setCursor(pos);
     setRangeEnd(null);
     setEditing(null);
@@ -370,6 +425,14 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   function step(pos: CellPos, dir: 'up' | 'down' | 'left' | 'right', toEdge = false): CellPos {
     const col = navColumns.indexOf(pos.fieldId);
     const lastCol = navColumns.length - 1;
+    // Lesson 47c: from the "Row filtered" row, ↑ = the row drawn above it (at - 1) and ↓ = the one under it, which
+    // now has the row number it had (at). Nothing left in the view: it stays.
+    if (pos.index === POPPED && (dir === 'up' || dir === 'down')) {
+      const at = popped?.index ?? 0;
+      if (lastRow < 0) return pos;
+      if (dir === 'up') return { ...pos, index: toEdge ? 0 : Math.min(Math.max(at - 1, 0), lastRow) };
+      return { ...pos, index: toEdge ? lastRow : Math.min(at, lastRow) };
+    }
     if (dir === 'up') return { ...pos, index: toEdge ? 0 : Math.max(pos.index - 1, 0) };
     if (dir === 'down') return { ...pos, index: toEdge ? lastRow : Math.min(pos.index + 1, lastRow) };
     const next = dir === 'left' ? (toEdge ? 0 : Math.max(col - 1, 0)) : toEdge ? lastCol : Math.min(col + 1, lastCol);
@@ -472,7 +535,8 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   useEffect(() => {
     if (!seen || (rangeEnd && dragging.current)) return; // a plain click still scrolls its cell into view
     autoScrolledAt.current = Date.now();
-    virtualizer.scrollToIndex(seen.index, { align: 'auto' });
+    // lesson 47c: the "Row filtered" row is already where the user is looking (it has no row of its own to scroll to)
+    if (seen.index !== POPPED) virtualizer.scrollToIndex(seen.index, { align: 'auto' });
     const el = scrollRef.current;
     const column = seen.fieldId && !frozenLeft.has(seen.fieldId) ? grid.getColumn(seen.fieldId) : undefined;
     if (!el || !column) return;
@@ -497,8 +561,53 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     else if (!cell && active !== box) box.focus({ preventScroll: true });
   });
 
+  // Lesson 47c: the state as of the last render, for answers that arrive later (a save's answer can't use the
+  // values its function closed over: the selection may have moved since). Updated after every render.
+  const live = useRef({ cursor, popped, recordAt, query: recordQuery });
+  useLayoutEffect(() => {
+    live.current = { cursor, popped, recordAt, query: recordQuery };
+  });
+
+  // Every cell save goes through here (typing, ticking, Backspace, the popup editors). Lesson 47c, in a filtered
+  // view the answer says whether the row still matches:
+  // - no longer, and the selection is still on that row → it becomes the "Row filtered" row, in the same place;
+  // - the "Row filtered" row matches again → it goes back into the list at its row number (asked with locate);
+  // - the "Row filtered" row is edited and still doesn't match → its copy gets the saved record.
+  // Its copy is changed at once too (the cached pages, which useUpdateCell changes, no longer hold it).
+  function saveCell(change: CellChange) {
+    const query = recordQuery;
+    const p = popped?.record.id === change.recordId ? popped : null;
+    const before = p ? (p.record.cells[change.fieldId] ?? null) : null;
+    const patchPopped = (fn: (record: RecordRow) => RecordRow) =>
+      setPopped((cur) => (cur && cur.record.id === change.recordId ? { ...cur, record: fn(cur.record) } : cur));
+    if (p) patchPopped((r) => setCell(r, change.fieldId, change.value));
+    updateCell.mutateAsync({ ...change, locate: !!p }).then(
+      ({ record, visible, index }) => {
+        const now = live.current;
+        if (!query.filter || now.query !== query || !now.cursor) return;
+        const cur = now.cursor;
+        if (cur.index === POPPED && now.popped?.record.id === record.id) {
+          if (visible && index !== null) {
+            setPopped(null);
+            setCursor({ index, fieldId: cur.fieldId });
+          } else if (!visible) {
+            patchPopped(() => record);
+          }
+        } else if (!visible && cur.index !== POPPED && now.recordAt(cur.index)?.id === record.id) {
+          setPopped({ record, index: cur.index, query });
+          setCursor({ index: POPPED, fieldId: cur.fieldId });
+          setRangeEnd(null);
+        }
+      },
+      // not saved: the copy goes back too (useUpdateCell puts the cached pages back itself)
+      () => {
+        if (p) patchPopped((r) => setCell(r, change.fieldId, before));
+      },
+    );
+  }
+
   const toggle = (record: RecordRow, fieldId: string) =>
-    updateCell.mutate({ recordId: record.id, fieldId, value: record.cells[fieldId] === true ? null : true });
+    saveCell({ recordId: record.id, fieldId, value: record.cells[fieldId] === true ? null : true });
   const edit = (index: number, field: FieldSummary, startText: string) => {
     moveTo({ index, fieldId: field.id });
     setEditing({ startText });
@@ -513,7 +622,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     blurEditor();
     setMenu(null); // a click on the right-clicked cell itself closes its menu too
     const pos = { index, fieldId: field.id };
-    if (e.shiftKey && cursor?.fieldId) {
+    if (e.shiftKey && cursor?.fieldId && cursor.index !== POPPED && index !== POPPED) {
       e.preventDefault(); // no text selected by the Shift+click
       extendTo(pos);
       return;
@@ -535,7 +644,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   function dragOver(index: number, field: FieldSummary, e: React.MouseEvent) {
     if (!dragging.current) return;
     if (e.buttons !== 1) dragging.current = false; // the button was let go outside the window
-    else if (cursor?.fieldId) extendTo({ index, fieldId: field.id });
+    else if (cursor?.fieldId && cursor.index !== POPPED && index !== POPPED) extendTo({ index, fieldId: field.id });
   }
   function clickCell(record: RecordRow, field: FieldSummary) {
     const action = onSameClick.current;
@@ -606,13 +715,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   // Shift+Enter on the last row: a new empty row at the end, selected in the same column, its editor open
   // (airtable.com inserts below ANY row; inserting in the middle comes with "Insert record below", ours)
   function addBelow(pos: CellPos) {
-    const field = pos.fieldId ? fieldsById.get(pos.fieldId) : undefined;
-    addRecord.mutate(undefined, {
-      onSuccess: ({ total }) => {
-        moveTo({ index: total - 1, fieldId: pos.fieldId });
-        if (field && opensEditor(field)) setEditing({ startText: '' });
-      },
-    });
+    addRow(pos.fieldId);
   }
 
   // Keys pressed on the selected cell or the grid (the editor handles its own keys). Keys typed into anything else
@@ -627,14 +730,14 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     // block: there it stops at the first column.
     if (dir && e.key !== 'Tab' && e.shiftKey) {
       e.preventDefault();
-      if (!cursor.fieldId) return;
+      if (!cursor.fieldId || cursor.index === POPPED) return; // ours: no range from a "Row filtered" row
       const next = step(rangeEnd ?? cursor, dir, toEdge);
       extendTo(next.fieldId === null ? { ...next, fieldId: navColumns[1] } : next);
       return;
     }
     if (dir) {
       e.preventDefault();
-      if (dir === 'down' && !toEdge && cursor.index === lastRow) {
+      if (dir === 'down' && !toEdge && cursor.index !== POPPED && cursor.index === lastRow) {
         setLastRowHint(cursor.fieldId !== null); // already on the last row: the hint instead of a move
         return;
       }
@@ -647,13 +750,13 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     }
     if (e.key === 'Enter' && e.shiftKey) {
       e.preventDefault();
-      if (cursor.index === lastRow) addBelow(cursor);
+      if (cursor.index !== POPPED && cursor.index === lastRow) addBelow(cursor);
       return;
     }
     // Space opens the expanded record on airtable.com (lesson 50). Until then it only toggles a checkbox, and never
     // scrolls the grid (the browser's own Space)
     if (e.key === ' ') e.preventDefault();
-    const record = recordAt(cursor.index);
+    const record = cursor.index === POPPED ? popped?.record : recordAt(cursor.index); // lesson 47c
     const field = cursor.fieldId ? fieldsById.get(cursor.fieldId) : undefined;
     if (!record || !field) return; // the left block, or a row still loading
     const printable = e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
@@ -664,7 +767,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
       (opensEditor(field) || field.type === 'checkbox' || field.type === 'multipleAttachments')
     ) {
       e.preventDefault();
-      if (record.cells[field.id] != null) updateCell.mutate({ recordId: record.id, fieldId: field.id, value: null });
+      if (record.cells[field.id] != null) saveCell({ recordId: record.id, fieldId: field.id, value: null });
       return;
     }
     if (POPUP_EDITORS.has(field.type)) {
@@ -699,6 +802,65 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
       }
     }
   }
+  // One drawn row (the virtual rows, and lesson 47c's "Row filtered" row with index POPPED). The props that compare
+  // with cursor / range / fill need no special case for it: those hold POPPED exactly while it is the selected row.
+  function renderRow(row: Row<RecordRow>, index: number, key: React.Key, isPopped = false) {
+    return (
+      <GridRow
+        key={key}
+        row={row}
+        index={index}
+        popped={isPopped}
+        height={rowHeight}
+        primaryId={primaryId}
+        fieldsById={fieldsById}
+        filteredIds={filteredIds}
+        cursorFieldId={cursor?.index === index ? cursor.fieldId : undefined}
+        editing={cursor?.index === index ? editing : null}
+        hint={cursor?.index === index && lastRowHint}
+        rangeFieldIds={range && index >= range.top && index <= range.bottom ? rangeFieldIds : null}
+        fillFieldId={fill?.index === index ? fill.fieldId : undefined}
+        sortedIds={sortedIds}
+        frozenLeft={frozenLeft}
+        lastFrozenId={lastFrozenId}
+        checked={!isPopped && isChecked(index)}
+        onCheck={isPopped ? () => {} : checkRow} // its number is hidden (measured): nothing to tick
+        onPress={pressCell}
+        onDragOver={dragOver}
+        onClickCell={clickCell}
+        onEdit={edit}
+        onMenu={openMenu}
+        onSave={(field, value) => saveCell({ recordId: row.id, fieldId: field.id, value })}
+        onAddChoice={(field, name) =>
+          addChoice.mutate(
+            { recordId: row.id, fieldId: field.id, name },
+            // lesson 47c: the "Row filtered" row's copy isn't in the cached pages useAddChoice changes
+            {
+              onSuccess: ({ record }) =>
+                setPopped((cur) => (cur && cur.record.id === record.id ? { ...cur, record } : cur)),
+            },
+          )
+        }
+        onCloseEditor={closeEditor}
+        people={people}
+        onInvite={() => setInvite(true)}
+        onAttach={(field) => setAttachTo({ recordId: row.id, fieldId: field.id })}
+        onDropFiles={(field, files) => {
+          // lesson 44b: files dropped on the selected attachment cell go straight in, one upload each
+          for (const file of files) {
+            uploadAttachment.mutate({
+              recordId: row.id,
+              fieldId: field.id,
+              file,
+              signal: new AbortController().signal,
+              onProgress: () => {},
+            });
+          }
+        }}
+      />
+    );
+  }
+
   const loading = firstPage.isPending || !table;
   // The + row's right part spans the scrolling columns (all but the frozen ones) + 1 for the last right line,
   // like airtable.com (901 = 5 x 180 + 1)
@@ -813,53 +975,30 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
                 const record = recordAt(item.index);
                 const row = record && rowsById[record.id];
                 return row ? (
-                  <GridRow
-                    key={item.key}
-                    row={row}
-                    index={item.index}
-                    height={rowHeight}
-                    primaryId={primaryId}
-                    fieldsById={fieldsById}
-                    filteredIds={filteredIds}
-                    cursorFieldId={cursor?.index === item.index ? cursor.fieldId : undefined}
-                    editing={cursor?.index === item.index ? editing : null}
-                    hint={cursor?.index === item.index && lastRowHint}
-                    rangeFieldIds={range && item.index >= range.top && item.index <= range.bottom ? rangeFieldIds : null}
-                    fillFieldId={fill?.index === item.index ? fill.fieldId : undefined}
-                    sortedIds={sortedIds}
-                    frozenLeft={frozenLeft}
-                    lastFrozenId={lastFrozenId}
-                    checked={isChecked(item.index)}
-                    onCheck={checkRow}
-                    onPress={pressCell}
-                    onDragOver={dragOver}
-                    onClickCell={clickCell}
-                    onEdit={edit}
-                    onMenu={openMenu}
-                    onSave={(field, value) => updateCell.mutate({ recordId: row.id, fieldId: field.id, value })}
-                    onAddChoice={(field, name) => addChoice.mutate({ recordId: row.id, fieldId: field.id, name })}
-                    onCloseEditor={closeEditor}
-                    people={people}
-                    onInvite={() => setInvite(true)}
-                    onAttach={(field) => setAttachTo({ recordId: row.id, fieldId: field.id })}
-                    onDropFiles={(field, files) => {
-                      // lesson 44b: files dropped on the selected attachment cell go straight in, one upload each
-                      for (const file of files) {
-                        uploadAttachment.mutate({
-                          recordId: row.id,
-                          fieldId: field.id,
-                          file,
-                          signal: new AbortController().signal,
-                          onProgress: () => {},
-                        });
-                      }
-                    }}
-                  />
+                  renderRow(row, item.index, item.key)
                 ) : (
                   <SkeletonRow key={item.key} index={item.index} height={rowHeight} widths={skeletonWidths} frozen={frozenCount} />
                 );
               })}
               <div style={{ height: bottomSpace }} />
+              {/* Lesson 47c: the "Row filtered" row, over the others, half a row above where it was (measured: -16
+                  with 32px rows), never under the header. The tag hangs under it, at the left (sticky like the
+                  frozen part, so it stays in view when the columns scroll). */}
+              {popped && rowsById[popped.record.id] && (
+                <div
+                  className="grid__popped"
+                  style={{ top: Math.max(HEAD_HEIGHT + popped.index * rowHeight - rowHeight / 2, HEAD_HEIGHT) }}
+                >
+                  {renderRow(rowsById[popped.record.id], POPPED, 'popped', true)}
+                  <div className="grid__popped-strip">
+                    <div className="grid__popped-tag" title={POPPED_TITLE}>
+                      <AppIcon name="FunnelSimple" size={16} />
+                      Row filtered
+                      <AppIcon name="Question" size={16} />
+                    </div>
+                  </div>
+                </div>
+              )}
               <button
                 type="button"
                 className="grid__ghost"
@@ -884,6 +1023,10 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
       </div>
       {/* the frozen part's right edge: one line over the whole height, above the cells that scroll under it */}
       <div className="grid__frozen-edge" aria-hidden="true" />
+      {/* Lesson 47b (measured): no row matches the filter */}
+      {!loading && total === 0 && filter !== '' && (
+        <div className="grid__filtered-empty">All records are filtered</div>
+      )}
       {/* lesson 46c: drag the frozen edge to freeze more or fewer columns */}
       {!loading && freezeEdges.length > 0 && (
         <FreezeDivider edges={freezeEdges} count={frozenCount} onFreeze={(count) => freezeColumns.mutate({ count })} />
@@ -989,6 +1132,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
 function GridRow({
   row,
   index,
+  popped,
   height,
   primaryId,
   fieldsById,
@@ -1018,6 +1162,7 @@ function GridRow({
 }: {
   row: Row<RecordRow>;
   index: number;
+  popped: boolean; // lesson 47c: the "Row filtered" row (index POPPED): no row number, the expand button shown
   height: number;
   primaryId: string | undefined;
   fieldsById: Map<string, FieldSummary>;
@@ -1049,15 +1194,16 @@ function GridRow({
   return (
     <div
       role="row"
-      aria-rowindex={index + 2}
+      aria-rowindex={popped ? undefined : index + 2}
       aria-selected={checked}
-      className={checked ? 'grid__row is-checked' : 'grid__row'}
+      aria-description={popped ? 'Row filtered' : undefined}
+      className={['grid__row', checked && 'is-checked', popped && 'is-popped'].filter(Boolean).join(' ')}
       style={{ height }}
     >
       {/* the left block: selectable by the keyboard (← from the first column), with the same ring as a cell */}
       <div
         role="toolbar"
-        aria-label={`Row ${index + 1} actions`}
+        aria-label={popped ? 'Filtered row actions' : `Row ${index + 1} actions`}
         className={actionsSelected ? 'grid__actions is-cursor' : 'grid__actions'}
         tabIndex={actionsSelected ? 0 : undefined}
         data-cell=""

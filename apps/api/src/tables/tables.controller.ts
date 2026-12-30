@@ -16,6 +16,7 @@ import {
   NO_FILTERS,
   ViewFilters,
   type FieldType,
+  mapFilterConditions,
 } from '@airtable/contract';
 import { PrismaService } from '../prisma/prisma.service';
 import { SESSION_COOKIE, SessionService } from '../auth/session.service';
@@ -86,6 +87,39 @@ export class TablesController {
   // The WHERE that says "this table, if this user may see it"
   private ownedTable(id: string, userId: string): Prisma.TableWhereInput {
     return { id, deletedAt: null, base: { deletedAt: null, workspace: { ownerId: userId } } };
+  }
+
+  // Lesson 47c: where one record stands in a view (the view's ?sort= and ?filter= strings, as the grid sends them).
+  // - visible: does the filter let it through? One EXISTS on the record's own row: cheap, asked after every edit.
+  // - locate: also its row number among the rows the view shows, and how many that is. row_number() numbers the
+  //   view in the SAME order the pages use (sort, then position), so index i here = row i in the grid. That numbers
+  //   the whole view (~70-100 ms on 100k rows), so only when the grid needs a place (a new row, a "Row filtered"
+  //   row that matches again). Python comparison: rows = sorted(filter(match, table)); rows.index(record).
+  private async placeInView(
+    tableId: string,
+    recordId: string,
+    fields: FieldSummary[],
+    sort: string | undefined,
+    filter: string | undefined,
+    locate: boolean,
+  ): Promise<{ visible: boolean; index: number | null; total: number | null } | { error: string }> {
+    const filtered = filterWhereSql(filter, fields);
+    if ('error' in filtered) return filtered;
+    const shown = filtered.where ? Prisma.sql`AND (${filtered.where})` : Prisma.empty;
+    if (!locate) {
+      if (!filtered.where) return { visible: true, index: null, total: null }; // no filter: everything shows
+      const [row] = await this.prisma.$queryRaw<{ ok: boolean }[]>`
+        SELECT EXISTS (SELECT 1 FROM "Record" WHERE id = ${recordId} ${shown}) AS ok`;
+      return { visible: row.ok, index: null, total: null };
+    }
+    const order = sortOrderSql(sort, fields) ?? Prisma.raw('position');
+    // ::int turns Postgres' bigint into a plain JavaScript number; i is NULL when the filter leaves the record out
+    const [row] = await this.prisma.$queryRaw<{ i: number | null; n: number }[]>`
+      WITH v AS (
+        SELECT id, row_number() OVER (ORDER BY ${order}) - 1 AS i FROM "Record" WHERE "tableId" = ${tableId} ${shown}
+      )
+      SELECT (SELECT i FROM v WHERE id = ${recordId})::int AS i, (SELECT count(*) FROM v)::int AS n`;
+    return { visible: row.i !== null, index: row.i, total: row.n };
   }
 
   // GET /api/tables/:id: the table + its fields in column order
@@ -410,7 +444,8 @@ export class TablesController {
       // Lesson 43: body.today = the user's date, for date fields that default to the current date
       // Lesson 44b: who "Current user" is. For now the test user (the only one in the list); with real accounts in
       // the list (lesson 52) this becomes user.id, the person adding the row.
-      const cells = defaultCells(table.fields.map(toFieldSummary), body.today, TEST_COLLABORATOR.id) as Prisma.InputJsonObject;
+      const fields = table.fields.map(toFieldSummary);
+      const cells = defaultCells(fields, body.today, TEST_COLLABORATOR.id) as Prisma.InputJsonObject;
 
       const { record, total } = await this.prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${table.id}))`;
@@ -422,10 +457,15 @@ export class TablesController {
         const total = await tx.record.count({ where: { tableId: table.id } });
         return { record, total };
       });
-      return {
-        status: 201,
-        body: { record: { id: record.id, cells, createdAt: record.createdAt.toISOString() }, total },
-      };
+      const row = { id: record.id, cells, createdAt: record.createdAt.toISOString() };
+      // Lesson 47c: sorted or filtered, the new row's place (or whether it shows at all) comes from the view. After
+      // the transaction: the row is saved, the lock is free, and the numbering only reads.
+      if (body.sort || body.filter) {
+        const place = await this.placeInView(table.id, record.id, fields, body.sort, body.filter, true);
+        if ('error' in place) return { status: 400, body: { message: place.error } };
+        return { status: 201, body: { record: row, total: place.total ?? total, index: place.index } };
+      }
+      return { status: 201, body: { record: row, total, index: total - 1 } }; // by position: the last row
     });
   }
 
@@ -508,7 +548,7 @@ export class TablesController {
           id: params.id,
           table: { deletedAt: null, base: { deletedAt: null, workspace: { ownerId: user.id } } },
         },
-        select: { id: true, createdAt: true, table: { select: { fields: true } } },
+        select: { id: true, tableId: true, createdAt: true, table: { select: { fields: true } } },
       });
       if (!record) return { status: 404, body: { message: 'Record not found' } };
       const fields = record.table.fields.map(toFieldSummary);
@@ -540,12 +580,19 @@ export class TablesController {
       }
       const [row] = await this.prisma.$queryRaw<{ cells: Prisma.JsonValue }[]>`
         UPDATE "Record" SET cells = ${sql}, "updatedAt" = now() WHERE id = ${record.id} RETURNING cells`;
+      // Lesson 47c: after the write, does the view's filter still let the row through? (+ its place, on request)
+      const place = await this.placeInView(record.tableId, record.id, fields, body.sort, body.filter, !!body.locate);
+      if ('error' in place) return { status: 400, body: { message: place.error } };
       return {
         status: 200,
         body: {
-          id: record.id,
-          cells: cleanCells(fields, toObject(row.cells)),
-          createdAt: record.createdAt.toISOString(),
+          record: {
+            id: record.id,
+            cells: cleanCells(fields, toObject(row.cells)),
+            createdAt: record.createdAt.toISOString(),
+          },
+          visible: place.visible,
+          index: place.index,
         },
       };
     });
@@ -784,15 +831,16 @@ export class TablesController {
                   : [],
               )
             : [];
-      // lesson 47a: filter conditions name fields too. Option / user ids in their values stay the same: the
-      // copied fields keep their options.
+
+      // lesson 47a/47b: filter conditions name fields too, also inside groups. Option / user ids in their values
+      // stay the same: the copied fields keep their options.
       const copyFilters = (json: unknown) => {
         const parsed = ViewFilters.safeParse(json);
         if (!parsed.success) return NO_FILTERS;
         return {
           conjunction: parsed.data.conjunction,
-          conditions: parsed.data.conditions.flatMap((c) =>
-            newFieldId[c.fieldId] ? [{ ...c, fieldId: newFieldId[c.fieldId] }] : [],
+          conditions: mapFilterConditions(parsed.data.conditions, (c) =>
+            newFieldId[c.fieldId] ? { ...c, fieldId: newFieldId[c.fieldId] } : null,
           ),
         };
       };
