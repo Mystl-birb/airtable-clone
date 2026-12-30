@@ -83,15 +83,9 @@ Every colour, size and hover state is measured from airtable.com with Playwright
 - [x] 49. Search in view (`pg_trgm` + full-text search)
 - [x] 50. Expanded record
 - [x] 50.1: insert record above/ below + duplicate record
-- [ ] 55. Kanban view
-- [ ] 56. Kanban drag and drop
-
 ### Phase 4: sharing, Kanban and the AI chatbot
-
-
 - [ ] 53. Permissions
 - [ ] 54. Admin page
-
 - [ ] 57. Chatbot panel
 - [ ] 58. Chatbot API route (Claude Haiku)
 - [ ] 59. Streaming replies
