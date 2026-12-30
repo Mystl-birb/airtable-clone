@@ -317,6 +317,43 @@ export const contract = c.router({
       },
       summary: 'Log out (deletes the session, clears the cookie)',
     },
+    // Lesson 19b: the account page's Overview. airtable.com keeps a first and a last name; we keep one `name`
+    // ("first last") and the form splits it at the first space.
+    updateName: {
+      method: 'PATCH',
+      path: '/auth/me/name',
+      body: z.object({
+        firstName: z.string().trim().min(1, 'Enter your first name').max(100, 'Your first name is too long'),
+        lastName: z.string().trim().max(100, 'Your last name is too long'),
+      }),
+      responses: { 200: AuthUser, 401: Message },
+      summary: 'Change your name (account page)',
+    },
+    // Needs your current password (ours: no verification email is sent; the new email is used at once)
+    updateEmail: {
+      method: 'PATCH',
+      path: '/auth/me/email',
+      body: z.object({
+        email: z.string().trim().toLowerCase().email('Enter a valid email address'),
+        password: z.string().max(3000, 'Your password is too long'),
+      }),
+      responses: { 200: AuthUser, 400: Message, 401: Message, 409: Message },
+      summary: 'Change your email (needs your current password)',
+    },
+    // Needs the current password, unless the account has none yet (Google / dev login users: this sets one)
+    updatePassword: {
+      method: 'PATCH',
+      path: '/auth/me/password',
+      body: z.object({
+        newPassword: z
+          .string()
+          .min(8, 'Use at least 8 characters for your password')
+          .max(3000, 'Your password is too long'),
+        password: z.string().max(3000, 'Your password is too long'),
+      }),
+      responses: { 200: Message, 400: Message, 401: Message },
+      summary: 'Change (or set) your password; your other browsers are logged out',
+    },
   },
   bases: {
     // Home page: every base in the logged-in user's workspaces, most recently opened first.

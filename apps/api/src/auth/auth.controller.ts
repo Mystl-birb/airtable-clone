@@ -5,7 +5,7 @@ import { Prisma } from '@prisma/client';
 import { contract } from '@airtable/contract';
 import { PrismaService } from '../prisma/prisma.service';
 import { hashPassword, verifyPassword } from './password';
-import { SESSION_COOKIE, SessionService } from './session.service';
+import { SESSION_COOKIE, SessionService, hashToken } from './session.service';
 
 // /api/auth/* routes, as described in the contract.
 // passthrough: true = we only add a cookie to Nest's response; ts-rest still sends the body.
