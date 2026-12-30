@@ -568,6 +568,62 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     live.current = { cursor, popped, recordAt, query: recordQuery };
   });
 
+  // Lesson 47c fix (user): a press ANYWHERE but the "Row filtered" row hides it, not only another row (the empty
+  // grid under the rows, the header, the toolbar, outside the grid). Its own editor parts (portals) and menus
+  // opened from it (right-click) don't count. The selection goes with it: its row is gone.
+  const hidePopped = useRef(() => {});
+  hidePopped.current = () => moveTo(null);
+  useEffect(() => {
+    if (!popped) return;
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement;
+      if (target.closest(`.grid__popped, [role="menu"], ${EDITOR_PARTS}`)) return;
+      if (target.closest('.grid__row')) return; // another row: its own mousedown already moves the selection there
+      if (live.current.cursor?.index === POPPED) hidePopped.current();
+      else setPopped(null);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  }, [popped]);
+
+  // Rows slide to their new place instead of jumping (user, 2026-12-30; ours, airtable.com's motion not measured):
+  // a filter, sort, delete, a new row, the "Row filtered" row leaving the list. The FLIP trick: after each render,
+  // compare every drawn row's top with where it was last time (by record id); a row that moved is drawn back at its
+  // old place with a transform and animated to its new one. Only rows that are drawn both times can slide; a row
+  // seen within the last second counts too (a filter change shows skeletons for a moment in between). A row height
+  // change moves everything: no slide then. Python comparison: a dict {record_id: (top, seen_at)} kept between frames.
+  const rowTops = useRef(new Map<string, { top: number; at: number }>());
+  const lastRowHeight = useRef(rowHeight);
+  useLayoutEffect(() => {
+    const box = scrollRef.current;
+    if (!box) return;
+    const now = performance.now();
+    const prev = rowTops.current;
+    const next = new Map<string, { top: number; at: number }>();
+    const slide = lastRowHeight.current === rowHeight;
+    lastRowHeight.current = rowHeight;
+    for (const el of box.querySelectorAll<HTMLElement>('[data-record-id]')) {
+      const id = el.dataset.recordId!;
+      const top = el.offsetTop; // its place in the layout (a transform doesn't change it)
+      next.set(id, { top, at: now });
+      const was = prev.get(id);
+      if (!slide || !was || was.top === top) continue;
+      // still sliding from the last change: start from where it is drawn now, not from its old place
+      const running = el.getAnimations();
+      const shown = getComputedStyle(el).transform;
+      const offset = running.length && shown !== 'none' ? new DOMMatrixReadOnly(shown).m42 : 0;
+      running.forEach((a) => a.cancel());
+      const from = was.top - top + offset;
+      if (Math.abs(from) > box.clientHeight) continue; // from far away: it just appears
+      el.animate([{ transform: `translateY(${from}px)` }, { transform: 'translateY(0)' }], {
+        duration: 200,
+        easing: 'ease-out',
+      });
+    }
+    for (const [id, was] of prev) if (!next.has(id) && now - was.at < 1000) next.set(id, was);
+    rowTops.current = next;
+  });
+
   // Every cell save goes through here (typing, ticking, Backspace, the popup editors). Lesson 47c, in a filtered
   // view the answer says whether the row still matches:
   // - no longer, and the selection is still on that row → it becomes the "Row filtered" row, in the same place;
@@ -991,10 +1047,15 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
                 >
                   {renderRow(rowsById[popped.record.id], POPPED, 'popped', true)}
                   <div className="grid__popped-strip">
-                    <div className="grid__popped-tag" title={POPPED_TITLE}>
+                    <div className="grid__popped-tag">
                       <AppIcon name="FunnelSimple" size={16} />
                       Row filtered
-                      <AppIcon name="Question" size={16} />
+                      <span className="grid__popped-help">
+                        <AppIcon name="Question" size={16} />
+                        <span className="grid__popped-tip" role="tooltip">
+                          {POPPED_TITLE}
+                        </span>
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -1197,6 +1258,7 @@ function GridRow({
       aria-rowindex={popped ? undefined : index + 2}
       aria-selected={checked}
       aria-description={popped ? 'Row filtered' : undefined}
+      data-record-id={popped ? undefined : row.original.id}
       className={['grid__row', checked && 'is-checked', popped && 'is-popped'].filter(Boolean).join(' ')}
       style={{ height }}
     >

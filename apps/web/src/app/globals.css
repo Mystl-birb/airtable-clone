@@ -13246,8 +13246,29 @@ button.grid__check {
 .grid__popped-tag .app-icon:first-child {
   margin-right: 4px;
 }
-.grid__popped-tag .app-icon:last-child {
+.grid__popped-help {
+  position: relative;
+  display: inline-flex;
   margin-left: 8px;
+}
+/* The tag's tooltip (user's screenshot of airtable.com, 1.5x): dark like the other tooltips, ONE line, its left
+   edge under the ? icon, ~2px under the tag. Size from the screenshot: 22 tall, the text 547 wide. */
+.grid__popped-tip {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  display: none;
+  padding: 3px 8px;
+  border-radius: 3px;
+  background-color: rgb(49, 53, 62);
+  font-size: 12px;
+  line-height: 16px;
+  color: rgb(255, 255, 255);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.grid__popped-tag:hover .grid__popped-tip {
+  display: block;
 }
 
 /* The editor (once a sort exists): 452 wide, no padding of its own; the body has 12, the grey footer none */
