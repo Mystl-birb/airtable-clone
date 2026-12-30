@@ -26,7 +26,7 @@ export function useUpdateName() {
 export function useUpdateEmail() {
   const router = useRouter();
   return useMutation({
-    mutationFn: async (body: { email: string; password: string }) => {
+    mutationFn: async (body: { email: string }) => {
       const res = await browserApi.auth.updateEmail({ body });
       if (res.status !== 200) throw failure(res.body, 'Could not save your email. Please try again.');
     },
