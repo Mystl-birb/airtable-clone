@@ -2,7 +2,7 @@ import { Controller, Req } from '@nestjs/common';
 import { TsRestHandler, tsRestHandler } from '@ts-rest/nest';
 import type { Request } from 'express';
 import type { Prisma } from '@prisma/client';
-
+import { ensureSortIndexes, sortOrderSql } from './sort-sql';
 import { PrismaService } from '../prisma/prisma.service';
 import { SESSION_COOKIE, SessionService } from '../auth/session.service';
 import {
@@ -13,7 +13,6 @@ import {
   type ColumnWidths,
   type SortSpec,
   type ViewColumns,
-  conditionError, 
   NO_FILTERS, 
   ViewFilters, 
   type FieldSummary,
