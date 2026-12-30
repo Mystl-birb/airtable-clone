@@ -29,6 +29,23 @@ const GROUPS: Item[][] = [
   [{ icon: 'Trash', label: 'Delete record', danger: true }],
 ];
 
+// Lesson 51: the List view's record menu (measured, scratchpad base35 w232): no Ask Omni, no Insert above / below.
+// Duplicate, Expand and Delete work; the template items, Add comment and the copy items are decorative.
+const LIST_GROUPS: Item[][] = [
+  [
+    { icon: 'Copy', label: 'Duplicate record' },
+    { icon: 'FileText', label: 'Create record template' },
+    { icon: 'PaintBucket', label: 'Apply template' },
+    { icon: 'ArrowsOutSimple', label: 'Expand record' },
+  ],
+  [
+    { icon: 'Chat', label: 'Add comment' },
+    { icon: 'Link', label: 'Copy record URL' },
+    { icon: 'ClipboardText', label: 'Copy record ID' },
+  ],
+  [{ icon: 'Trash', label: 'Delete record', danger: true }],
+];
+
 // Lesson 39: right-click inside a selection of several records (a range over 2+ rows, or ticked rows) → this
 // shorter menu instead (measured: "Ask Omni about 2 records", then the two items, same look). Delete works.
 const selectionGroups = (count: number): Item[][] => [
@@ -49,6 +66,7 @@ export function RecordMenu({
   onDelete,
   onExpand,
   onInsert,
+  variant = 'grid',
 }: {
   at: { left: number; top: number }; // the mouse position of the right-click
   anchorRef: RefObject<HTMLElement | null>; // the cell: Esc puts the focus back on it
@@ -57,8 +75,9 @@ export function RecordMenu({
   onDelete: () => void; // the record, or every selected record
   onExpand?: () => void; // lesson 50: "Expand record"
   onInsert?: (how: 'above' | 'below' | 'duplicate') => void; // a blank row above / below it, or a copy under it
+  variant?: 'grid' | 'list'; // lesson 51: the List view has its own items
 }) {
-  const groups = count === undefined ? GROUPS : selectionGroups(count);
+  const groups = count !== undefined ? selectionGroups(count) : variant === 'list' ? LIST_GROUPS : GROUPS;
   const menuRef = useRef<HTMLUListElement>(null);
   const [pos, setPos] = useState(at);
   usePopup({ popupRef: menuRef, anchorRef, onClose, itemSelector: '[role="menuitem"]' });

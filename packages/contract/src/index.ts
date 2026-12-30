@@ -42,8 +42,11 @@ export type TrashedBase = z.infer<typeof TrashedBase>;
 const TableSummary = z.object({ id: z.string(), name: z.string() });
 export type TableSummary = z.infer<typeof TableSummary>;
 
-// Lesson 30b: one view as the view sidebar needs it (id + name, in sidebar order). Only grid views exist.
-const ViewSummary = z.object({ id: z.string(), name: z.string() });
+// Lesson 30b: one view as the view sidebar needs it (id + name, in sidebar order).
+// Lesson 51 (List view): its type. Grid and List work; Calendar, Gallery, Kanban... stay decorative.
+export const VIEW_TYPES = ['grid', 'list'] as const;
+export type ViewType = (typeof VIEW_TYPES)[number];
+const ViewSummary = z.object({ id: z.string(), name: z.string(), type: z.enum(VIEW_TYPES) });
 export type ViewSummary = z.infer<typeof ViewSummary>;
 
 // A tab + its views: what the base page needs to draw the tab bar AND the view sidebar of any table
@@ -293,6 +296,7 @@ export const contract = c.router({
       body: z.object({ email: z.string().trim().toLowerCase().email() }),
       responses: {
         200: AuthUser,
+        403: Message, // production: the email belongs to a password / Google account
         404: Message,
       },
       summary: 'Dev login: start a session for any email (sets the session cookie)',
@@ -834,13 +838,13 @@ export const contract = c.router({
       method: 'POST',
       path: '/tables/:tableId/views',
       pathParams: z.object({ tableId: z.string() }),
-      body: z.object({ name: ViewName }),
+      body: z.object({ name: ViewName, type: z.enum(VIEW_TYPES).default('grid') }),
       responses: {
         201: ViewSummary,
         401: Message,
         404: Message, // no such table, someone else's, or deleted
       },
-      summary: 'Add a grid view to a table',
+      summary: 'Add a grid or list view to a table',
     },
     // View menu → Rename view (in the sidebar row), or the name box after Duplicate view
     rename: {

@@ -306,8 +306,9 @@ function FieldLabel({ field, className }: { field: FieldSummary; className: stri
   );
 }
 
-// The editor for one field, by type
-function FieldEditor({
+// The editor for one field, by type. Lesson 51: the List view's cells reuse it (exported); autoFocus = the text
+// boxes get the focus when they appear (a click on a list cell starts typing at once).
+export function FieldEditor({
   tableId,
   field,
   record,
@@ -319,6 +320,7 @@ function FieldEditor({
   onAddChoice,
   onAttach,
   onInvite,
+  autoFocus = false,
 }: {
   tableId: string;
   field: FieldSummary;
@@ -331,6 +333,7 @@ function FieldEditor({
   onAddChoice: (name: string) => void;
   onAttach: () => void;
   onInvite: () => void;
+  autoFocus?: boolean;
 }) {
   const value = field.type === 'createdTime' ? record.createdAt : (record.cells[field.id] ?? null);
   switch (field.type) {
@@ -338,12 +341,15 @@ function FieldEditor({
     case 'email':
     case 'url':
     case 'phoneNumber':
-      return <TextInput className="record-field__input" label={field.name} value={value} onSave={onSave} />;
+      return (
+        <TextInput className="record-field__input" label={field.name} value={value} autoFocus={autoFocus} onSave={onSave} />
+      );
     case 'multilineText':
       return (
         <div className="record-field__long">
           <MentionTextArea
             className="record-field__input"
+            autoFocus={autoFocus}
             label={field.name}
             value={value}
             people={people}
@@ -353,7 +359,7 @@ function FieldEditor({
         </div>
       );
     case 'number':
-      return <NumberInput field={field} value={value} onSave={onSave} />;
+      return <NumberInput field={field} value={value} autoFocus={autoFocus} onSave={onSave} />;
     case 'checkbox':
       return (
         <button
@@ -496,10 +502,12 @@ function TextInput({
 function NumberInput({
   field,
   value,
+  autoFocus = false,
   onSave,
 }: {
   field: Extract<FieldSummary, { type: 'number' }>;
   value: unknown;
+  autoFocus?: boolean;
   onSave: (value: number | null) => void;
 }) {
   const number = typeof value === 'number' ? value : null;
@@ -509,6 +517,7 @@ function NumberInput({
       className="record-field__input"
       aria-label="Number field"
       inputMode="decimal"
+      autoFocus={autoFocus}
       value={draft ?? (number === null ? '' : formatNumber(number, field.options))}
       onFocus={() => setDraft(number === null ? '' : String(number))}
       onChange={(e) => {

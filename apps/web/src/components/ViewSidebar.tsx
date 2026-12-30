@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
-import type { ViewSummary } from '@airtable/contract';
+import type { ViewSummary, ViewType } from '@airtable/contract';
 import { AppIcon } from './AppIcon';
 import { ViewCreateDialog } from './ViewCreateDialog';
 import { ViewCreateMenu } from './ViewCreateMenu';
@@ -12,13 +12,26 @@ import { ViewNameInput } from './ViewNameInput';
 type At = { top: number; left: number };
 
 // The suggested name in "Create new view": the first free "Grid N", counting from the number of views + 1
-// (airtable.com suggested "Grid 2" next to one view)
-function suggestName(views: ViewSummary[]) {
+// (airtable.com suggested "Grid 2" next to one view). Lesson 51: a list is "List" (the name airtable.com gave the
+// user's first list), then the first free "List N" from 2 (ours).
+function suggestName(views: ViewSummary[], type: ViewType) {
   const taken = new Set(views.map((v) => v.name));
+  if (type === 'list') {
+    if (!taken.has('List')) return 'List';
+    let n = 2;
+    while (taken.has(`List ${n}`)) n++;
+    return `List ${n}`;
+  }
   let n = views.length + 1;
   while (taken.has(`Grid ${n}`)) n++;
   return `Grid ${n}`;
 }
+
+// Lesson 51: each view's icon + its colour class, by type (the Create new menu's icons)
+export const VIEW_ICON = {
+  grid: { icon: 'GridFeature', tone: 'view-icon--grid' },
+  list: { icon: 'ListFeature', tone: 'view-icon--list' },
+} as const;
 
 // The view sidebar's inside (lessons 30 + 30b): "Create new..." (menu of view types → the Create new view dialog),
 // "Find a view" with the ⚙ options, then the table's views. ViewArea draws the frame around it that opens and
@@ -40,7 +53,7 @@ export function ViewSidebar({
   renamingId: string | null; // the view whose sidebar row is a name box right now
   creating: boolean; // the create request is on its way
   onOpen: (id: string) => void;
-  onCreate: (name: string) => Promise<void>; // resolves once the view exists (the dialog closes then)
+  onCreate: (name: string, type: ViewType) => Promise<void>; // resolves once the view exists (the dialog closes then)
   onRename: (id: string) => void;
   onRenameDone: (id: string, name: string | null) => void;
   onDuplicate: (id: string) => void;
@@ -52,7 +65,7 @@ export function ViewSidebar({
 
   // Which popup is open, and where (fixed position from its button)
   const [createAt, setCreateAt] = useState<At | null>(null);
-  const [dialogAt, setDialogAt] = useState<At | null>(null);
+  const [dialogAt, setDialogAt] = useState<(At & { type: ViewType }) | null>(null);
   const [optionsAt, setOptionsAt] = useState<At | null>(null);
   const [rowMenu, setRowMenu] = useState<{ at: At; id: string } | null>(null);
   const createRef = useRef<HTMLButtonElement>(null);
@@ -70,12 +83,13 @@ export function ViewSidebar({
     const r = createRef.current!.getBoundingClientRect();
     setCreateAt({ top: r.top, left: r.right + 8 });
   }
-  function openDialog() {
-    setDialogAt(createAt);
+  function openDialog(type: ViewType) {
+    if (createAt) setDialogAt({ ...createAt, type });
     setCreateAt(null);
   }
   function create(name: string) {
-    onCreate(name).then(closeDialog, () => {}); // failed: the dialog stays open, so nothing typed is lost
+    if (!dialogAt) return;
+    onCreate(name, dialogAt.type).then(closeDialog, () => {}); // failed: the dialog stays open, so nothing typed is lost
   }
   // ⚙: 8px under the button, left edges lined up
   function toggleOptions() {
@@ -148,7 +162,7 @@ export function ViewSidebar({
                 }}
               >
                 <span className="view-row__main">
-                  <AppIcon name="GridFeature" size={16} className="view-row__icon view-icon--grid" />
+                  <AppIcon name={VIEW_ICON[v.type].icon} size={16} className={`view-row__icon ${VIEW_ICON[v.type].tone}`} />
                   {/* On hover the grid icon turns into a ☆ (airtable.com). Decorative: no favorites list yet */}
                   {!renaming && (
                     <button
@@ -199,12 +213,13 @@ export function ViewSidebar({
         </ul>
       </div>
 
-      {createAt && <ViewCreateMenu at={createAt} anchorRef={createRef} onClose={closeCreate} onGrid={openDialog} />}
+      {createAt && <ViewCreateMenu at={createAt} anchorRef={createRef} onClose={closeCreate} onPick={openDialog} />}
       {dialogAt && (
         <ViewCreateDialog
+          key={dialogAt.type} // a new type = a fresh dialog with its own suggested name
           at={dialogAt}
           anchorRef={createRef}
-          suggestedName={suggestName(views)}
+          suggestedName={suggestName(views, dialogAt.type)}
           busy={creating}
           onCreate={create}
           onClose={closeDialog}

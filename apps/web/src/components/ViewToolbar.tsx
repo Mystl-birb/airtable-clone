@@ -19,9 +19,11 @@ import { useMoveField, useShowOrHide, useViewFields } from '@/lib/useViewColumns
 import { useActiveSorts, useApplySorts, useAutoSort, useSortOnce } from '@/lib/useViewSorts';
 import { useActiveFilters, useApplyFilters } from '@/lib/useViewFilters';
 import { FilterPopover } from './FilterPopover';
+import { CustomizeRowsPopover } from './CustomizeRowsPopover';
+import type { ViewType } from '@airtable/contract';
 import { useActiveGroups, useApplyGroups, useCollapsedGroups } from '@/lib/useViewGroups';
 
-type Tool = 'hide' | 'filter' | 'group' | 'sort' | 'color' | 'height' | 'share';
+type Tool = 'hide' | 'filter' | 'group' | 'sort' | 'color' | 'height' | 'share' | 'levels' | 'rows';
 
 // The buttons, in airtable.com's order. label = what is written next to the icon (Row height has none);
 // aria = Airtable's aria-label; tip = its tooltip (only these two have one).
@@ -35,6 +37,14 @@ const TOOLS: { key: Tool; aria: string; label?: string; icon: IconName; tip?: st
   { key: 'share', aria: 'Share and sync', label: 'Share and sync', icon: 'ArrowSquareOut', tip: 'Share view' },
 ];
 
+// Lesson 51: a List view's toolbar (measured, scratchpad base36): Set levels (does nothing: user's choice) and
+// Customize rows first, no Hide fields (Customize rows shows / hides) and no Share and sync.
+const LIST_TOOLS: typeof TOOLS = [
+  { key: 'levels', aria: 'Set levels', label: 'Set levels', icon: 'LevelsForListFeature' },
+  { key: 'rows', aria: 'Customize rows', label: 'Customize rows', icon: 'Cog' },
+  ...TOOLS.filter((t) => ['filter', 'group', 'sort', 'color', 'height'].includes(t.key)),
+];
+
 // Where each popup opens, measured on airtable.com (button = r):
 // - Hide fields / Group / Sort: 4px under the button, right edge 8px past the button's right edge;
 // - Filter / Color: 4px under, right edges lined up;
@@ -44,6 +54,8 @@ function placeFor(tool: Tool, r: DOMRect): At {
   const vw = document.documentElement.clientWidth; // the window without its scrollbar
   switch (tool) {
     case 'hide':
+    case 'rows':
+    case 'levels':
     case 'group':
     case 'sort':
       return { top: r.bottom + 4, right: vw - (r.right + 8) };
@@ -69,11 +81,13 @@ function placeFor(tool: Tool, r: DOMRect): At {
 export function ViewToolbar({
   tableId,
   viewId,
+  viewType = 'grid',
   rowHeight,
   onRowHeight,
 }: {
   tableId?: string;
   viewId?: string;
+  viewType?: ViewType; // lesson 51: a list has its own buttons
   rowHeight: RowHeight;
   onRowHeight: (value: RowHeight) => void;
 }) {
@@ -135,6 +149,7 @@ export function ViewToolbar({
   }, []);
 
   function toggle(tool: Tool, button: HTMLButtonElement) {
+    if (tool === 'levels') return; // decorative (user's choice)
     if (open?.tool === tool) return close();
     anchorRef.current = button;
     setOpen({ tool, at: placeFor(tool, button.getBoundingClientRect()) });
@@ -150,7 +165,7 @@ export function ViewToolbar({
   return (
     <div className="view-toolbar" role="region" aria-label="View configuration">
       <div className="view-tools">
-        {TOOLS.map((t) => (
+        {(viewType === 'list' ? LIST_TOOLS : TOOLS).map((t) => (
           <button
             key={t.key}
             type="button"
@@ -200,6 +215,14 @@ export function ViewToolbar({
           hidden={hidden}
           onShowOrHide={(fieldIds, hide) => showOrHide.mutate({ fieldIds, hidden: hide })}
           onMove={(fieldId, index, order) => moveField.mutate({ fieldId, index, order })}
+        />
+      )}
+      {common && open.tool === 'rows' && (
+        <CustomizeRowsPopover
+          {...common}
+          fields={ordered}
+          hidden={hidden}
+          onShowOrHide={(fieldIds, hide) => showOrHide.mutate({ fieldIds, hidden: hide })}
         />
       )}
       {common && open.tool === 'filter' && tableId && (

@@ -3,21 +3,22 @@
 import { Fragment, useRef, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { AppIcon, type IconName } from './AppIcon';
+import type { ViewType } from '@airtable/contract';
 import { usePopup } from '@/lib/usePopup';
 
 // tone = the icon's colour class (each view type has its own colour on airtable.com); team = the "Team" plan pill
-type Item = { icon: IconName; label: string; tone?: string; team?: boolean };
+type Item = { icon: IconName; label: string; tone?: string; team?: boolean; type?: ViewType };
 
-// airtable.com's order, dividers between the groups. "Grid" opens the Create new view dialog (lesson 30b); the
-// other view types are decorative (they only close the menu).
+// airtable.com's order, dividers between the groups. "Grid" (lesson 30b) and "List" (lesson 51) open the Create
+// new view dialog; the other view types are decorative (they only close the menu).
 const GROUPS: Item[][] = [
   [
-    { icon: 'GridFeature', label: 'Grid', tone: 'grid' },
+    { icon: 'GridFeature', label: 'Grid', tone: 'grid', type: 'grid' },
     { icon: 'CalendarFeature', label: 'Calendar', tone: 'calendar' },
     { icon: 'GalleryFeature', label: 'Gallery', tone: 'gallery' },
     { icon: 'KanbanFeature', label: 'Kanban', tone: 'kanban' },
     { icon: 'TimelineFeature', label: 'Timeline', tone: 'timeline', team: true },
-    { icon: 'ListFeature', label: 'List', tone: 'list' },
+    { icon: 'ListFeature', label: 'List', tone: 'list', type: 'list' },
     { icon: 'Gantt', label: 'Gantt', tone: 'gantt', team: true },
   ],
   [{ icon: 'Form', label: 'Form', tone: 'form' }],
@@ -30,12 +31,12 @@ export function ViewCreateMenu({
   at,
   anchorRef,
   onClose,
-  onGrid,
+  onPick,
 }: {
   at: { top: number; left: number };
   anchorRef: RefObject<HTMLElement | null>;
   onClose: () => void;
-  onGrid: () => void;
+  onPick: (type: ViewType) => void; // a view type that works: the dialog opens for it
 }) {
   const menuRef = useRef<HTMLUListElement>(null);
   usePopup({ popupRef: menuRef, anchorRef, onClose, itemSelector: '[role="menuitem"]' });
@@ -52,7 +53,7 @@ export function ViewCreateMenu({
                 role="menuitem"
                 tabIndex={-1}
                 className="base-menu__item"
-                onClick={item.label === 'Grid' ? onGrid : onClose}
+                onClick={() => (item.type ? onPick(item.type) : onClose())}
               >
                 <AppIcon name={item.icon} size={16} className={item.tone ? `view-icon--${item.tone}` : ''} />
                 {/* .table-menu__label (lesson 29): fills the row, cuts a long label with … */}

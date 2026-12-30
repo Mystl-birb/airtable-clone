@@ -102,13 +102,23 @@ export class ViewsController {
 
       const table = await this.prisma.table.findFirst({
         where: { id: params.tableId, ...this.ownedTable(user.id) },
-        select: { id: true },
+        select: { id: true, fields: { orderBy: { position: 'asc' }, select: { id: true, isPrimary: true } } },
       });
       if (!table) return { status: 404, body: { message: 'Table not found' } };
 
+      // Lesson 51: a new List view shows the primary field + the first other one; the rest start hidden (seen on
+      // airtable.com: a new list showed name + Notes, its record window "Show 9 hidden fields")
+      const others = table.fields.filter((f) => !f.isPrimary);
+      const hiddenFields = body.type === 'list' ? others.slice(1).map((f) => f.id) : [];
       const view = await this.prisma.view.create({
-        data: { tableId: table.id, name: body.name, position: await this.nextPosition(table.id) },
-        select: { id: true, name: true },
+        data: {
+          tableId: table.id,
+          name: body.name,
+          type: body.type,
+          hiddenFields,
+          position: await this.nextPosition(table.id),
+        },
+        select: { id: true, name: true, type: true },
       });
       return { status: 201, body: view };
     });
@@ -130,7 +140,7 @@ export class ViewsController {
 
       const view = await this.prisma.view.findUniqueOrThrow({
         where: { id: params.id },
-        select: { id: true, name: true },
+        select: { id: true, name: true, type: true },
       });
       return { status: 200, body: view };
     });
@@ -177,7 +187,7 @@ export class ViewsController {
           filters: source.filters as Prisma.InputJsonValue, // lesson 47a
           groups: source.groups as Prisma.InputJsonValue, // lesson 48
         },
-        select: { id: true, name: true, },
+        select: { id: true, name: true, type: true },
       });
       return { status: 201, body: copy };
     });
@@ -193,7 +203,7 @@ export class ViewsController {
 
       const view = await this.prisma.view.findFirst({
         where: this.ownedView(params.id, user.id),
-        select: { id: true, name: true, tableId: true },
+        select: { id: true, name: true, type: true, tableId: true },
       });
       if (!view) return { status: 404, body: { message: 'View not found' } };
 
@@ -201,7 +211,7 @@ export class ViewsController {
       if (left <= 1) return { status: 409, body: { message: 'A table needs at least one view' } };
 
       await this.prisma.view.delete({ where: { id: view.id } });
-      return { status: 200, body: { id: view.id, name: view.name } };
+      return { status: 200, body: { id: view.id, name: view.name, type: view.type } };
     });
   }
 
