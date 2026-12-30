@@ -44,7 +44,9 @@ export type IconName =
   // a header's column menu (lesson 44)
   | 'ArrowLeft' | 'ArrowLineLeft' | 'ClipboardText' | 'SortAscending' | 'SortDescending'
   // attachment cells + the attachment form's "Files" format (lesson 44b)
-  | 'Paperclip' | 'CarouselElementFeature' | 'FileText';
+  | 'Paperclip' | 'CarouselElementFeature' | 'FileText'
+  // lesson 19b: the account page's API notice
+  | 'Warning';
 
 export function AppIcon({ name, size = 20, className = '' }: { name: IconName; size?: number; className?: string }) {
   return (

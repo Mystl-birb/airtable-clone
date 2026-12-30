@@ -14504,3 +14504,450 @@ textarea.record-field__input {
   font-size: 12px;
   line-height: 24px;
 }
+
+/* ============================================================================================================
+   Lesson 19b: the account page (/account), Overview only. Measured on airtable.com/account (scratchpad acct19b/,
+   watch-only, 1440x900). Working (user's scope): Edit name, Edit email, Update password. Everything else is
+   decorative with NO hover look and the default cursor (user's rule). "Set up two-factor authentication" shows at
+   full strength (airtable.com: .5 until the email is verified) and does nothing. Skipped: the workspace part of the
+   sidebar (user) and the dismissible "Portals add-on" promo (promos are ignored).
+   ============================================================================================================ */
+.acct-page {
+  min-height: 100vh;
+  background-color: rgb(255, 255, 255);
+  color: var(--app-text);
+  font-family: var(--font-app);
+}
+/* top bar: fixed, 56 tall, padding 16 24, a line under it */
+.acct-topbar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  height: 56px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--app-border);
+  background-color: rgb(255, 255, 255);
+}
+.acct-topbar__logo {
+  display: flex;
+}
+.acct-topbar__logo img {
+  display: block;
+  width: 91.2px;
+  height: 22.2px;
+}
+.acct-topbar__right {
+  display: flex;
+  align-items: center;
+}
+/* Help: a 32-tall pill, icon + 4 + text (decorative: no hover) */
+.acct-topbar__help {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  margin-right: 8px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  font-size: 13px;
+  line-height: 16.25px;
+}
+.acct-topbar__help span {
+  margin-left: 4px;
+}
+/* sidebar: fixed under the bar, 300 wide, padding 8 12, a line on its right */
+.acct-nav {
+  position: fixed;
+  top: 56px;
+  bottom: 0;
+  left: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 300px;
+  padding: 8px 12px;
+  overflow: auto;
+  border-right: 1px solid var(--app-border);
+  background-color: rgb(255, 255, 255);
+}
+.acct-nav__heading {
+  margin-bottom: 4px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16.25px;
+  opacity: 0.5;
+}
+/* rows 35.5 tall, padding 0 12, radius 3, 15px 500; the current page grey rgb(242,244,248) */
+.acct-nav__item {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 35.5px;
+  margin-bottom: 4px;
+  padding: 0 12px;
+  overflow: hidden;
+  border-radius: 3px;
+  color: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 18.75px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.acct-nav__item.is-current {
+  background-color: var(--app-subtle);
+  line-height: 22.5px;
+}
+/* the page: fixed right of the sidebar, padding 32 48, scrolls */
+.acct-main {
+  position: fixed;
+  top: 56px;
+  right: 0;
+  bottom: 0;
+  left: 300px;
+  box-sizing: border-box;
+  padding: 32px 48px;
+  overflow: auto;
+  font-size: 13px;
+  line-height: 19.5px;
+}
+.acct-main__title {
+  margin: 0;
+  padding-bottom: 32px;
+  font-family: 'Inter Display', var(--font-app);
+  font-size: 27px;
+  font-weight: 675;
+  line-height: 33.75px;
+  letter-spacing: -0.16px;
+}
+/* profile: an 80px blue circle with the first letter (24px/36), a 20px white pencil badge at 61/61 */
+.acct-profile {
+  margin-bottom: 32px;
+}
+.acct-profile__row {
+  display: inline-flex;
+  align-items: center;
+}
+.acct-profile__photo {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background-color: rgb(22, 110, 225);
+  color: rgb(255, 255, 255);
+  font-size: 24px;
+  line-height: 36px;
+}
+.acct-profile__photo-edit {
+  position: absolute;
+  top: 61px;
+  left: 61px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background-color: rgb(255, 255, 255);
+  color: var(--app-text);
+}
+.acct-profile__photo-edit svg {
+  opacity: 0.5;
+}
+.acct-profile__text {
+  margin: 0 32px 0 16px;
+}
+/* the name / email rows open their forms; the whole row fades to .7 on hover (.085s ease-in) */
+.acct-profile__line {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: opacity 0.085s ease-in;
+}
+.acct-profile__line:hover {
+  opacity: 0.7;
+}
+.acct-profile__line--name {
+  margin-bottom: 4px;
+}
+.acct-profile__name {
+  margin-right: 16px;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+}
+.acct-profile__email {
+  margin-right: 16px;
+  font-size: 14.4px;
+  line-height: 21.6px;
+}
+.acct-profile__edit {
+  display: flex;
+  flex: none;
+  align-items: center;
+  font-size: 11px;
+  line-height: 16.5px;
+  opacity: 0.5;
+}
+.acct-profile__edit svg,
+.acct-profile__link svg {
+  margin-right: 4px;
+}
+.acct-profile__actions {
+  display: flex;
+  align-items: center;
+  margin-top: 8px;
+}
+/* Update password: blue 500, darker blue on hover. Two-factor: the same look, does nothing (no hover). */
+.acct-profile__link {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgb(22, 110, 225);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.acct-profile__link:hover {
+  color: rgb(13, 82, 172);
+}
+.acct-profile__link--static,
+.acct-profile__link--static:hover {
+  margin-left: 16px;
+  color: rgb(22, 110, 225);
+  cursor: default;
+}
+/* the open form: under the profile (mt 16), half the width (padding 16 32 16 0), Airtable's bounceIn .24s */
+.acct-form {
+  box-sizing: border-box;
+  width: 50%;
+  margin-top: 16px;
+  padding: 16px 32px 16px 0;
+  border-radius: 6px;
+  animation: create-dialog-bounce-in 240ms;
+}
+.acct-form__title {
+  margin-bottom: 8px;
+  font-size: 14.4px;
+  font-weight: 500;
+  line-height: 21.6px;
+}
+.acct-form__field {
+  display: block;
+  margin-bottom: 8px;
+}
+.acct-form__field:last-of-type {
+  margin-bottom: 16px;
+}
+.acct-form__label {
+  display: block; /* a <span> (a <label> may only hold inline content) */
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16.5px;
+  opacity: 0.75;
+}
+/* inputs: grey .05, padding 8, radius 6, a clear 2px border that turns rgba(0,0,0,.25) while focused */
+.acct-form__input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  outline: none;
+  background-color: rgba(0, 0, 0, 0.05);
+  color: inherit;
+  font-family: inherit;
+  font-size: 14.4px;
+}
+.acct-form__input:focus {
+  border-color: rgba(0, 0, 0, 0.25);
+}
+/* error line under the boxes: ours (never seen on airtable.com) */
+.acct-form__error {
+  margin: -8px 0 8px;
+  color: rgb(220, 4, 59);
+}
+.acct-form__buttons {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+.acct-form__cancel {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16.5px;
+  opacity: 0.75;
+  cursor: pointer;
+}
+.acct-form__cancel:hover {
+  opacity: 1;
+}
+.acct-form__save {
+  margin-left: 16px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background-color: rgb(22, 110, 225);
+  color: rgb(255, 255, 255);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.acct-form__save:hover {
+  background-color: rgb(13, 82, 172);
+}
+.acct-form__save:disabled {
+  opacity: 0.5; /* ours: while saving */
+  cursor: default;
+}
+/* the sections under the profile: 32 apart, titles 15px/18.75 500 with 8 under them (all decorative) */
+.acct-section {
+  margin-bottom: 32px;
+}
+.acct-section__title {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 18.75px;
+}
+.acct-section__muted {
+  margin-bottom: 8px;
+  color: var(--app-muted);
+}
+.acct-section__line {
+  margin-bottom: 8px;
+  opacity: 0.75;
+}
+.acct-section__line--last {
+  margin-bottom: 0;
+}
+/* links drawn with a 2px faint line under them ("understroke") */
+.acct-understroke {
+  padding-bottom: 2.24px;
+  border-bottom: 2px solid rgba(0, 0, 0, 0.1);
+}
+.acct-pill-button {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 16px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background-color: rgba(0, 0, 0, 0.05);
+  font-weight: 500;
+}
+.acct-pill-button svg {
+  margin-left: 8px;
+}
+/* API notice: yellow rgb(255,246,221) box, padding 12 16, radius 6, a white "Go to developer hub" button */
+.acct-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-radius: 6px;
+  background-color: rgb(255, 246, 221);
+}
+.acct-notice__body {
+  display: flex;
+  align-items: center;
+}
+.acct-notice__icon {
+  flex: none;
+  align-self: flex-start;
+  margin: 2px 8px 0 0;
+  color: rgb(175, 96, 2);
+}
+.acct-notice__title {
+  margin: 0;
+  font-weight: 600;
+}
+.acct-notice__text {
+  margin: 4px 0 0;
+}
+.acct-notice__link {
+  color: rgb(22, 110, 225);
+  font-weight: 500;
+}
+.acct-notice__button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 32px;
+  margin: 0 8px 0 24px;
+  padding: 0 12px;
+  border-radius: 6px;
+  background-color: rgb(255, 255, 255);
+  box-shadow: var(--elev-low);
+  line-height: 22px;
+}
+/* Google Drive: a 19.2x12 grey switch (off) + two lines 16px right of it */
+.acct-switch-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.acct-switch {
+  display: flex;
+  flex: none;
+  box-sizing: border-box;
+  width: 19.2px;
+  height: 12px;
+  padding: 2px;
+  border-radius: 9999px;
+  background-color: rgb(145, 149, 156);
+}
+.acct-switch::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: rgb(255, 255, 255);
+}
+.acct-switch-row__text {
+  margin-left: 16px;
+}
+.acct-switch-row__sub {
+  opacity: 0.5;
+}
+/* Delete your account: red rgb(220,4,59), white 500, padding 4 8, radius 6 (decorative) */
+.acct-delete {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background-color: rgb(220, 4, 59);
+  color: rgb(255, 255, 255);
+  font-weight: 500;
+}
+.acct-delete svg {
+  margin-right: 8px;
+}
