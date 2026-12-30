@@ -191,7 +191,7 @@ export function ViewToolbar({
           </span>
         </span>
       </button>
-      {find && <FindBar focusKey={find.key} onClose={closeFind} />}
+      {find && viewId && <FindBar viewId={viewId} focusKey={find.key} onClose={closeFind} />}
 
       {common && open.tool === 'hide' && (
         <HideFieldsPopover

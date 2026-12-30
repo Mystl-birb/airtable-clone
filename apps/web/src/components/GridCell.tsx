@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import { formatNumber, type Attachment, type FieldSummary } from '@airtable/contract';
 import { cellDate, formatDay, formatTime, inZone, zoneLabel, zoneLabelIn } from '@/lib/dates';
 import { useCollaborators } from '@/lib/useRecords';
@@ -5,12 +6,26 @@ import { AppIcon } from './AppIcon';
 import { CheckboxIcon, ChoicePill } from './Choices';
 import { UserPill, cellUserIds } from './Users';
 
+// Lesson 49: the Find in view text ('' = none). Every cell's text marks it with <mark class="search-match">
+// (measured: yellow rgb(255,214,107), r 2). A context, so the grid doesn't pass it to thousands of cells by hand.
+export const FindTextContext = createContext('');
+
+// `text` with every case-insensitive hit of the find text wrapped in a <mark>
+export function Marked({ text }: { text: string }) {
+  const find = useContext(FindTextContext).toLowerCase();
+  if (!find) return <>{text}</>;
+  const lower = text.toLowerCase();
+  const parts: React.ReactNode[] = [];
+  let at = 0;
+  for (let hit = lower.indexOf(find); hit !== -1; hit = lower.indexOf(find, at)) {
+    parts.push(text.slice(at, hit), <mark key={hit} className="search-match">{text.slice(hit, hit + find.length)}</mark>);
+    at = hit + find.length;
+  }
+  parts.push(text.slice(at));
+  return <>{parts}</>;
+}
+
 // What one cell shows, by field type (editing it is CellEditor.tsx, lesson 35). The API already checked each value
-// with cleanCells, so a value here is either missing or the right type for its field.
-// Measured on airtable.com (lesson 32): text 13px/19.5px cut with "…"; a single select = a round pill; an empty AI
-// field = grey "Source fields are empty or unavailable" + an ⓘ. NOT measured yet (ours until their lessons):
-// number (right-aligned), date (as stored), users and attachments (they show nothing until people and files
-// exist). Lesson 42 (measured): a pill in its option's colour; a ticked box = the field's icon, 16px, in its colour.
 // Lesson 43 (measured): a date in the field's format, then its time and "+07" when the field has them.
 // Lesson 44b: users = pills (UserCell), attachments = small previews (AttachmentThumbs), created time = the record's
 // createdAt (the column's accessor hands it in as the value) in the field's date format.
@@ -21,9 +36,10 @@ export function GridCell({ tableId, field, value }: { tableId: string; field: Fi
     case 'phoneNumber': // shown as plain text until their own lessons (ours)
     case 'url':
     case 'email':
-      return typeof value === 'string' ? <div className="grid-cell__text">{value}</div> : null;
+      return typeof value === 'string' ? <div className="grid-cell__text"><Marked text={value}/></div> : null;
     case 'aiText':
-      if (typeof value === 'string') return <div className="grid-cell__text">{value}</div>;
+      if (typeof value === 'string') return <div className="grid-cell__text"><Marked text={value} /></div>;
+
       return (
         <div className="grid-cell__ai">
           <span className="grid-cell__ai-text">Source fields are empty or unavailable</span>
@@ -55,7 +71,7 @@ export function GridCell({ tableId, field, value }: { tableId: string; field: Fi
     case 'number':
     // Lesson 41: shown with the field's formatting (1234567 → "1,234,567.00"); the cell keeps the plain number
     return typeof value === 'number' ? (
-      <div className="grid-cell__text grid-cell__number">{formatNumber(value, field.options)}</div>
+      <div className="grid-cell__text grid-cell__number"><Marked text={formatNumber(value, field.options)} /></div>
     ) : null;
     case 'checkbox':
       // Unchecked: an empty box that the CSS shows only in the selected cell (.is-cursor), as on airtable.com

@@ -13955,3 +13955,66 @@ button.grid__check {
   outline: none;
   background-color: rgba(0, 0, 0, 0.05);
 }
+
+/* ===== Lesson 49: Find in view (measured base33/) ===== */
+/* "N of M" / "No results": 11px/18 at .5, before the arrows; the input shrinks to make room (flex auto) */
+.find-bar__count {
+  flex: none;
+  align-self: center;
+  padding-right: 8px;
+  font-size: 11px;
+  line-height: 18px;
+  opacity: 0.5;
+  white-space: nowrap;
+}
+/* Previous 20x22 / Next 24x22, 2px apart, r 6, hover grey; hidden when nothing matches */
+.find-bar__arrows {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 8px 0;
+}
+.find-bar__arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.find-bar__arrow--next {
+  width: 24px;
+}
+.find-bar__arrow:hover {
+  background: rgb(242, 244, 248);
+}
+.find-bar__arrow--prev .app-icon {
+  transform: rotate(180deg); /* ours: the sprite has no ChevronUp, so ChevronDown turned over */
+}
+/* the matching text inside a cell */
+mark.search-match {
+  border-radius: 2px;
+  background: rgb(255, 214, 107);
+  color: inherit;
+}
+/* a cell with a match, and the current match: beats the sort / filter / group tints and the row hover */
+.grid__row[role='row'] .grid__td.is-found:not(.is-cursor):not(.is-in-range),
+.grid__row[role='row']:hover .grid__td.is-found:not(.is-cursor):not(.is-in-range) {
+  background: rgb(255, 243, 211);
+}
+.grid__row[role='row'] .grid__td.is-found-current:not(.is-cursor):not(.is-in-range),
+.grid__row[role='row']:hover .grid__td.is-found-current:not(.is-cursor):not(.is-in-range) {
+  background: rgb(255, 214, 107);
+}
+/* a field NAME that matches (the header counts first in "N of M") */
+.grid__th.is-found:not(.is-menu-open) {
+  background: rgb(241, 235, 211);
+}
+.grid__th.is-found-current:not(.is-menu-open) {
+  background: rgb(241, 207, 107);
+}

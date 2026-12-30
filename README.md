@@ -77,7 +77,7 @@ Every colour, size and hover state is measured from airtable.com with Playwright
 - [x] 46. Sort
 - [x] 47. Filter
 - [x] 48. Group
-- [ ] 49. Search in view (`pg_trgm` + full-text search)
+- [x] 49. Search in view (`pg_trgm` + full-text search)
 - [ ] 50. Expanded record
 - [ ] 51. Comments
 

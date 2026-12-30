@@ -26,7 +26,7 @@ import {
 import { AddFieldPopup } from './AddFieldPopup';
 import { AppIcon } from './AppIcon';
 import { CellEditor, TEXT_EDITABLE, cellText, fitsTyping, type EditorExit } from './CellEditor';
-import { AttachmentThumbs, GridCell } from './GridCell';
+import { AttachmentThumbs, FindTextContext, GridCell } from './GridCell';
 import { RecordMenu } from './RecordMenu';
 import { SelectCellEditor } from './SelectCellEditor';
 import { MultiSelectCell } from './MultiSelectCellEditor';
@@ -45,6 +45,7 @@ import { useFreezeColumns, useShowOrHide, useViewFields } from '@/lib/useViewCol
 import { useActiveSorts, useApplySorts } from '@/lib/useViewSorts';
 import { useActiveFilters } from '@/lib/useViewFilters';
 import { useActiveGroups, useApplyGroups, useCollapsedGroups, useGroupList } from '@/lib/useViewGroups';
+import { reportFind, useFindState, useSearchRows, type FindMatch } from '@/lib/useFindInView';
 import { buildGroupLayout, type GroupHead, type LayoutLine } from '@/lib/groupLayout';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
 import {
@@ -371,6 +372,45 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   const { visible: fields, frozenCount: savedFrozen } = useViewFields(table?.fields, viewId);
   const freezeColumns = useFreezeColumns(viewId); // lesson 46c: the divider's drop
   const showOrHide = useShowOrHide(viewId); // the column menu's "Hide field"
+  // Lesson 49: Find in view. The find bar keeps its text in the find store; the API says which rows match (in this
+  // view's order: the same sort + filter as the pages). Every match in order: matching field NAMES first (airtable.com
+  // counts the header first), then each row's matching cells in column order. Hidden fields don't count.
+  // reportFind tells the bar how many there are ("N of M"); the bar moves `current`.
+  const find = useFindState(viewId);
+  const search = useSearchRows(tableId, find.query, recordQuery, queryReady, firstPage.dataUpdatedAt);
+  const findMatches = useMemo(() => {
+    const text = search.text.toLowerCase();
+    if (!text) return [];
+    const column = new Map(fields.map((f, i) => [f.id, i]));
+    const list: FindMatch[] = fields
+      .filter((f) => f.name.toLowerCase().includes(text))
+      .map((f) => ({ index: null, fieldId: f.id }));
+    for (const row of search.data?.rows ?? []) {
+      const ids = row.fieldIds.filter((id) => column.has(id)).sort((a, b) => column.get(a)! - column.get(b)!);
+      for (const fieldId of ids) list.push({ index: row.index, fieldId });
+    }
+    return list;
+  }, [search.text, search.data, fields]);
+  // the same matches as lookups for drawing: row index → its matching columns, and the matching headers
+  const { foundRows, foundHeaders } = useMemo(() => {
+    const rows = new Map<number, Set<string>>();
+    const headers = new Set<string>();
+    for (const m of findMatches) {
+      if (m.index === null) {
+        headers.add(m.fieldId);
+        continue;
+      }
+      let set = rows.get(m.index);
+      if (!set) rows.set(m.index, (set = new Set()));
+      set.add(m.fieldId);
+    }
+    return { foundRows: rows, foundHeaders: headers };
+  }, [findMatches]);
+  const currentMatch: FindMatch | undefined = findMatches[find.current];
+  const findTruncated = !!search.data?.truncated;
+  useEffect(() => {
+    reportFind(viewId, findMatches.length, search.loading, findTruncated);
+  }, [viewId, findMatches.length, search.loading, findTruncated]);
   const columns = useMemo(
     () =>
       (fields ?? []).map((field) =>
@@ -578,22 +618,35 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   // must end up right of it, or inside the right edge. column.getStart() = the column's x among the columns.
   // Lesson 39: with a range, its moving corner is the part to keep in view (Shift+arrows). Not during a mouse drag
   // (ours): scrolling would slide other cells under the mouse, grow the range again and keep scrolling.
-  const seen = rangeEnd ?? cursor;
-  useEffect(() => {
-    if (!seen || (rangeEnd && dragging.current)) return; // a plain click still scrolls its cell into view
+  
+    // Lesson 38: bring a row and a column into view (the selection; lesson 49 also the current find match).
+  // index null = a column only (a field NAME match: the header is always on screen).
+  function scrollIntoView(index: number | null, fieldId: string | null) {
     autoScrolledAt.current = Date.now();
     // lesson 47c: the "Row filtered" row is already where the user is looking (it has no row of its own to scroll to)
-    if (seen.index !== POPPED && toLine(seen.index) >= 0) virtualizer.scrollToIndex(toLine(seen.index), { align: 'auto' });
+    if (index !== null && index !== POPPED && toLine(index) >= 0) {
+      virtualizer.scrollToIndex(toLine(index), { align: 'auto' });
+    }
     const el = scrollRef.current;
-    const column = seen.fieldId && !frozenLeft.has(seen.fieldId) ? grid.getColumn(seen.fieldId) : undefined;
+    const column = fieldId && !frozenLeft.has(fieldId) ? grid.getColumn(fieldId) : undefined;
     if (!el || !column) return;
     const frozen = ACTIONS_WIDTH + frozenWidth; // lesson 46c: every frozen column covers the left part
     const left = ACTIONS_WIDTH + column.getStart();
     const right = left + column.getSize();
     if (left < el.scrollLeft + frozen) el.scrollLeft = left - frozen;
     else if (right > el.scrollLeft + el.clientWidth) el.scrollLeft = right - el.clientWidth;
+  }
+  const seen = rangeEnd ?? cursor;
+  useEffect(() => {
+    if (!seen || (rangeEnd && dragging.current)) return; // a plain click still scrolls its cell into view
+    scrollIntoView(seen.index, seen.fieldId);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the selection moves, not on every render
   }, [seen?.index, seen?.fieldId]);
+  // Lesson 49: a new current match (typing, Enter, the arrows) scrolls into view; the selection and the focus stay
+  useEffect(() => {
+    if (currentMatch) scrollIntoView(currentMatch.index, currentMatch.fieldId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the current match changes
+  }, [currentMatch?.index, currentMatch?.fieldId]);
 
   // The keyboard focus follows the selection: on the selected cell once it is drawn, or on the grid itself while
   // its row is still loading (the keys keep working either way). Never taken from a menu, the toolbar or an input
@@ -988,6 +1041,8 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
         index={index}
         number={number ?? index + 1}
         groupedIds={groupedIds}
+        foundIds={isPopped ? undefined : foundRows.get(index)}
+        foundCurrentId={!isPopped && currentMatch?.index === index ? currentMatch.fieldId : undefined}
         popped={isPopped}
         height={rowHeight}
         primaryId={primaryId}
@@ -1056,6 +1111,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     : [DEFAULT_COLUMN_WIDTH, DEFAULT_COLUMN_WIDTH, DEFAULT_COLUMN_WIDTH];
 
   return (
+    <FindTextContext value={search.text}>
     <div className="grid-wrap" style={{ '--frozen-edge': `${frozenEdge}px` } as React.CSSProperties}>
       <div
         ref={scrollRef}
@@ -1105,6 +1161,8 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
                   sortedIds.has(header.column.id) && 'is-sorted', 
                   filteredIds.has(header.column.id) && 'is-filtered', // lesson 47a: a filtered column is green
                   groupedIds.has(header.column.id) && 'is-grouped', // lesson 48: a grouped column is light purple
+                  foundHeaders.has(header.column.id) && 'is-found', // lesson 49: its NAME contains the find text
+                  currentMatch?.index === null && currentMatch.fieldId === header.column.id && 'is-found-current',
                 ]
                   .filter(Boolean)
                   .join(' ')}
@@ -1325,8 +1383,11 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
         </button>
       </div>
     </div>
+    </FindTextContext>
   );
 }
+
+// One record's row
 
 // One record's row: the left block (grab, number / checkbox on hover, expand) + one cell per column.
 // cursorFieldId = the selected cell's column when the selected cell is in this row (null = the left block,
@@ -1339,6 +1400,8 @@ function GridRow({
   popped,
   number,
   groupedIds,
+  foundIds,
+  foundCurrentId,
   height,
   primaryId,
   fieldsById,
@@ -1370,6 +1433,8 @@ function GridRow({
   index: number;
   popped: boolean; // lesson 47c: the "Row filtered" row (index POPPED): no row number, the expand button shown
   number: number; // lesson 48: the row number shown (restarts in each group)
+  foundIds: ReadonlySet<string> | undefined; // lesson 49: this row's cells that contain the find text
+  foundCurrentId: string | undefined; // lesson 49: the current match's column, when it is in this row
   groupedIds: ReadonlySet<string>;
   height: number;
   primaryId: string | undefined;
@@ -1461,6 +1526,8 @@ function GridRow({
           hasFill && 'has-fill',
           filteredIds.has(field.id) && 'is-filtered',
           groupedIds.has(field.id) && 'is-grouped',
+          !!foundIds?.has(field.id) && 'is-found',
+          field.id === foundCurrentId && 'is-found-current',
         ]
           .filter(Boolean)
           .join(' ');
@@ -1729,6 +1796,7 @@ function GridHeader({ field }: { field: FieldSummary }) {
     <>
       <AppIcon name={FIELD_ICON[field.type]} size={16} className="grid__th-icon" />
       <span className="grid__th-name">
+        {/* lesson 49: a matching NAME only tints the header (is-found); airtable.com marks no letters in it */}
         <span className="grid__th-text">{field.name}</span>
         {field.type === 'singleCollaborator' && (
           <span className="grid__th-bell" aria-hidden="true">
