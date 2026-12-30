@@ -108,6 +108,15 @@ export const GroupRow = z.object({
 export type GroupRow = z.infer<typeof GroupRow>;
 export const GroupList = z.object({ groups: z.array(GroupRow), truncated: z.boolean() });
 export type GroupList = z.infer<typeof GroupList>;
+// Lesson 49: Find in view. The rows that contain the text, by their row number in the VIEW's order (its sort, group
+// and filter, like the pages), and which of their fields matched. SEARCH_ROWS_MAX (ours): past that many rows the
+// list is cut (truncated) and the find bar says "1 of 5000+".
+export const SEARCH_ROWS_MAX = 5000;
+export const SearchResult = z.object({
+  rows: z.array(z.object({ index: z.number().int(), fieldIds: z.array(z.string()) })),
+  truncated: z.boolean(),
+});
+export type SearchResult = z.infer<typeof SearchResult>;
 
 // The sorts as ONE text for the records API: "fldA:asc,fldB:desc" ('' = no sort). It goes into the URL
 // (?sort=...), so it is also part of the TanStack Query key: another sort = other pages in the cache.
@@ -561,6 +570,19 @@ export const contract = c.router({
       }),
       responses: { 200: GroupList, 400: Message, 401: Message, 404: Message },
       summary: "A grouped view's groups: values, row counts and number sums",
+    },
+    // Lesson 49: Find in view. q is matched case-insensitively inside every searchable cell of the view's rows
+    search: {
+      method: 'GET',
+      path: '/tables/:id/search',
+      pathParams: z.object({ id: z.string() }),
+      query: z.object({
+        q: z.string().trim().min(1).max(200),
+        sort: z.string().max(1000).optional(), // the same sort param as the pages (groups first)
+        filter: z.string().max(FILTER_PARAM_MAX).optional(),
+      }),
+      responses: { 200: SearchResult, 400: Message, 401: Message, 404: Message },
+      summary: 'Find in view: the rows (by row number) and the fields that contain the text',
     },
     // Lesson 33 (ours): add `count` fake rows at the end of the table in ONE SQL statement (the tutor's 100k test)
     generate: {

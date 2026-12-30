@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Controller, Req } from '@nestjs/common';
+import { Controller, Req, type OnModuleInit } from '@nestjs/common';
 import { TsRestHandler, tsRestHandler } from '@ts-rest/nest';
 import type { Request } from 'express';
 import { Prisma, type Field } from '@prisma/client';
@@ -19,6 +19,7 @@ import {
   ViewFilters,
   type FieldType,
   mapFilterConditions,
+  SEARCH_ROWS_MAX,
 } from '@airtable/contract';
 import { PrismaService } from '../prisma/prisma.service';
 import { SESSION_COOKIE, SessionService } from '../auth/session.service';
@@ -27,6 +28,7 @@ import { defaultTable } from './default-table';
 import { fakeCellsSql } from './fake-cells';
 import { groupQueryParts, sortOrderSql } from './sort-sql';
 import { filterWhereSql } from './filter-sql';
+import { ensureSearchIndex, searchMatchSql } from './search-sql';
 
 // jsonb can hold any JSON (a number, an array...). Cells must be an object, so anything else becomes {}.
 function toObject(value: Prisma.JsonValue): Record<string, unknown> {
@@ -80,11 +82,16 @@ export const TABLE_WITH_VIEWS = {
 } satisfies Prisma.TableSelect;
 
 @Controller()
-export class TablesController {
+export class TablesController implements OnModuleInit {
   constructor(
     private prisma: PrismaService,
     private sessions: SessionService,
   ) {}
+
+  // Lesson 49: Nest calls this once when the app starts: make sure the trigram index for Find in view exists
+  onModuleInit() {
+    ensureSearchIndex(this.prisma);
+  }
 
   // The WHERE that says "this table, if this user may see it"
   private ownedTable(id: string, userId: string): Prisma.TableWhereInput {
@@ -460,6 +467,50 @@ export class TablesController {
         .slice(0, GROUP_ROWS_MAX)
         .map((r) => ({ values: r.values, count: r.count, sums: r.sums }));
       return { status: 200, body: { groups, truncated: rows.length > GROUP_ROWS_MAX } };
+    });
+  }
+
+  // GET /api/tables/:id/search?q=&sort=&filter= (lesson 49): Find in view. The browser never has all 100k rows, so
+  // the server finds the matches and says WHERE they are: each matching row's number in the view's order (the
+  // same sort + filter as the pages, so row i here = row i in the grid) and which fields matched.
+  // m = the matching rows (index prefilter, then the exact per-field test); v = every shown row numbered with
+  // row_number() over the view's ORDER BY (like placeInView). LIMIT one more than the cap, to know it was cut.
+  // Python comparison: like annotating a Django queryset with Window(RowNumber(), order_by=...) and filtering it.
+  @TsRestHandler(contract.tables.search)
+  search(@Req() req: Request) {
+    return tsRestHandler(contract.tables.search, async ({ params, query }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+      const table = await this.prisma.table.findFirst({
+        where: this.ownedTable(params.id, user.id),
+        select: { id: true, fields: true },
+      });
+      if (!table) return { status: 404, body: { message: 'Table not found' } };
+      const fields = table.fields.map(toFieldSummary);
+      const filter = filterWhereSql(query.filter, fields);
+      if ('error' in filter) return { status: 400, body: { message: filter.error } };
+      const match = searchMatchSql(query.q, fields);
+      if (!match) return { status: 200, body: { rows: [], truncated: false } };
+      const shown = filter.where ? Prisma.sql`AND (${filter.where})` : Prisma.empty;
+      const order = sortOrderSql(query.sort, fields) ?? Prisma.raw('position');
+      const rows = await this.prisma.$queryRaw<{ i: number; f: string[] }[]>`
+        WITH m AS (
+          SELECT id, ${match.fieldIds} AS f FROM "Record"
+          WHERE "tableId" = ${table.id} ${shown} AND ${match.prefilter}
+        ),
+        v AS (
+          SELECT id, (row_number() OVER (ORDER BY ${order}) - 1)::int AS i FROM "Record"
+          WHERE "tableId" = ${table.id} ${shown}
+        )
+        SELECT v.i, m.f FROM m JOIN v ON v.id = m.id
+        WHERE cardinality(m.f) > 0 ORDER BY v.i LIMIT ${SEARCH_ROWS_MAX + 1}`;
+      return {
+        status: 200,
+        body: {
+          rows: rows.slice(0, SEARCH_ROWS_MAX).map((r) => ({ index: r.i, fieldIds: r.f })),
+          truncated: rows.length > SEARCH_ROWS_MAX,
+        },
+      };
     });
   }
 
