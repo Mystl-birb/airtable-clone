@@ -12711,6 +12711,315 @@ button.grid__check {
   background-color: rgb(248, 236, 228);
 }
 
+/* ---------- Lesson 47a: Filter (measured, scratchpad base29/) ---------- */
+/* Filtered: "Filtered by <field>" on light green, the same inset ring as Sort on hover / open; a filtered column
+   cells rgb(235,251,236), rgb(226,241,227) on row hover, header rgba(235,251,236,.3) (sort's pattern, in green) */
+.view-tool.is-filtered {
+  background-color: rgb(207, 245, 209);
+  color: rgb(29, 31, 37);
+}
+.view-tool.is-filtered:hover,
+.view-tool.is-filtered[aria-expanded='true'] {
+  background-color: rgb(207, 245, 209);
+  box-shadow: rgba(0, 0, 0, 0.1) 0 0 0 2px inset;
+}
+.grid__th.is-filtered:not(:hover):not(.is-menu-open) {
+  background-color: rgba(235, 251, 236, 0.3);
+}
+.grid__row[role='row']:not(.is-checked) .grid__td.is-filtered:not(.is-cursor):not(.is-in-range) {
+  background-color: rgb(235, 251, 236);
+}
+.grid__row[role='row']:not(.is-checked):hover .grid__td.is-filtered:not(.is-cursor):not(.is-in-range) {
+  background-color: rgb(226, 241, 227);
+}
+
+/* With conditions the popup is as wide as its rows (590 with a 140 value box, 700 with a 250 one), right edge fixed */
+.filter-pop.has-conditions {
+  width: max-content;
+  min-width: 327.5px;
+}
+/* "In this view, show records": padding 12 16 0, grey */
+.filter-pop__lead {
+  margin: 0;
+  padding: 12px 16px 0;
+  color: rgb(97, 102, 112);
+}
+/* The rows: padding 12 16 0, scrolls (max height ours) */
+.filter-pop__list {
+  max-height: 400px;
+  padding: 12px 16px 0;
+  overflow: auto;
+}
+.has-conditions .filter-pop__foot {
+  padding: 0 16px 16px;
+}
+/* A row: 72 wide lead (padding 0 8 8: "Where" / the and-or picker / the and-or word), then the condition box */
+.filter-row {
+  display: flex;
+  height: 40px;
+}
+.filter-row__lead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: 72px;
+  padding: 0 8px 8px;
+}
+.filter-row__where {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+}
+/* and / or: 56x32, 1px .1 border, radius 3, blue text + ChevronDown (hover grey .05: ours from the class name) */
+.filter-row__conj {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 3px;
+  background-color: #fff;
+  color: var(--app-blue);
+}
+.filter-row__conj:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.filter-row__conj .app-icon {
+  flex: none;
+  margin-left: 4px;
+}
+/* The condition box: 1px .1 border, radius 3, white; parts split by the same line. Field 125, operator 125,
+   value 140 (text, number, checkbox, empty) or 250 (select, user, date), trash 32, drag 32 */
+.filter-cond {
+  display: flex;
+  align-self: flex-start;
+  height: 32px;
+  margin-right: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 3px;
+  background-color: #fff;
+}
+.filter-cond > * {
+  flex: none;
+}
+.filter-cond__pick,
+.filter-cond__fixed {
+  display: flex;
+  align-items: center;
+  width: 125px;
+  height: 30px;
+  padding: 0 8px;
+  border-right: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 3px 0 0 3px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--app-text);
+  text-align: left;
+}
+.filter-cond__pick + .filter-cond__pick,
+.filter-cond__fixed {
+  border-radius: 0;
+}
+.filter-cond__fixed {
+  padding: 0 4px;
+}
+.filter-cond__pick:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.filter-cond__pick:focus {
+  outline: none;
+}
+.filter-cond__pick:focus-visible,
+.filter-cond__pick[aria-expanded='true'] {
+  color: var(--app-blue); /* text-blue-focus */
+}
+.filter-cond__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.filter-cond__pick > .app-icon,
+.filter-cond__value-btn > .app-icon {
+  flex: none;
+  margin-left: 4px;
+}
+.filter-cond__value {
+  display: flex;
+  align-items: stretch;
+  width: 140px;
+  height: 30px;
+  overflow: hidden;
+  border-right: 1px solid rgba(0, 0, 0, 0.1);
+}
+.filter-cond__value.is-wide {
+  width: 250px;
+}
+/* Text / number: padding 4 8, 13px/18, no border of its own (2px clear border on the number box) */
+.filter-cond__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 2px solid transparent;
+  border-radius: 2px;
+  outline: none;
+  background: #fff;
+  font: inherit;
+  color: var(--app-text);
+}
+.filter-cond__input:focus {
+  border-color: var(--app-blue); /* ours (border-blue-focus) */
+}
+/* Checkbox: a 22x22 box centred, 2px .1 border, radius 3 (ticked = blue with a white check: ours) */
+.filter-cond__check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin: auto;
+  border: 2px solid rgba(0, 0, 0, 0.1);
+  border-radius: 3px;
+  background-color: #fff;
+  color: #fff;
+}
+.filter-cond__check[aria-checked='true'] {
+  border-color: var(--app-blue);
+  background-color: var(--app-blue);
+}
+/* Select / user: the whole box is a button, padding 4 6, pills in a row, ChevronDown 16 at the end */
+.filter-cond__value-btn {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+  padding: 4px 6px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--app-text);
+  text-align: left;
+}
+.filter-cond__value-btn:hover {
+  background-color: rgb(242, 244, 248); /* ours (raised-control-hover) */
+}
+.filter-cond__pills {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+.filter-cond__placeholder {
+  flex: 1 1 auto;
+  opacity: 0.5; /* ours */
+}
+.filter-cond__user {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+/* Date: "exact date" 99 (the mode, decorative until 47b), the date box, the time zone 11px at .75 */
+.filter-cond__mode {
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: 99px;
+  padding: 0 8px;
+  border-right: 1px solid rgba(0, 0, 0, 0.1);
+}
+.filter-cond__zone {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 0 8px;
+  border-left: 1px solid rgba(0, 0, 0, 0.1);
+  font-size: 11px;
+  opacity: 0.75;
+}
+/* Trash + drag: 32 wide each (the drag handle works in 47b) */
+.filter-cond__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 30px;
+  color: var(--app-text);
+}
+.filter-cond__icon:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.filter-cond__icon.is-drag {
+  border-radius: 0 3px 3px 0;
+  cursor: grab;
+}
+/* The lists under a box (fields, operators, options, users, and / or): 4 under the box, left edges lined up,
+   white, padding 12, radius 3, the medium shadow; "Find ..." input 32 (padding 8), a line, then rows 35 (padding 8,
+   a clear 1px border, radius 3; highlighted grey .05) in a list up to 220 tall */
+.filter-drop {
+  position: fixed;
+  z-index: 1;
+  padding: 12px;
+  border-radius: 3px;
+  background-color: #fff;
+  box-shadow:
+    rgba(0, 0, 0, 0.24) 0 0 1px 0,
+    rgba(0, 0, 0, 0.08) 0 0 2px 0,
+    rgba(0, 0, 0, 0.08) 0 2px 4px 0;
+}
+.filter-drop__input {
+  display: block;
+  width: 100%;
+  height: 32px;
+  padding: 8px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+}
+.filter-drop__line {
+  margin: 0 0 8px;
+  border: 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+.filter-drop__list {
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.filter-drop__option {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 35px;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.filter-drop__option.is-active {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.filter-drop__option .app-icon {
+  flex: none;
+}
+.filter-drop__check {
+  margin-left: auto; /* ours: ticked options of "is any of" */
+}
+.filter-drop__none {
+  padding: 8px;
+  opacity: 0.5;
+}
+
 /* The editor (once a sort exists): 452 wide, no padding of its own; the body has 12, the grey footer none */
 .sort-edit {
   width: 452px;

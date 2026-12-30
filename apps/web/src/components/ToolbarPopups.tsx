@@ -24,7 +24,7 @@ export const ROW_HEIGHTS: { value: RowHeight; label: string; icon: IconName }[] 
 // portal) so the view's boxes can't cut it off. usePopup closes it on Esc (focus back on the toolbar button),
 // on a press outside and on a scroll. `focus` = what gets the focus when it opens (airtable.com: a different
 // thing per popup); without it the box itself takes the focus.
-function Popover({
+export function Popover({
   at,
   anchorRef,
   onClose,
@@ -62,7 +62,7 @@ function Popover({
 
 // "Filter ?", "Group by ?", "Sort by ?": a grey 500 title + a ? help button (decorative: Airtable links to its
 // support pages)
-function PopTitle({ text, help }: { text: string; help: string }) {
+export function PopTitle({ text, help }: { text: string; help: string }) {
   return (
     <div className="view-pop__title">
       <h2>{text}</h2>
@@ -79,7 +79,7 @@ function matching(fields: FieldSummary[], query: string) {
   return q ? fields.filter((f) => f.name.toLowerCase().includes(q)) : fields;
 }
 
-type Common = { at: At; anchorRef: RefObject<HTMLElement | null>; onClose: () => void };
+export type Common = { at: At; anchorRef: RefObject<HTMLElement | null>; onClose: () => void };
 
 // ---- Hide fields (320 wide), working since lesson 45 (measured, scratchpad base25/). Every field but the primary
 // one, in the view's order, each with a switch (on = shown). "Find a field" has the focus and filters the list; the
@@ -295,40 +295,6 @@ export function HideFieldsPopover({
             </li>
           </ul>
         )}
-      </div>
-    </Popover>
-  );
-}
-
-// ---- Filter (328 wide). The Omni box (ask AI for filters) and the two Add buttons are decorative until lesson 47.
-// airtable.com puts the focus on "Add condition". ----
-export function FilterPopover(common: Common) {
-  return (
-    <Popover {...common} className="filter-pop" label="Filter" focus=".filter-pop__add">
-      <PopTitle text="Filter" help="Learn more about filtering your views" />
-      <hr className="view-pop__line filter-pop__line" />
-      <div className="filter-pop__omni">
-        <AppIcon name="Omni" size={24} className="filter-pop__omni-icon" />
-        <textarea
-          className="filter-pop__ask"
-          rows={1}
-          aria-label="Ask AI to generate filters"
-          placeholder="Describe how to filter this view"
-        />
-      </div>
-      <p className="filter-pop__empty">No filter conditions are applied</p>
-      <div className="filter-pop__foot">
-        <button type="button" className="filter-pop__add">
-          <AppIcon name="Plus" size={12} />
-          Add condition
-        </button>
-        <button type="button" className="filter-pop__add filter-pop__add--group">
-          <AppIcon name="Plus" size={12} />
-          Add condition group
-        </button>
-        <button type="button" className="view-pop__help" aria-label="Learn more about advanced filtering">
-          <AppIcon name="Question" size={16} />
-        </button>
       </div>
     </Popover>
   );
