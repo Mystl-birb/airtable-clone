@@ -65,13 +65,21 @@ export class AuthController {
     });
   }
 
-  // POST /api/auth/dev-login: local development only. Logs in as any email without a password,
-  // creating the user the first time. Off unless apps/api/.env has DEV_LOGIN=true (Railway has no .env file).
+  // POST /api/auth/dev-login: logs in as any email without a password, creating the user the first time. Off unless
+  // DEV_LOGIN=true (apps/api/.env locally; a service variable on Railway, where the user turned it on 2026-12-30).
+  // On the public site (NODE_ENV production) it refuses accounts that have a password or Google linked: without
+  // that, anyone could type YOUR email and walk into your bases. Dev-login-only accounts stay open to anyone.
   @TsRestHandler(contract.auth.devLogin)
   devLogin(@Res({ passthrough: true }) res: Response) {
     return tsRestHandler(contract.auth.devLogin, async ({ body }) => {
       if (process.env.DEV_LOGIN !== 'true') {
         return { status: 404, body: { message: 'Not found' } }; // pretend the route doesn't exist
+      }
+      if (process.env.NODE_ENV === 'production') {
+        const existing = await this.prisma.user.findUnique({ where: { email: body.email } });
+        if (existing && (existing.passwordHash || existing.googleId)) {
+          return { status: 403, body: { message: 'This account logs in with a password or Google' } };
+        }
       }
       const user = await this.prisma.user.upsert({
         where: { email: body.email },

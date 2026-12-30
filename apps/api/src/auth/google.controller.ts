@@ -19,13 +19,10 @@ const STATE_COOKIE_OPTIONS: CookieOptions = {
 // JSON calls from React, so they're plain Nest routes instead of ts-rest contract routes.
 @Controller('auth/google')
 export class GoogleAuthController {
-  // Keys come from apps/api/.env (loaded in main.ts before Nest builds this class)
+  // Keys come from apps/api/.env locally / the service's variables on Railway (loaded before Nest builds this class)
   private client = new OAuth2Client({
     clientId: process.env.GOOGLE_CLIENT_ID,
     clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-    // Must match a redirect URI in Google Cloud exactly. Through the web app's /api proxy, so the session
-    // cookie is set on localhost:3000 (Railway: set GOOGLE_REDIRECT_URI to the deployed URL)
-    redirectUri: process.env.GOOGLE_REDIRECT_URI ?? 'http://localhost:3000/api/auth/google/callback',
   });
 
   constructor(
@@ -35,7 +32,7 @@ export class GoogleAuthController {
 
   // GET /api/auth/google: step 1. Make a random "state", remember it in a cookie, send the browser to Google.
   @Get()
-  start(@Res() res: Response) {
+  start(@Req() req: Request, @Res() res: Response) {
     if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
       return res.status(503).send('Google login is not set up: add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to apps/api/.env');
     }
@@ -45,6 +42,7 @@ export class GoogleAuthController {
       scope: ['openid', 'email', 'profile'], // who you are + your email + name/picture; nothing else
       state,
       prompt: 'select_account', // always show the account chooser
+      redirect_uri: redirectUri(req),
     });
     return res.redirect(url); // 302 to accounts.google.com
   }
@@ -66,7 +64,7 @@ export class GoogleAuthController {
 
     try {
       // Server → Google, with our client secret: swap the one-time code for tokens. The browser never sees them.
-      const { tokens } = await this.client.getToken(code);
+      const { tokens } = await this.client.getToken({ code, redirect_uri: redirectUri(req) });
       if (!tokens.id_token) return res.redirect('/login');
       // The ID token is a JWT signed by Google: check the signature, expiry, issuer and that it was made for US
       const ticket = await this.client.verifyIdToken({
@@ -100,6 +98,21 @@ export class GoogleAuthController {
       return res.redirect('/login');
     }
   }
+}
+
+// Where Google sends the browser back: the SITE the login started on + /api/auth/google/callback, through the web
+// app's /api proxy so the session cookie lands on that site. GOOGLE_REDIRECT_URI wins when set. Otherwise the site
+// comes from the request: Next's proxy passes the browser's host as x-forwarded-host (the API itself is reached on
+// an internal address), and Railway's edge says https in x-forwarded-proto. It used to default to localhost:3000,
+// which sent Railway logins back to localhost. A made-up host can't be abused: Google only accepts redirect URIs
+// listed in Google Cloud (so the Railway URL must be added there).
+function redirectUri(req: Request) {
+  if (process.env.GOOGLE_REDIRECT_URI) return process.env.GOOGLE_REDIRECT_URI;
+  const first = (h: string | string[] | undefined) => (Array.isArray(h) ? h[0] : h)?.split(',')[0].trim();
+  const host = first(req.headers['x-forwarded-host']) || req.headers.host || 'localhost:3000';
+  const local = /^(localhost|127\.0\.0\.1)(:|$)/.test(host);
+  const proto = first(req.headers['x-forwarded-proto']) || (local ? 'http' : 'https');
+  return `${local ? 'http' : proto}://${host}/api/auth/google/callback`;
 }
 
 // Compare the state from the URL with the one in the cookie, in constant time.
