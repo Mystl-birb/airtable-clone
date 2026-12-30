@@ -473,7 +473,6 @@ export class TablesController {
       });
       if (!table) return { status: 404, body: { message: 'Table not found' } };
 
-     
       const fields = table.fields.map(toFieldSummary);
       const order = sortOrderSql(body.sort, fields) ?? Prisma.raw('position');
       // Lesson 47a: number only the rows the view shows, so row N here is row N in the grid
@@ -484,13 +483,6 @@ export class TablesController {
         WITH ordered AS (
           SELECT id, row_number() OVER (ORDER BY ${order}) - 1 AS i FROM "Record"
            WHERE "tableId" = ${table.id} ${shown}
-        )
-        DELETE FROM "Record" AS r
-         USING ordered AS o, jsonb_to_recordset(${JSON.stringify(body.ranges)}::jsonb) AS g("from" int, "to" int)
-         WHERE r.id = o.id AND o.i BETWEEN g."from" AND g."to"`;
-      const deleted = await this.prisma.$executeRaw`
-        WITH ordered AS (
-          SELECT id, row_number() OVER (ORDER BY ${order}) - 1 AS i FROM "Record" WHERE "tableId" = ${table.id}
         )
         DELETE FROM "Record" AS r
          USING ordered AS o, jsonb_to_recordset(${JSON.stringify(body.ranges)}::jsonb) AS g("from" int, "to" int)
