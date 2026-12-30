@@ -33,13 +33,15 @@ import { UserCellEditor } from './UserCellEditor';
 import { InviteUserDialog } from './InviteUserDialog';
 import { AttachmentDialog } from './AttachmentDialog';
 import { FieldMenu } from './FieldMenu';
+import { FreezeDivider } from './FreezeDivider';
 import { Skeleton } from './Skeleton';
 import { useShowToast } from './Snackbar';
 import { FIELD_ICON } from '@/lib/fieldIcons';
 import { ROW_PX, useRowHeight } from '@/lib/rowHeight';
 import { useColumnWidths, useResizeColumn } from '@/lib/useColumnWidths';
-import { useShowOrHide, useViewFields } from '@/lib/useViewColumns';
+import { useFreezeColumns, useShowOrHide, useViewFields } from '@/lib/useViewColumns';
 import { useActiveSorts, useApplySorts } from '@/lib/useViewSorts';
+import { useActiveFilters } from '@/lib/useViewFilters';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
 import {
   PAGE_SIZE,
@@ -118,40 +120,16 @@ const EDITOR_PARTS =
 // hands back the SAME array until a page actually changes, and the useMemo below doesn't redo its work every render.
 const pageData = (results: { data?: RecordPage | null }[]) => results.map((r) => r.data);
 
-// The grid (lesson 32) made fast for 100k rows (lesson 33). Three TanStack libraries, each with one job:
-// - TanStack Virtual: from the scroll position and the row height it works out WHICH rows are on screen (about 30
-//   at a time + OVERSCAN). Only those are in the DOM; two empty spacer divs above and below give the scroll box the
-//   height of ALL rows, so the scrollbar looks and drags like a real 100k-row list.
-// - TanStack Query: loads the pages (100 rows each) under those rows and keeps them cached. While the scrollbar is
-//   being dragged nothing is fetched; once it settles (SETTLE_MS), only the pages under the rows now on screen load,
-//   and until then those rows show grey skeleton cells. Dragging to the bottom loads only the last page.
-// - TanStack Table: columns and cells, as in lesson 32, for the rows that are drawn.
-// Python comparison: like reading a huge file with seek() + read(n) for the part you look at, not read() at once.
-// Lesson 34: the + row under the last record and the Add pill's + add an empty record at the end (useAddRecord),
-// then the new row is scrolled into view if it isn't already.
-// Lesson 35: a click selects a cell (airtable.com calls it the cursor: a blue ring); double-click, Enter or just
-// typing opens its editor (CellEditor.tsx), and the change is saved at once (useUpdateCell, optimistic). A selected
-// checkbox toggles on a click, Enter or Space.
-// Lesson 36: right-click a cell → the record menu (RecordMenu.tsx); Delete record removes the row at once
-// (useDeleteRecords) and the selection goes away, as on airtable.com.
-// Lesson 37: drag a header's right edge to resize its column (TanStack Table's column resizing). The column and
-// every column after it move while dragging; the end of the drag saves the width for this view (useResizeColumn).
-// Lesson 38: the keyboard moves the selection (arrows, Tab, Ctrl+arrows, Enter / Tab after an edit), the grid scrolls
-// to keep it in view, and Shift+Enter on the last row adds a row below it. All measured on airtable.com.
-// Lesson 39: selecting many cells or rows, as on airtable.com: Shift+click, Shift+arrows or a mouse drag select a
-// range of cells (the selected cell stays its corner); the row checkboxes tick rows (Shift+click ticks every row in
-// between) and the header checkbox ticks them all. The summary bar counts what is selected, and right-clicking
-// inside the selection opens the menu for all of its records ("Delete all selected records", useDeleteRows).
-// Lesson 42: a single select cell opens its option list (SelectCellEditor) like a text cell opens its editor, and a
-// click on the selected one opens it too; Backspace / Delete empty the selected cell (measured for a select cell).
-// Lesson 43: a date cell opens DateCellEditor the same ways (measured: double-click, a click on the selected cell).
-// Decorative until their lessons: expand buttons (50), the cell's fill handle, column menu ⌄ (44), + Add field (40),
-// the pill's "Add…" menu.
+
 export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   const { data: table } = useTable(tableId);
   // Lesson 46: the view's sorts ('' = none) go into every page request and its cache key; sortedIds = the columns
   // to tint. Pages load only once the sorts are known (sortsReady), so an unsorted list never flashes first.
   const { param: sort, sortedIds, ready: sortsReady } = useActiveSorts(table?.fields, viewId);
+  // Lesson 47a: the view's filter, the same way; recordQuery = both, for every page request and its cache key
+  const { param: filter, filteredIds, ready: filtersReady } = useActiveFilters(table?.fields, viewId);
+  const recordQuery = useMemo(() => ({ sort, filter }), [sort, filter]);
+  const queryReady = sortsReady && filtersReady;
   const applySorts = useApplySorts(viewId); // the column menu's Sort items
   const rowHeight = ROW_PX[useRowHeight()];
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -159,13 +137,13 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   // keepPreviousData: while a new sort's first page loads, the old one (and its total) stays, so the grid keeps
   // its height and scroll position instead of jumping to the empty "loading" state
   const firstPage = useQuery({
-    ...recordPageQuery(tableId, 0, sort),
-    enabled: sortsReady,
+    ...recordPageQuery(tableId, 0, recordQuery),
+    enabled: queryReady,
     placeholderData: keepPreviousData,
   });
   const total = firstPage.data?.total ?? 0;
   const adding = useIsMutating({ mutationKey: generateKey(tableId) }) > 0;
-  const addRecord = useAddRecord(tableId, sort);
+  const addRecord = useAddRecord(tableId, recordQuery);
   // The row to bring into view after an add. An object, so adding twice to the same index still counts as new.
   const [scrollTarget, setScrollTarget] = useState<{ index: number } | null>(null);
   // The + row's tooltip (fixed, so the scroll box can't cut it off): where it is, or null = hidden
@@ -179,7 +157,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   const [lastRowHint, setLastRowHint] = useState(false);
   // When the grid last scrolled to the selection by itself: such a scroll must not close a just-opened editor
   const autoScrolledAt = useRef(0);
-  const updateCell = useUpdateCell(tableId, sort);
+  const updateCell = useUpdateCell(tableId, recordQuery);
   const addChoice = useAddChoice(tableId); // lesson 42: "Add option" in a select cell
   // Lesson 44b: the people for User cells; the invite window and the attachment window (which cell opened them)
   const people = useCollaborators(tableId).data ?? EMPTY_PEOPLE;
@@ -196,7 +174,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   } | null>(null);
   const menuAnchor = useRef<HTMLElement | null>(null);
   const deleteRecords = useDeleteRecords(tableId);
-  const deleteRows = useDeleteRows(tableId, sort);
+  const deleteRows = useDeleteRows(tableId, recordQuery);
   // Lesson 39. rangeEnd: the far corner of a range of cells (the selected cell is the other corner), null = none.
   // checked: the ticked rows; checkAnchor: the last row ticked by a click, where a Shift+click range starts.
   // dragging: the mouse button went down on a cell and is still down (moving over cells grows a range).
@@ -276,8 +254,8 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   }, [pagesKey]);
   const loaded = useQueries({
     queries: pages.map((page) => ({
-      ...recordPageQuery(tableId, page, sort),
-      enabled: pagesKey === settledKey && sortsReady,
+      ...recordPageQuery(tableId, page, recordQuery),
+      enabled: pagesKey === settledKey && queryReady,
     })),
     combine: pageData,
   });
@@ -300,7 +278,8 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   // Each column closes over its field, so the header and the cells know the field's name, type and options.
   // Lesson 45: only the view's shown fields, in the view's order (useViewFields), become columns. Everything below
   // (keyboard order, fieldsById, the frozen primary) works on these, so a hidden field is simply not there.
-  const fields = useViewFields(table?.fields, viewId).visible;
+  const { visible: fields, frozenCount: savedFrozen } = useViewFields(table?.fields, viewId);
+  const freezeColumns = useFreezeColumns(viewId); // lesson 46c: the divider's drop
   const showOrHide = useShowOrHide(viewId); // the column menu's "Hide field"
   const columns = useMemo(
     () =>
@@ -359,6 +338,22 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   const rowsById = grid.getRowModel().rowsById;
   const primaryId = fields?.find((f) => f.isPrimary)?.id;
   const fieldsById = useMemo(() => new Map((fields ?? []).map((f) => [f.id, f])), [fields]);
+
+    // Lesson 46c: the frozen columns = the first frozenCount shown columns (Name is always first, so at least 1; never
+  // more than there are). frozenLeft: each frozen column's sticky `left` = 84 + the widths of the frozen ones before
+  // it. freezeEdges[k - 1]: where the frozen part would end with k columns frozen (the divider snaps to these).
+  // Worked out on every render: widths change live while a column is resized, and it's one loop over ~10 columns.
+  const frozenCount = Math.min(Math.max(savedFrozen, 1), Math.max(fields.length, 1));
+  const frozenLeft = new Map<string, number>();
+  const freezeEdges: number[] = [];
+  let frozenX = ACTIONS_WIDTH;
+  for (const f of fields) {
+    if (frozenLeft.size < frozenCount) frozenLeft.set(f.id, frozenX);
+    frozenX += grid.getColumn(f.id)?.getSize() ?? DEFAULT_COLUMN_WIDTH;
+    freezeEdges.push(frozenX - 1); // - 1: the last frozen column covers the next one's first px (margin-right -1)
+  }
+  const lastFrozenId = fields[frozenCount - 1]?.id;
+  const frozenWidth = frozenLeft.size ? freezeEdges[frozenCount - 1] + 1 - ACTIONS_WIDTH : 0;
 
   // The columns in keyboard order: the left block (null), then the fields
   const navColumns = useMemo(() => [null, ...(fields ?? []).map((f) => f.id)], [fields]);
@@ -479,9 +474,9 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     autoScrolledAt.current = Date.now();
     virtualizer.scrollToIndex(seen.index, { align: 'auto' });
     const el = scrollRef.current;
-    const column = seen.fieldId && seen.fieldId !== primaryId ? grid.getColumn(seen.fieldId) : undefined;
+    const column = seen.fieldId && !frozenLeft.has(seen.fieldId) ? grid.getColumn(seen.fieldId) : undefined;
     if (!el || !column) return;
-    const frozen = ACTIONS_WIDTH + (primaryId ? grid.getColumn(primaryId)?.getSize() ?? 0 : 0);
+    const frozen = ACTIONS_WIDTH + frozenWidth; // lesson 46c: every frozen column covers the left part
     const left = ACTIONS_WIDTH + column.getStart();
     const right = left + column.getSize();
     if (left < el.scrollLeft + frozen) el.scrollLeft = left - frozen;
@@ -705,13 +700,12 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     }
   }
   const loading = firstPage.isPending || !table;
-  // The + row's right part spans the scrolling columns (all but the frozen primary) + 1 for the last right line,
+  // The + row's right part spans the scrolling columns (all but the frozen ones) + 1 for the last right line,
   // like airtable.com (901 = 5 x 180 + 1)
-  const primarySize = primaryId ? grid.getColumn(primaryId)?.getSize() ?? 0 : 0;
-  // Where the frozen part ends (its right line, the + row's left part, the summary bar's line): globals.css reads it
-  // as var(--frozen-edge). 263 = 84 + 180 - 1 for a Name column of the default width.
-  const frozenEdge = ACTIONS_WIDTH + (primaryId ? primarySize : DEFAULT_COLUMN_WIDTH) - 1;
-  const columnsWidth = grid.getTotalSize() - primarySize + 1;
+  // Where the frozen part ends (its right line, the + row's left part, the summary bar's line, the divider): globals.css
+  // reads it as var(--frozen-edge). 263 = 84 + 180 - 1 for only Name frozen at the default width.
+  const frozenEdge = ACTIONS_WIDTH + (frozenWidth || DEFAULT_COLUMN_WIDTH) - 1;
+  const columnsWidth = grid.getTotalSize() - frozenWidth + 1;
   // Spacers: the height of the rows above and below the drawn ones (item.start counts the header's 32px)
   const topSpace = items.length ? items[0].start - HEAD_HEIGHT : 0;
   const bottomSpace = items.length ? virtualizer.getTotalSize() - (items[items.length - 1].end - HEAD_HEIGHT) : 0;
@@ -764,13 +758,16 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
                 className={[
                   'grid__th',
                   header.column.id === primaryId && 'is-primary',
+                  frozenLeft.has(header.column.id) && 'is-frozen', // lesson 46c: sticky
+                  header.column.id === lastFrozenId && 'is-frozen-last', // its right line
                   header.column.getIsResizing() && 'is-resizing',
                   fieldMenu?.id === header.column.id && 'is-menu-open', // lesson 44: grey while its menu is open
-                  sortedIds.has(header.column.id) && 'is-sorted', // lesson 46: a sorted column is tinted
+                  sortedIds.has(header.column.id) && 'is-sorted', 
+                  filteredIds.has(header.column.id) && 'is-filtered', // lesson 47a: a filtered column is green
                 ]
                   .filter(Boolean)
                   .join(' ')}
-                style={{ width: header.getSize() }}
+                style={{ width: header.getSize(), left: frozenLeft.get(header.column.id) }}
                 onContextMenu={(e) => {
                   const field = fieldsById.get(header.column.id);
                   if (!field) return;
@@ -808,7 +805,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
           </div>
 
           {loading ? (
-            SKELETON_ROWS.map((i) => <SkeletonRow key={i} height={rowHeight} widths={skeletonWidths} />)
+            SKELETON_ROWS.map((i) => <SkeletonRow key={i} height={rowHeight} widths={skeletonWidths} frozen={frozenCount} />)
           ) : (
             <>
               <div style={{ height: topSpace }} />
@@ -823,12 +820,15 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
                     height={rowHeight}
                     primaryId={primaryId}
                     fieldsById={fieldsById}
+                    filteredIds={filteredIds}
                     cursorFieldId={cursor?.index === item.index ? cursor.fieldId : undefined}
                     editing={cursor?.index === item.index ? editing : null}
                     hint={cursor?.index === item.index && lastRowHint}
                     rangeFieldIds={range && item.index >= range.top && item.index <= range.bottom ? rangeFieldIds : null}
                     fillFieldId={fill?.index === item.index ? fill.fieldId : undefined}
                     sortedIds={sortedIds}
+                    frozenLeft={frozenLeft}
+                    lastFrozenId={lastFrozenId}
                     checked={isChecked(item.index)}
                     onCheck={checkRow}
                     onPress={pressCell}
@@ -856,7 +856,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
                     }}
                   />
                 ) : (
-                  <SkeletonRow key={item.key} index={item.index} height={rowHeight} widths={skeletonWidths} />
+                  <SkeletonRow key={item.key} index={item.index} height={rowHeight} widths={skeletonWidths} frozen={frozenCount} />
                 );
               })}
               <div style={{ height: bottomSpace }} />
@@ -884,6 +884,10 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
       </div>
       {/* the frozen part's right edge: one line over the whole height, above the cells that scroll under it */}
       <div className="grid__frozen-edge" aria-hidden="true" />
+      {/* lesson 46c: drag the frozen edge to freeze more or fewer columns */}
+      {!loading && freezeEdges.length > 0 && (
+        <FreezeDivider edges={freezeEdges} count={frozenCount} onFreeze={(count) => freezeColumns.mutate({ count })} />
+      )}
       <div className="grid__summary">
         {/* "100,003 records": the thousands comma is ours (not checked on airtable.com); "Adding…" is ours too.
             Lesson 39 (measured): "4 records selected" while rows are ticked, "6 cells selected" for a range. */}
@@ -995,6 +999,8 @@ function GridRow({
   fillFieldId,
   sortedIds,
   checked,
+  frozenLeft,
+  lastFrozenId,
   onCheck,
   onPress,
   onDragOver,
@@ -1008,6 +1014,7 @@ function GridRow({
   onInvite,
   onAttach,
   onDropFiles,
+  filteredIds,
 }: {
   row: Row<RecordRow>;
   index: number;
@@ -1020,6 +1027,8 @@ function GridRow({
   rangeFieldIds: ReadonlySet<string> | null;
   fillFieldId: string | null | undefined;
   sortedIds: ReadonlySet<string>;
+  frozenLeft: ReadonlyMap<string, number>;
+  lastFrozenId: string | undefined;
   checked: boolean;
   onCheck: (index: number, shift: boolean) => void;
   onPress: (index: number, field: FieldSummary, e: React.MouseEvent) => void;
@@ -1034,6 +1043,7 @@ function GridRow({
   onInvite: () => void;
   onAttach: (field: FieldSummary) => void;
   onDropFiles: (field: FieldSummary, files: File[]) => void;
+  filteredIds: ReadonlySet<string>;
 }) {
   const actionsSelected = cursorFieldId === null;
   return (
@@ -1087,11 +1097,14 @@ function GridRow({
         const className = [
           'grid__td',
           field.id === primaryId && 'is-primary',
+          frozenLeft.has(field.id) && 'is-frozen',
+          field.id === lastFrozenId && 'is-frozen-last',
           sortedIds.has(field.id) && 'is-sorted',
           isCursor && 'is-cursor',
           isEditing && 'is-editing',
           isInRange && 'is-in-range',
           hasFill && 'has-fill',
+          filteredIds.has(field.id) && 'is-filtered',
         ]
           .filter(Boolean)
           .join(' ');
@@ -1103,7 +1116,7 @@ function GridRow({
             aria-selected={isCursor || isInRange}
             tabIndex={isCursor ? 0 : -1}
             className={className}
-            style={{ width: cell.column.getSize() }}
+            style={{ width: cell.column.getSize(), left: frozenLeft.get(field.id) }}
             data-cell=""
             data-cursor={isCursor ? '' : undefined}
             onMouseDown={(e) => onPress(index, field, e)}
@@ -1226,7 +1239,7 @@ function AttachmentCellBar({
 }
 
 // A row whose page hasn't loaded yet (or the first load): its number if known, grey bars in the cells
-function SkeletonRow({ index, height, widths }: { index?: number; height: number; widths: number[] }) {
+function SkeletonRow({ index, height, widths, frozen }: { index?: number; height: number; widths: number[]; frozen: number }) {
   return (
     <div className="grid__row" style={{ height }} aria-hidden="true">
       <div className="grid__actions">
@@ -1239,11 +1252,19 @@ function SkeletonRow({ index, height, widths }: { index?: number; height: number
           </>
         )}
       </div>
-      {widths.map((width, j) => (
-        <div key={j} className={j === 0 ? 'grid__td is-primary' : 'grid__td'} style={{ width }}>
-          <Skeleton width="60%" height={12} />
-        </div>
-      ))}
+      {widths.map((width, j) => {
+        // the first `frozen` cells stay put like the real ones (lesson 46c)
+        const left = j < frozen ? ACTIONS_WIDTH + widths.slice(0, j).reduce((sum, w) => sum + w, 0) : undefined;
+        const className = ['grid__td', j === 0 && 'is-primary', j < frozen && 'is-frozen', j === frozen - 1 && 'is-frozen-last']
+          .filter(Boolean)
+          .join(' ');
+        return (
+          <div key={j} className={className} style={{ width, left }}>
+            <Skeleton width="60%" height={12} />
+          </div>
+        );
+      })}
+
     </div>
   );
 }

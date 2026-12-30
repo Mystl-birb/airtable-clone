@@ -1,8 +1,10 @@
 import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
 import { CHOICE_NAME_MAX, FIELD_TYPES, FieldSummary, isIsoDate, type FieldType } from './fields';
+import { FILTER_PARAM_MAX, ViewFilters } from './filters';
 // Field types, their options and cell values (lesson 27) live in fields.ts; everything there is public too.
 export * from './fields';
+export * from './filters'; // lesson 47a
 
 const c = initContract();
 
@@ -56,9 +58,14 @@ export const MAX_COLUMN_WIDTH = 2000;
 const ColumnWidths = z.record(z.string(), z.number().int());
 export type ColumnWidths = z.infer<typeof ColumnWidths>;
 
-// Lesson 45: a view's hidden fields and its own field order (the primary field is in neither: always shown, always
-// first). Python comparison: a dataclass with two list[str] fields.
-export const ViewColumns = z.object({ hiddenFieldIds: z.array(z.string()), fieldOrder: z.array(z.string()) });
+// Lesson 46c: frozenColumns = how many of the shown columns stay put when the grid scrolls sideways (Name always
+// counts, so 1 = only Name). FROZEN_MAX = ours.
+export const FROZEN_MAX = 20;
+export const ViewColumns = z.object({
+  hiddenFieldIds: z.array(z.string()),
+  fieldOrder: z.array(z.string()),
+  frozenColumns: z.number().int(),
+});
 export type ViewColumns = z.infer<typeof ViewColumns>;
 
 // Lesson 45: the order the grid and the Hide fields list show a view's fields in: the primary field, then the
@@ -78,6 +85,10 @@ export const SORT_MAX = 10;
 export const SortSpec = z.object({ fieldId: z.string().min(1).max(64), direction: z.enum(['asc', 'desc']) });
 export type SortSpec = z.infer<typeof SortSpec>;
 export const ViewSorts = z.array(SortSpec).max(SORT_MAX);
+// Lesson 46b: what a view's sort settings are: the sorts + "Automatically sort records" (the switch in the Sort
+// popup's footer). autoSort false = the rows keep their own order until "Sort" is pressed.
+export const ViewSortState = z.object({ sorts: ViewSorts, autoSort: z.boolean() });
+export type ViewSortState = z.infer<typeof ViewSortState>;
 
 // The sorts as ONE text for the records API: "fldA:asc,fldB:desc" ('' = no sort). It goes into the URL
 // (?sort=...), so it is also part of the TanStack Query key: another sort = other pages in the cache.
@@ -508,9 +519,11 @@ export const contract = c.router({
         offset: z.coerce.number().int().min(0).default(0),
         limit: z.coerce.number().int().min(1).max(RECORD_PAGE_MAX).default(100),
         sort: z.string().max(1000).optional(), // lesson 46: sortParam(...) of the view's sorts
+        filter: z.string().max(FILTER_PARAM_MAX).optional(), // lesson 47a: filterParam(...) of the view's filters
       }),
       responses: {
         200: RecordPage,
+        400: Message,
         401: Message,
         404: Message,
       },
@@ -625,6 +638,8 @@ export const contract = c.router({
           .max(10000),
         // lesson 46: the rows are numbered in the grid's order, so the server must number them the same way
         sort: z.string().max(1000).optional(),
+        // lesson 47a: only the rows the view shows are numbered, like the grid
+        filter: z.string().max(FILTER_PARAM_MAX).optional(),
       }),
       responses: {
         200: z.object({ deleted: z.number().int(), total: z.number().int() }),
@@ -809,23 +824,68 @@ export const contract = c.router({
       responses: { 200: ViewColumns, 400: Message, 401: Message, 404: Message },
       summary: 'Move a field to another place in a view',
     },
-      // Lesson 46: a view's sorts (airtable.com: view/applySorts saves them all at once, so does ours)
+    // Lesson 46: a view's sorts (airtable.com: view/applySorts saves them all at once, so does ours).
+    // Lesson 46b: with the auto-sort switch.
     sorts: {
       method: 'GET',
       path: '/views/:id/sorts',
       pathParams: z.object({ id: z.string() }),
-      responses: { 200: ViewSorts, 401: Message, 404: Message },
-      summary: "A view's sorts",
+      responses: { 200: ViewSortState, 401: Message, 404: Message },
+      summary: "A view's sorts and its auto-sort switch",
     },
-    // The whole list every time (add, remove, change a field or direction). 400: a field of another table, or the
-    // same field twice.
+    // The whole list every time (add, remove, change a field or direction, drag). 400: a field of another table,
+    // or the same field twice.
     applySorts: {
       method: 'POST',
       path: '/views/:id/sorts',
       pathParams: z.object({ id: z.string() }),
       body: z.object({ sorts: ViewSorts }),
-      responses: { 200: ViewSorts, 400: Message, 401: Message, 404: Message },
+      responses: { 200: ViewSortState, 400: Message, 401: Message, 404: Message },
       summary: "Replace a view's sorts",
+    },
+    // Lesson 46b: "Automatically sort records" on / off
+    autoSort: {
+      method: 'POST',
+      path: '/views/:id/auto-sort',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({ on: z.boolean() }),
+      responses: { 200: ViewSortState, 401: Message, 404: Message },
+      summary: 'Turn automatic sorting on or off',
+    },
+    // Lesson 46b: the "Sort" button (switch off): put the rows in the sort's order once. sorted = rows that moved.
+    sortOnce: {
+      method: 'POST',
+      path: '/views/:id/sort-once',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({}),
+      responses: { 200: z.object({ sorted: z.number().int() }), 400: Message, 401: Message, 404: Message },
+      summary: "Reorder a table's rows by a view's sorts, once",
+    },
+    // Lesson 47a: a view's filter conditions (the whole list each time, like sorts)
+    filters: {
+      method: 'GET',
+      path: '/views/:id/filters',
+      pathParams: z.object({ id: z.string() }),
+      responses: { 200: ViewFilters, 401: Message, 404: Message },
+      summary: "A view's filter conditions",
+    },
+    // 400: a field of another table, an operator the field's type doesn't have, a value that doesn't fit
+    applyFilters: {
+      method: 'POST',
+      path: '/views/:id/filters',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({ filters: ViewFilters }),
+      responses: { 200: ViewFilters, 400: Message, 401: Message, 404: Message },
+      summary: "Replace a view's filter conditions",
+    },
+    // Lesson 46c: the frozen columns divider was dropped (airtable.com: view/updateFrozenColumnCount)
+    freeze: {
+      method: 'POST',
+      path: '/views/:id/freeze',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({ count: z.number().int().min(1).max(FROZEN_MAX) }),
+      responses: { 200: ViewColumns, 401: Message, 404: Message },
+      summary: 'Set how many columns a view freezes',
     },
   },
   imports: {

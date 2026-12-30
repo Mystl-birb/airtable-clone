@@ -7,7 +7,7 @@ import { browserApi } from './api';
 // view/showOrHideColumns, view/showOrHideAllColumns, view/moveOverallColumns). Key ['views', id, 'columns'], next
 // to lesson 37's ['views', id, 'columnWidths'].
 const columnsKey = (viewId: string) => ['views', viewId, 'columns'];
-const NONE: ViewColumns = { hiddenFieldIds: [], fieldOrder: [] };
+const NONE: ViewColumns = { hiddenFieldIds: [], fieldOrder: [], frozenColumns: 1 };
 
 export function useViewColumns(viewId: string | undefined) {
   return useQuery({
@@ -31,7 +31,7 @@ export function useViewFields(fields: FieldSummary[] | undefined, viewId: string
     const columns = data ?? NONE;
     const ordered = orderFields(fields ?? [], columns.fieldOrder);
     const hidden = new Set(columns.hiddenFieldIds);
-    return { ordered, visible: ordered.filter((f) => !hidden.has(f.id)), hidden };
+    return { ordered, visible: ordered.filter((f) => !hidden.has(f.id)), hidden, frozenCount: columns.frozenColumns };
   }, [fields, data]);
 }
 
@@ -84,5 +84,19 @@ export function useMoveField(viewId: string | undefined) {
       return res.body;
     },
     (old, { order }) => ({ ...old, fieldOrder: order }),
+  );
+}
+
+// Lesson 46c: the frozen columns divider was dropped on another column edge (optimistic like the others: the
+// columns freeze at once, the server's answer replaces the guess)
+export function useFreezeColumns(viewId: string | undefined) {
+  return useColumnsMutation<{ count: number }>(
+    viewId,
+    async (id, body) => {
+      const res = await browserApi.views.freeze({ params: { id }, body });
+      if (res.status !== 200) throw new Error('Could not freeze the columns.');
+      return res.body;
+    },
+    (old, { count }) => ({ ...old, frozenColumns: count }),
   );
 }

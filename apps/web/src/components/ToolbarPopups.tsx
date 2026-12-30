@@ -24,7 +24,7 @@ export const ROW_HEIGHTS: { value: RowHeight; label: string; icon: IconName }[] 
 // portal) so the view's boxes can't cut it off. usePopup closes it on Esc (focus back on the toolbar button),
 // on a press outside and on a scroll. `focus` = what gets the focus when it opens (airtable.com: a different
 // thing per popup); without it the box itself takes the focus.
-function Popover({
+export function Popover({
   at,
   anchorRef,
   onClose,
@@ -62,7 +62,7 @@ function Popover({
 
 // "Filter ?", "Group by ?", "Sort by ?": a grey 500 title + a ? help button (decorative: Airtable links to its
 // support pages)
-function PopTitle({ text, help }: { text: string; help: string }) {
+export function PopTitle({ text, help }: { text: string; help: string }) {
   return (
     <div className="view-pop__title">
       <h2>{text}</h2>
@@ -79,7 +79,7 @@ function matching(fields: FieldSummary[], query: string) {
   return q ? fields.filter((f) => f.name.toLowerCase().includes(q)) : fields;
 }
 
-type Common = { at: At; anchorRef: RefObject<HTMLElement | null>; onClose: () => void };
+export type Common = { at: At; anchorRef: RefObject<HTMLElement | null>; onClose: () => void };
 
 // ---- Hide fields (320 wide), working since lesson 45 (measured, scratchpad base25/). Every field but the primary
 // one, in the view's order, each with a switch (on = shown). "Find a field" has the focus and filters the list; the
@@ -300,40 +300,6 @@ export function HideFieldsPopover({
   );
 }
 
-// ---- Filter (328 wide). The Omni box (ask AI for filters) and the two Add buttons are decorative until lesson 47.
-// airtable.com puts the focus on "Add condition". ----
-export function FilterPopover(common: Common) {
-  return (
-    <Popover {...common} className="filter-pop" label="Filter" focus=".filter-pop__add">
-      <PopTitle text="Filter" help="Learn more about filtering your views" />
-      <hr className="view-pop__line filter-pop__line" />
-      <div className="filter-pop__omni">
-        <AppIcon name="Omni" size={24} className="filter-pop__omni-icon" />
-        <textarea
-          className="filter-pop__ask"
-          rows={1}
-          aria-label="Ask AI to generate filters"
-          placeholder="Describe how to filter this view"
-        />
-      </div>
-      <p className="filter-pop__empty">No filter conditions are applied</p>
-      <div className="filter-pop__foot">
-        <button type="button" className="filter-pop__add">
-          <AppIcon name="Plus" size={12} />
-          Add condition
-        </button>
-        <button type="button" className="filter-pop__add filter-pop__add--group">
-          <AppIcon name="Plus" size={12} />
-          Add condition group
-        </button>
-        <button type="button" className="view-pop__help" aria-label="Learn more about advanced filtering">
-          <AppIcon name="Question" size={16} />
-        </button>
-      </div>
-    </Popover>
-  );
-}
-
 // ---- Group (280 wide). airtable.com suggests the single select fields first ("Pick a field to group by"); "See all
 // fields" opens the rest below them (ours: it works, the ⌄ turns; what airtable.com shows then was not captured).
 // Picking a field is decorative until lesson 48. ----
@@ -360,13 +326,16 @@ export function GroupPopover({ fields, ...common }: Common & { fields: FieldSumm
   );
 }
 
-// ---- Sort (lesson 46, measured: scratchpad base26/). Two faces:
-// - no sort yet: lesson 31's list (320 wide, "Find a field" focused). Clicking a field (or Enter = the first match,
-//   ours) sorts by it A → Z, and the popup turns into the editor;
-// - the editor (452 wide): a row per sort (field box, direction box, ×), "Add another sort", and the grey footer
-//   with "Automatically sort records" (on; turning it off is lesson 46b, so it does nothing yet).
-// Every change is saved at once (onChange = useApplySorts), so the grid re-sorts while the popup stays open.
-type SortProps = Common & { fields: FieldSummary[]; sorts: SortSpec[]; onChange: (sorts: SortSpec[]) => void };
+
+// Lesson 46b: + the "Automatically sort records" switch and, while it's off, Cancel / Sort (sort once)
+type SortProps = Common & {
+  fields: FieldSummary[];
+  sorts: SortSpec[];
+  autoSort: boolean;
+  onChange: (sorts: SortSpec[]) => void;
+  onAutoSort: (on: boolean) => void;
+  onSortOnce: () => void;
+};
 
 export function SortPopover(props: SortProps) {
   return props.sorts.length === 0 ? <SortFieldList {...props} /> : <SortEditor {...props} />;
@@ -407,7 +376,24 @@ function SortFieldList({ fields, onChange, at, anchorRef, onClose }: SortProps) 
 // index null = the picker of "Add another sort"
 type Picker = { index: number | null; top: number; left: number; width: number };
 
-function SortEditor({ fields, sorts, onChange, at, anchorRef, onClose }: SortProps) {
+function SortEditor({ fields, sorts, autoSort, onChange, onAutoSort, onSortOnce, at, anchorRef, onClose }: SortProps) {
+  // Lesson 46b: a row is dragged by its handle (2+ sorts). drag.order = the list while dragging; saved once, on drop.
+  // Native drag like the Hide fields list (airtable.com: the other rows slide aside; ours: they jump).
+  const [drag, setDrag] = useState<{ id: string; order: SortSpec[] } | null>(null);
+  const shown = drag?.order ?? sorts;
+  function dragOver(e: React.DragEvent, over: SortSpec) {
+    if (!drag) return;
+    e.preventDefault(); // "a drop is allowed here"
+    if (drag.id === over.fieldId) return;
+    const moved = drag.order.find((s) => s.fieldId === drag.id)!;
+    const next = drag.order.filter((s) => s.fieldId !== drag.id);
+    next.splice(drag.order.findIndex((s) => s.fieldId === over.fieldId), 0, moved); // takes the hovered row's place
+    setDrag({ id: drag.id, order: next });
+  }
+  function dragEnd() {
+    if (drag && drag.order.map((s) => s.fieldId).join() !== sorts.map((s) => s.fieldId).join()) onChange(drag.order);
+    setDrag(null);
+  }
   const [picker, setPicker] = useState<Picker | null>(null);
   const [dirMenu, setDirMenu] = useState<{ index: number; top: number; left: number } | null>(null);
   const byId = new Map(fields.map((f) => [f.id, f]));
@@ -446,18 +432,29 @@ function SortEditor({ fields, sorts, onChange, at, anchorRef, onClose }: SortPro
   const menuSort = dirMenu ? sorts[dirMenu.index] : undefined;
 
   return (
-    <Popover at={at} anchorRef={anchorRef} onClose={onClose} className="sort-edit" label="Sort by">
+    <Popover
+      at={at}
+      anchorRef={anchorRef}
+      onClose={onClose}
+      className={`sort-edit${sorts.length > 1 ? ' is-multi' : ''}`}
+      label="Sort by"
+    >
       <div onPointerDown={closeInner}>
         <div className="sort-edit__body">
           <PopTitle text="Sort by" help="Learn more about sorting" />
           <hr className="view-pop__line" />
           <ul className="sort-edit__list">
-            {sorts.map((s, i) => {
+            {shown.map((s, i) => {
               const field = byId.get(s.fieldId);
               if (!field) return null;
               const [up, down] = sortLabels(field.type);
               return (
-                <li key={s.fieldId} className="sort-edit__row">
+                <li
+                  key={s.fieldId}
+                  className={`sort-edit__row${drag?.id === s.fieldId ? ' is-dragging' : ''}`}
+                  onDragOver={(e) => dragOver(e, s)}
+                  onDrop={(e) => e.preventDefault()}
+                >
                   <button
                     type="button"
                     role="combobox"
@@ -489,6 +486,26 @@ function SortEditor({ fields, sorts, onChange, at, anchorRef, onClose }: SortPro
                   >
                     <AppIcon name="X" size={16} />
                   </button>
+                  {sorts.length > 1 && (
+                    <span
+                      className="sort-edit__drag"
+                      aria-hidden="true"
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.effectAllowed = 'move';
+                        // the drag picture = the whole row, held where the mouse grabbed it
+                        const row = e.currentTarget.closest('li')!;
+                        const r = row.getBoundingClientRect();
+                        e.dataTransfer.setDragImage(row, e.clientX - r.left, e.clientY - r.top);
+                        setPicker(null);
+                        setDirMenu(null);
+                        setDrag({ id: s.fieldId, order: sorts });
+                      }}
+                      onDragEnd={dragEnd}
+                    >
+                      <AppIcon name="DotsSixVertical" size={16} />
+                    </span>
+                  )}
                 </li>
               );
             })}
@@ -507,13 +524,29 @@ function SortEditor({ fields, sorts, onChange, at, anchorRef, onClose }: SortPro
           )}
         </div>
         <div className="sort-edit__foot">
-          {/* lesson 46b turns this off (Cancel / Sort once); for now it stays on */}
-          <button type="button" role="switch" aria-checked="true" className="sort-edit__auto">
+          {/* Lesson 46b: off = rows keep their order; "Sort" orders them once, "Cancel" only closes (measured) */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={autoSort}
+            className="sort-edit__auto"
+            onClick={() => onAutoSort(!autoSort)}
+          >
             <span className="dup-switch__track">
               <span className="dup-switch__knob" />
             </span>
             Automatically sort records
           </button>
+          {!autoSort && (
+            <div className="sort-edit__actions">
+              <button type="button" className="sort-edit__cancel" onClick={onClose}>
+                Cancel
+              </button>
+              <button type="button" className="sort-edit__once" onClick={onSortOnce}>
+                Sort
+              </button>
+            </div>
+          )}
         </div>
         {picker && (
           <SortFieldPicker

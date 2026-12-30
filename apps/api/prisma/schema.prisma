@@ -120,6 +120,13 @@ model View {
   // Lesson 46: the view's sorts, in order ([{"fieldId": "fld…", "direction": "asc" | "desc"}, …]; [] = no sort,
   // rows in their position order). The records API orders by them in Postgres.
   sorts        Json @default("[]")
+  // Lesson 46c: how many of the shown columns (in the view's order, Name first) stay put while the grid scrolls
+  // sideways (airtable.com: view/updateFrozenColumnCount). Name is always frozen, so 1 = only Name.
+  frozenColumns Int @default(1)
+  // Lesson 46b: "Automatically sort records" (the Sort popup's switch). false = the rows keep their own order until
+  // "Sort" puts them in the sort's order once.
+  autoSort      Boolean @default(true)
+  filters       Json    @default("{\"conjunction\":\"and\",\"conditions\":[]}")
 
   @@index([tableId, position])
 }

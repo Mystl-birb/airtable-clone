@@ -5,7 +5,6 @@ import { AppIcon, type IconName } from './AppIcon';
 import { FindBar } from './FindBar';
 import {
   ColorPopover,
-  FilterPopover,
   GroupPopover,
   HideFieldsPopover,
   ROW_HEIGHTS,
@@ -17,7 +16,9 @@ import {
 } from './ToolbarPopups';
 import { useTable } from '@/lib/useTable';
 import { useMoveField, useShowOrHide, useViewFields } from '@/lib/useViewColumns';
-import { useActiveSorts, useApplySorts } from '@/lib/useViewSorts';
+import { useActiveSorts, useApplySorts, useAutoSort, useSortOnce } from '@/lib/useViewSorts';
+import { useActiveFilters, useApplyFilters } from '@/lib/useViewFilters';
+import { FilterPopover } from './FilterPopover';
 
 type Tool = 'hide' | 'filter' | 'group' | 'sort' | 'color' | 'height' | 'share';
 
@@ -84,10 +85,26 @@ export function ViewToolbar({
   const hiddenCount = ordered.filter((f) => hidden.has(f.id)).length;
   const hideLabel = hiddenCount ? `${hiddenCount} hidden field${hiddenCount === 1 ? '' : 's'}` : null;
     // Lesson 46: with sorts the button says "Sorted by N field(s)" on light orange (measured: rgb(255,224,204))
-  const { sorts } = useActiveSorts(table?.fields, viewId);
+  const { sorts, autoSort } = useActiveSorts(table?.fields, viewId);
   const applySorts = useApplySorts(viewId);
-  const sortLabel = sorts.length ? `Sorted by ${sorts.length} field${sorts.length === 1 ? '' : 's'}` : null;
-  const labelFor = (tool: Tool) => (tool === 'hide' && hideLabel) || (tool === 'sort' && sortLabel) || null;
+  const setAutoSort = useAutoSort(viewId); // lesson 46b
+  const sortOnce = useSortOnce(tableId, viewId);
+  // Lesson 46b: with "Automatically sort records" off the button is the plain grey "Sort" again (measured)
+  const sortLabel =
+  autoSort && sorts.length ? `Sorted by ${sorts.length} field${sorts.length === 1 ? '' : 's'}` : null;
+  // Lesson 47a: with working conditions "Filtered by <field>" on light green (measured: rgb(207,245,209)). Half-made
+  // conditions don't count (measured: the button stays plain "Filter"). Several fields: "Filtered by N fields" (ours).
+  const { filters, filteredIds } = useActiveFilters(table?.fields, viewId);
+  const applyFilters = useApplyFilters(viewId);
+  const filteredNames = fields.filter((f) => filteredIds.has(f.id)).map((f) => f.name);
+  const filterLabel =
+    filteredNames.length === 1
+      ? `Filtered by ${filteredNames[0]}`
+      : filteredNames.length
+        ? `Filtered by ${filteredNames.length} fields`
+        : null;
+  const labelFor = (tool: Tool) =>
+    (tool === 'hide' && hideLabel) || (tool === 'filter' && filterLabel) || (tool === 'sort' && sortLabel) || null;
 
   const [open, setOpen] = useState<{ tool: Tool; at: At } | null>(null);
   const anchorRef = useRef<HTMLButtonElement | null>(null); // the button whose popup is open
@@ -129,6 +146,7 @@ export function ViewToolbar({
             type="button"
             className={`view-tool${t.tip ? ' has-tip' : ''}${t.key === 'hide' && hideLabel ? ' is-active' : ''}${
               t.key === 'sort' && sortLabel ? ' is-sorted' : ''
+            }${t.key === 'filter' && filterLabel ? ' is-filtered' : ''
             }`}
             aria-label={labelFor(t.key) || t.aria}
             aria-haspopup="true"
@@ -173,10 +191,29 @@ export function ViewToolbar({
           onMove={(fieldId, index, order) => moveField.mutate({ fieldId, index, order })}
         />
       )}
-      {common && open.tool === 'filter' && <FilterPopover {...common} />}
+      {common && open.tool === 'filter' && tableId && (
+        <FilterPopover
+          {...common}
+          tableId={tableId}
+          fields={ordered}
+          filters={filters}
+          onChange={(next) => applyFilters.mutate(next)}
+        />
+      )}
       {common && open.tool === 'group' && <GroupPopover {...common} fields={fields} />}
       {common && open.tool === 'sort' && (
-        <SortPopover {...common} fields={fields} sorts={sorts} onChange={(next) => applySorts.mutate(next)} />
+        <SortPopover
+          {...common}
+          fields={fields}
+          sorts={sorts}
+          autoSort={autoSort}
+          onChange={(next) => applySorts.mutate(next)}
+          onAutoSort={(on) => setAutoSort.mutate(on)}
+          onSortOnce={() => {
+            sortOnce.mutate(); // the rows reorder when the server is done (~8 s on 100k rows)
+            close(); // measured: the popup closes at once
+          }}
+        />
       )}
       {common && open.tool === 'color' && <ColorPopover {...common} />}
       {common && open.tool === 'height' && (

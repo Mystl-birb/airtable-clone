@@ -13,6 +13,8 @@ import {
   defaultCells,
   fieldOptionsSchemas,
   nextChoiceColor,
+  NO_FILTERS,
+  ViewFilters,
   type FieldType,
 } from '@airtable/contract';
 import { PrismaService } from '../prisma/prisma.service';
@@ -21,6 +23,7 @@ import { convertCells } from './convert-cells';
 import { defaultTable } from './default-table';
 import { fakeCellsSql } from './fake-cells';
 import { sortOrderSql } from './sort-sql';
+import { filterWhereSql } from './filter-sql';
 
 // jsonb can hold any JSON (a number, an array...). Cells must be an object, so anything else becomes {}.
 function toObject(value: Prisma.JsonValue): Record<string, unknown> {
@@ -313,13 +316,24 @@ export class TablesController {
       // Prisma's findMany can't order by a value inside jsonb, so a sorted page is raw SQL. ${...} values are still
       // parameters ($1, $2...); only `order` is SQL text, and sortOrderSql made it from checked field ids.
       const order = sortOrderSql(query.sort, fields);
-      // The count and the page run at the same time (Promise.all = Python's asyncio.gather)
+      // Lesson 47a: the view's filter conditions become a WHERE (filter-sql.ts). 400 = a broken ?filter=.
+      const filter = filterWhereSql(query.filter, fields);
+      if ('error' in filter) return { status: 400, body: { message: filter.error } };
+      const where = filter.where
+        ? Prisma.sql`"tableId" = ${table.id} AND (${filter.where})`
+        : Prisma.sql`"tableId" = ${table.id}`;
+      // The count and the page run at the same time (Promise.all = Python's asyncio.gather). Filtered, total = the
+      // rows that match: the grid's height and "N records" follow it.
       const [total, records] = await Promise.all([
-        this.prisma.record.count({ where: { tableId: table.id } }),
-        order
+        filter.where
+          ? this.prisma
+              .$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM "Record" WHERE ${where}`
+              .then((rows) => rows[0].n)
+          : this.prisma.record.count({ where: { tableId: table.id } }),
+        order || filter.where
           ? this.prisma.$queryRaw<{ id: string; cells: Prisma.JsonValue; createdAt: Date }[]>`
-              SELECT id, cells, "createdAt" FROM "Record" WHERE "tableId" = ${table.id}
-              ORDER BY ${order} LIMIT ${query.limit} OFFSET ${query.offset}`
+              SELECT id, cells, "createdAt" FROM "Record" WHERE ${where}
+              ORDER BY ${order ?? Prisma.raw('position')} LIMIT ${query.limit} OFFSET ${query.offset}`
           : this.prisma.record.findMany({
               where: { tableId: table.id },
               orderBy: { position: 'asc' },
@@ -459,11 +473,16 @@ export class TablesController {
       });
       if (!table) return { status: 404, body: { message: 'Table not found' } };
 
-     
-      const order = sortOrderSql(body.sort, table.fields.map(toFieldSummary)) ?? Prisma.raw('position');
+      const fields = table.fields.map(toFieldSummary);
+      const order = sortOrderSql(body.sort, fields) ?? Prisma.raw('position');
+      // Lesson 47a: number only the rows the view shows, so row N here is row N in the grid
+      const filter = filterWhereSql(body.filter, fields);
+      if ('error' in filter) return { status: 400, body: { message: filter.error } };
+      const shown = filter.where ? Prisma.sql`AND (${filter.where})` : Prisma.empty;
       const deleted = await this.prisma.$executeRaw`
         WITH ordered AS (
-          SELECT id, row_number() OVER (ORDER BY ${order}) - 1 AS i FROM "Record" WHERE "tableId" = ${table.id}
+          SELECT id, row_number() OVER (ORDER BY ${order}) - 1 AS i FROM "Record"
+           WHERE "tableId" = ${table.id} ${shown}
         )
         DELETE FROM "Record" AS r
          USING ordered AS o, jsonb_to_recordset(${JSON.stringify(body.ranges)}::jsonb) AS g("from" int, "to" int)
@@ -740,7 +759,19 @@ export class TablesController {
         const views =
           source.views.length > 0
             ? source.views
-            : [{ name: 'Grid view', position: 0, columnWidths: {}, hiddenFields: [], fieldOrder: [], sorts: [] }];
+            : [
+                {
+                  name: 'Grid view',
+                  position: 0,
+                  columnWidths: {},
+                  hiddenFields: [],
+                  fieldOrder: [],
+                  sorts: [],
+                  frozenColumns: 1,
+                  autoSort: true,
+                  filters: NO_FILTERS,
+                },
+              ];
         // lesson 45: the hidden fields and the field order are lists of field ids: each swapped the same way
         const copyIds = (json: Prisma.JsonValue) =>
           Array.isArray(json) ? json.flatMap((id) => (typeof id === 'string' && newFieldId[id] ? [newFieldId[id]] : [])) : [];
@@ -753,6 +784,18 @@ export class TablesController {
                   : [],
               )
             : [];
+      // lesson 47a: filter conditions name fields too. Option / user ids in their values stay the same: the
+      // copied fields keep their options.
+      const copyFilters = (json: unknown) => {
+        const parsed = ViewFilters.safeParse(json);
+        if (!parsed.success) return NO_FILTERS;
+        return {
+          conjunction: parsed.data.conjunction,
+          conditions: parsed.data.conditions.flatMap((c) =>
+            newFieldId[c.fieldId] ? [{ ...c, fieldId: newFieldId[c.fieldId] }] : [],
+          ),
+        };
+      };
         const copyWidths = (json: Prisma.JsonValue) => {
           const widths: Record<string, number> = {};
           for (const [fieldId, width] of Object.entries(toObject(json))) {
@@ -769,6 +812,9 @@ export class TablesController {
             hiddenFields: copyIds(v.hiddenFields),
             fieldOrder: copyIds(v.fieldOrder),
             sorts: copySorts(v.sorts),
+            frozenColumns: v.frozenColumns,
+            autoSort: v.autoSort, // lesson 46b
+            filters: copyFilters(v.filters) as Prisma.InputJsonValue, // lesson 47a
           })),
         });
         return tx.table.findUniqueOrThrow({ where: { id: table.id }, select: TABLE_WITH_VIEWS });
