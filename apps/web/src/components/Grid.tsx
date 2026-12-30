@@ -884,6 +884,10 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
       </div>
       {/* the frozen part's right edge: one line over the whole height, above the cells that scroll under it */}
       <div className="grid__frozen-edge" aria-hidden="true" />
+      {/* Lesson 47b (measured): no row matches the filter */}
+      {!loading && total === 0 && filter !== '' && (
+        <div className="grid__filtered-empty">All records are filtered</div>
+      )}
       {/* lesson 46c: drag the frozen edge to freeze more or fewer columns */}
       {!loading && freezeEdges.length > 0 && (
         <FreezeDivider edges={freezeEdges} count={frozenCount} onFreeze={(count) => freezeColumns.mutate({ count })} />

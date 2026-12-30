@@ -12924,14 +12924,52 @@ button.grid__check {
   align-items: center;
   gap: 4px;
 }
-/* Date: "exact date" 99 (the mode, decorative until 47b), the date box, the time zone 11px at .75 */
+/* Date: the mode button (measured widths: "exact date" 99, "number of days ago" 144 + a 70 days box, the other
+   modes fill the box: ours), the date box, the time zone 11px at .75 */
 .filter-cond__mode {
   display: flex;
   flex: none;
   align-items: center;
   width: 99px;
+  height: 30px;
   padding: 0 8px;
   border-right: 1px solid rgba(0, 0, 0, 0.1);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--app-text);
+  text-align: left;
+}
+.filter-cond__mode.is-days {
+  width: 144px;
+}
+.filter-cond__mode.is-relative {
+  flex: 1 1 auto;
+  width: auto;
+}
+.filter-cond__mode > .app-icon {
+  flex: none;
+  margin-left: 4px;
+}
+.filter-cond__mode:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.filter-cond__mode:focus {
+  outline: none;
+}
+.filter-cond__mode:focus-visible,
+.filter-cond__mode[aria-expanded='true'] {
+  color: var(--app-blue);
+}
+/* "number of days": a 70 wide box with its own right line (the zone after it then has none) */
+.filter-cond__days {
+  display: flex;
+  flex: none;
+  width: 70px;
+  border-right: 1px solid rgba(0, 0, 0, 0.1);
+}
+.filter-cond__days + .filter-cond__zone,
+.filter-cond__mode.is-relative + .filter-cond__zone {
+  border-left: 0;
 }
 .filter-cond__zone {
   display: flex;
@@ -13018,6 +13056,120 @@ button.grid__check {
 .filter-drop__none {
   padding: 8px;
   opacity: 0.5;
+}
+
+/* ---------- Lesson 47b: Filter part 2 (measured, scratchpad base30/) ---------- */
+/* The rows' width is set inline: the widest condition box + 10.5rem, + 5.75rem per level of groups (measured
+   calc(500px + 10.5rem) / calc(390px + 10.5rem) / calc(500px + 16.25rem)) */
+.filter-pop__rows {
+  position: relative;
+}
+.filter-row {
+  position: relative;
+}
+/* A group's row: as tall as its box + 8 under it; the lead stays at the top (40 tall) */
+.filter-row.is-group {
+  align-items: flex-start;
+  height: auto;
+  padding-bottom: 8px;
+}
+.filter-row.is-group > .filter-row__lead {
+  height: 40px;
+}
+/* The group box: 1px .1 border, radius 3, rgb(246,248,252), 8 in from the right; 40 tall when empty, + 40 a row */
+.filter-group {
+  flex: 1 1 auto;
+  min-height: 40px;
+  margin-right: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 3px;
+  background-color: rgb(246, 248, 252);
+}
+/* Its head: 32 tall, padding 4 8 0; the text grey with 8 in front ("Any of the following are true…" / "Drag
+   conditions here to add them to this group"); + 32x32, trash and drag 32x32 at the right (1px down) */
+.filter-group__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  margin-bottom: 6px;
+  padding: 4px 8px 0;
+}
+.filter-group__title {
+  padding-left: 8px;
+  color: rgb(97, 102, 112);
+  white-space: nowrap;
+}
+.filter-group__tools {
+  display: flex;
+  align-items: center;
+  margin-top: 1px;
+}
+.filter-group__add,
+.filter-group__tools .filter-cond__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 3px;
+}
+.filter-group__add {
+  color: rgb(97, 102, 112);
+}
+.filter-group__add:hover,
+.filter-group__add[aria-expanded='true'] {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+.filter-group .filter-cond {
+  margin-right: 16px;
+}
+/* Dragging (measured): the dragged row stays in its new place at .4 (inline), the others slide, transform .2s */
+.filter-list.is-dragging > .filter-row {
+  transition: transform 0.2s;
+}
+/* The group's + menu: 174 wide, 8 under the +, left edges lined up, padding 12, radius 6, elevation high;
+   items 34 (padding 8, radius 3); highlighted grey .05 (ours, like the other menus) */
+.filter-add {
+  position: fixed;
+  z-index: 1;
+  width: 174px;
+  border-radius: 6px;
+  background-color: #fff;
+  box-shadow: var(--elev-high);
+}
+.filter-add__list {
+  margin: 0;
+  padding: 12px;
+  list-style: none;
+  outline: none;
+}
+.filter-add__item {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  padding: 8px;
+  border-radius: 3px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.filter-add__item.is-active {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+/* No row matches (measured): "All records are filtered" centred over the view, 16px/24 at .5, padding 32 */
+.grid__filtered-empty {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  font-size: 16px;
+  line-height: 24px;
+  color: rgb(29, 31, 37);
+  opacity: 0.5;
+  pointer-events: none;
 }
 
 /* The editor (once a sort exists): 452 wide, no padding of its own; the body has 12, the grey footer none */
