@@ -16,6 +16,7 @@ import {
   NO_FILTERS,
   ViewFilters,
   type FieldType,
+  mapFilterConditions,
 } from '@airtable/contract';
 import { PrismaService } from '../prisma/prisma.service';
 import { SESSION_COOKIE, SessionService } from '../auth/session.service';
@@ -784,15 +785,16 @@ export class TablesController {
                   : [],
               )
             : [];
-      // lesson 47a: filter conditions name fields too. Option / user ids in their values stay the same: the
-      // copied fields keep their options.
+
+      // lesson 47a/47b: filter conditions name fields too, also inside groups. Option / user ids in their values
+      // stay the same: the copied fields keep their options.
       const copyFilters = (json: unknown) => {
         const parsed = ViewFilters.safeParse(json);
         if (!parsed.success) return NO_FILTERS;
         return {
           conjunction: parsed.data.conjunction,
-          conditions: parsed.data.conditions.flatMap((c) =>
-            newFieldId[c.fieldId] ? [{ ...c, fieldId: newFieldId[c.fieldId] }] : [],
+          conditions: mapFilterConditions(parsed.data.conditions, (c) =>
+            newFieldId[c.fieldId] ? { ...c, fieldId: newFieldId[c.fieldId] } : null,
           ),
         };
       };

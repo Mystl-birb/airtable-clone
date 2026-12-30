@@ -2,8 +2,7 @@ import { Controller, Req } from '@nestjs/common';
 import { TsRestHandler, tsRestHandler } from '@ts-rest/nest';
 import type { Request } from 'express';
 import type { Prisma } from '@prisma/client';
-import { ensureSortIndexes, sortOrderSql,  } from './sort-sql';
-import { filterWhereSql } from './filter-sql';
+
 import { PrismaService } from '../prisma/prisma.service';
 import { SESSION_COOKIE, SessionService } from '../auth/session.service';
 import {
@@ -17,7 +16,9 @@ import {
   conditionError, 
   NO_FILTERS, 
   ViewFilters, 
-  type FieldSummary
+  type FieldSummary,
+  cleanFilters,
+  filterTreeError,
 } from '@airtable/contract';
 import { toFieldSummary } from './tables.controller';
 
@@ -316,16 +317,11 @@ export class ViewsController {
     return parsed.success ? parsed.data.filter((s) => fieldIds.has(s.fieldId)) : [];
   }
 
-    // Lesson 47a: a view's filters as the contract wants them. A condition whose field was deleted, or whose field
-  // changed type so its operator / value no longer fit, is left out (it stays in the jsonb until the next save).
+  // Lesson 47a/47b: a view's filters as the popup wants them: old operators renamed, conditions whose field was
+  // deleted or changed type left out (cleanFilters, in the contract)
   private toFilters(json: Prisma.JsonValue, fields: FieldSummary[]): ViewFilters {
     const parsed = ViewFilters.safeParse(json);
-    if (!parsed.success) return NO_FILTERS;
-    const byId = new Map(fields.map((f) => [f.id, f]));
-    return {
-      ...parsed.data,
-      conditions: parsed.data.conditions.filter((c) => !conditionError(c, byId.get(c.fieldId))),
-    };
+    return parsed.success ? cleanFilters(parsed.data, fields) : NO_FILTERS;
   }
 
   // GET /api/views/:id/filters
@@ -356,14 +352,9 @@ export class ViewsController {
       });
       if (!view) return { status: 404, body: { message: 'View not found' } };
 
-      const byId = new Map(view.table.fields.map(toFieldSummary).map((f) => [f.id, f]));
-      const ids = new Set<string>();
-      for (const c of body.filters.conditions) {
-        if (ids.has(c.id)) return { status: 400, body: { message: 'Two conditions have the same id' } };
-        ids.add(c.id);
-        const error = conditionError(c, byId.get(c.fieldId));
-        if (error) return { status: 400, body: { message: error } };
-      }
+      // lesson 47b: the whole tree, groups included (repeated ids, conditions that don't fit their field = 400)
+      const error = filterTreeError(body.filters, view.table.fields.map(toFieldSummary));
+      if (error) return { status: 400, body: { message: error } };      
       await this.prisma.view.update({
         where: { id: view.id },
         data: { filters: body.filters as Prisma.InputJsonValue },
