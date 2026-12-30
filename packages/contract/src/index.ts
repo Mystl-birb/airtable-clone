@@ -329,16 +329,14 @@ export const contract = c.router({
       responses: { 200: AuthUser, 401: Message },
       summary: 'Change your name (account page)',
     },
-    // Needs your current password (ours: no verification email is sent; the new email is used at once)
     updateEmail: {
       method: 'PATCH',
       path: '/auth/me/email',
       body: z.object({
         email: z.string().trim().toLowerCase().email('Enter a valid email address'),
-        password: z.string().max(3000, 'Your password is too long'),
       }),
-      responses: { 200: AuthUser, 400: Message, 401: Message, 409: Message },
-      summary: 'Change your email (needs your current password)',
+      responses: { 200: AuthUser, 401: Message, 409: Message },
+      summary: 'Change your email (no verification)',
     },
     // Needs the current password, unless the account has none yet (Google / dev login users: this sets one)
     updatePassword: {

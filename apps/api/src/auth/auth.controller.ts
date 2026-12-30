@@ -104,4 +104,54 @@ export class AuthController {
       return { status: 200, body: { message: 'Logged out' } };
     });
   }
+  // Lesson 19b: PATCH /api/auth/me/name. First + last joined into our one `name` column.
+  @TsRestHandler(contract.auth.updateName)
+  updateName(@Req() req: Request) {
+    return tsRestHandler(contract.auth.updateName, async ({ body }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+      const name = [body.firstName, body.lastName].filter((part) => part !== '').join(' ');
+      const saved = await this.prisma.user.update({ where: { id: user.id }, data: { name } });
+      return { status: 200, body: { id: saved.id, email: saved.email, name: saved.name } };
+    });
+  }
+
+  // Lesson 19b: PATCH /api/auth/me/email. No password, no verification mail (ours): the new email is saved at once.
+  @TsRestHandler(contract.auth.updateEmail)
+  updateEmail(@Req() req: Request) {
+    return tsRestHandler(contract.auth.updateEmail, async ({ body }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+      try {
+        const saved = await this.prisma.user.update({ where: { id: user.id }, data: { email: body.email } });
+        return { status: 200, body: { id: saved.id, email: saved.email, name: saved.name } };
+      } catch (e) {
+        // P2002 = the unique email column clashed: another account has it (same idea as signup)
+        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
+          return { status: 409, body: { message: 'Another account already uses this email.' } };
+        }
+        throw e;
+      }
+    });
+  }
+
+  // Lesson 19b: PATCH /api/auth/me/password. Saves the new hash and deletes every OTHER session of this user in the
+  // same transaction: a stolen login elsewhere stops working, this browser stays logged in.
+  @TsRestHandler(contract.auth.updatePassword)
+  updatePassword(@Req() req: Request) {
+    return tsRestHandler(contract.auth.updatePassword, async ({ body }) => {
+      const token = req.cookies?.[SESSION_COOKIE];
+      const user = await this.sessions.currentUser(token);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+      if (user.passwordHash && !(await verifyPassword(body.password, user.passwordHash))) {
+        return { status: 400, body: { message: 'Your current password is incorrect.' } };
+      }
+      const passwordHash = await hashPassword(body.newPassword);
+      await this.prisma.$transaction([
+        this.prisma.user.update({ where: { id: user.id }, data: { passwordHash } }),
+        this.prisma.session.deleteMany({ where: { userId: user.id, NOT: { tokenHash: hashToken(String(token)) } } }),
+      ]);
+      return { status: 200, body: { message: 'Password updated' } };
+    });
+  }
 }

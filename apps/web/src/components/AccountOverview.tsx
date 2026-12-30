@@ -104,12 +104,11 @@ function NameForm({ user, onClose }: { user: CurrentUser; onClose: () => void })
 
 function EmailForm({ onClose }: { onClose: () => void }) {
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const save = useUpdateEmail();
 
   function submit() {
-    const checked = contract.auth.updateEmail.body.safeParse({ email, password });
+    const checked = contract.auth.updateEmail.body.safeParse({ email });
     if (!checked.success) {
       setError(checked.error.issues[0].message);
       return;
@@ -120,7 +119,6 @@ function EmailForm({ onClose }: { onClose: () => void }) {
   return (
     <FormFrame title="Update your email address" saveLabel="Save email" error={error} pending={save.isPending} onSubmit={submit} onCancel={onClose}>
       <Field label="New email address" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus autoComplete="email" />
-      <Field label="Current password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
     </FormFrame>
   );
 }
