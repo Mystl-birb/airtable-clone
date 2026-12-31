@@ -84,6 +84,43 @@ Every colour, size and hover state is measured from airtable.com with Playwright
 - [x] 50. Expanded record
 - [x] 50.1: insert record above/ below + duplicate record
 - -------------------------------------------------------------------Day 4 progress (finished)-----------------------------------------------------------
+
+**TanStack features**
+
+lib/bases/useBases - cache
+homebases, appsidebar, searchdialog calls for [bases] -> same cache entry -> update at the same time --- tanstack query
+ex: star 1 base, và update cả trang home lẫn sidebar
+
+createbasedialog.tsx - "isPending" 
+disable button -> double click nút create không tạo ra 2 base cùng 1 lsuc
+
+usebasesearch.tsx , useGridRecordsColumnsAndFind.ts:74 - placeholderData: keepPreviousData,
+khi search/ sort, input cũ vẫn hiện ở đấy cho đến khi hoàn thành thay vì quay về skeleton screen
+vd: sort 1 lần xong trong khi đang sort lần 2 thì màn hình sẽ hiện sort lần 1.
+
+optimistic ui list : useupdatecells, userecords, usestarbase, usedeleterecords
+
+
+lib/base/usestarbase - rollback failed optimistic edit
+lưu trước khi thay đổi (onMutate), nếu trigger "onError" thì sẽ kích hoạt "cancelQueries": vẫn revert change mà không phải tải lại page, thông tin lỗi không lan ra các file khác
+
+lib/records/useRecords.ts - highload requirement:
+
+  queryKey: ['tables', tableId, 'records', query.sort, query.filter, page],
+    queryFn: async ({ signal }) => {
+      const res = await browserApi.tables.records({
+        params: { id: tableId },
+        query: {
+          offset: page * PAGE_SIZE,
+          limit: PAGE_SIZE,
+
+-> chia mỗi 100 rows thành 1 page ảo, table sẽ không bao giờ lấy cả 100k rows mà lấy từng page, và mỗi page có cache entry riêng. 
+đồng thời tạo cache riêng cho mỗi lần sort/ filter, nếu apply lại sort/filter settings đấy trong staletime thì sẽ hiện ngay lập tực
+
+
+
+
+
 ### Phase 4: sharing, Kanban and the AI chatbot ( personal scope)
 - [ ] 53. Permissions
 - [ ] 54. Admin page
