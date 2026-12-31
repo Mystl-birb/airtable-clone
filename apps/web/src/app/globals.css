@@ -6650,6 +6650,21 @@ a.breadcrumb__link:focus {
   font-size: 13px;
   line-height: 18px;
   color: var(--app-text);
+  /* the bar darkens a little toward its bottom edge (airtable.com pixels: the last 2 rows 252 → 241 → 237); the
+     open tab's white covers it. Gradient values matched from those pixels (ours). */
+  background-image: linear-gradient(to top, rgba(0, 0, 0, 0.02) 1px, rgba(0, 0, 0, 0.045) 1px 2px, transparent 2px);
+}
+/* a faint hairline along the very bottom, over the open tab too (airtable.com: 255 → 243 under the open tab) */
+.table-bar::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  height: 1px;
+  background-color: rgba(0, 0, 0, 0.04);
+  pointer-events: none;
+  content: '';
 }
 .table-bar--blueDusty { background-color: #f1f5ff; }
 .table-bar--cyanDusty { background-color: #e3fafd; }
@@ -15501,7 +15516,7 @@ body.is-col-resizing * {
    From the user's airtable.com screenshot: a header's bottom edge is a drag handle; hovered it shows a blue line
    along that header's bottom and a dark "Drag to resize" tip under the mouse; dragging changes the WHOLE header
    row's height (saved per view). Blue + tip colours = airtable.com's (lesson 37 line, lesson 28 tooltip). Ours:
-   the 8px handle, the 3px line, the 32..160 range, the tip's offset and the wrapped names. */
+   the 8px handle, the 1.5px line, the 32..160 range, the tip's offset and the wrapped names. */
 .grid__head-resize {
   position: absolute;
   right: 0;
@@ -15513,11 +15528,10 @@ body.is-col-resizing * {
 }
 .grid__head-resize::after {
   position: absolute;
-  top: 2px;
+  top: 3px;
   right: 0;
   left: 0;
-  height: 3px;
-  border-radius: 2px;
+  height: 1.5px; /* user (2026-12-31) */
   background-color: rgb(22, 110, 225);
   opacity: 0;
   content: '';
@@ -15545,8 +15559,10 @@ body.is-col-resizing * {
 .grid__head-resize:hover .grid__head-resize-tip {
   visibility: visible;
 }
-.grid.is-resizing-height .grid__head-resize-tip {
-  visibility: hidden;
+.grid.is-resizing-height .grid__head-resize-tip,
+.grid.is-resizing-height .grid__th-tip,
+.grid__th:has(.grid__head-resize:hover) .grid__th-tip {
+  visibility: hidden; /* the field-name tooltip would cover "Drag to resize" (user's screenshot) */
 }
 /* while dragging: the ns-resize cursor everywhere in the grid, no text selection */
 .grid.is-resizing-height,
