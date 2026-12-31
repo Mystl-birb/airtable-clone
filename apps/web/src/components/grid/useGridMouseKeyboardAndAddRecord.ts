@@ -2,8 +2,10 @@
 // - useGridCellClicksAndSaving: mouse presses on cells, dragging a range, saving a cell
 // - handleGridKeyDown: the keyboard shortcuts (arrows, Tab, Enter, Esc, Space, Shift+Enter...)
 // - useGridAddRecord: adding a record (+ row, pill, Shift+Enter, a group's +, insert / duplicate) + the + row's tooltip
+// - useGridHeaderHeightResize: dragging a header's bottom edge = the whole header row's height (lesson 37b)
 import { useLayoutEffect, useRef, type RefObject, useState } from 'react';
-import type { FieldSummary, RecordRow } from '@airtable/contract';
+import { MAX_HEADER_HEIGHT, MIN_HEADER_HEIGHT, type FieldSummary, type RecordRow } from '@airtable/contract';
+import { useHeaderHeight, useResizeHeader } from '@/lib/views/useColumnWidths';
 import {
   setCell,
   useUpdateCell,
@@ -316,4 +318,34 @@ export function useGridAddRecord({
   }
 
   return { adding, addRow, add, ghostTip, hideGhostTip: () => setGhostTip(null), ghostLeftRef, showGhostTip };
+}
+
+// Lesson 37b: like a column's width, but for the header row. While dragging, `draft` holds the height (drawn at
+// once); the drop saves it per view and the draft is dropped once the save is settled (the cache has it by then).
+export function useGridHeaderHeightResize(viewId: string) {
+  const saved = useHeaderHeight(viewId);
+  const resizeHeader = useResizeHeader(viewId);
+  const [draft, setDraft] = useState<number | null>(null);
+
+  function startHeaderResize(e: React.PointerEvent) {
+    if (e.button !== 0) return;
+    e.preventDefault(); // no text selection, no focus change
+    const startY = e.clientY;
+    let height = saved;
+    const move = (ev: PointerEvent) => {
+      height = Math.round(Math.min(MAX_HEADER_HEIGHT, Math.max(MIN_HEADER_HEIGHT, saved + ev.clientY - startY)));
+      setDraft(height);
+    };
+    const up = () => {
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', up);
+      if (height !== saved) resizeHeader.mutate(height, { onSettled: () => setDraft(null) });
+      else setDraft(null);
+    };
+    setDraft(saved);
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerup', up);
+  }
+
+  return { headHeight: draft ?? saved, resizingHeader: draft !== null, startHeaderResize };
 }

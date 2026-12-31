@@ -46,6 +46,7 @@ export function GridHeaderRow({
   addingField,
   addFieldRef,
   onToggleAddField,
+  onHeaderResize,
 }: {
   grid: Table<RecordRow>;
   loading: boolean;
@@ -67,6 +68,7 @@ export function GridHeaderRow({
   addingField: boolean;
   addFieldRef: RefObject<HTMLButtonElement | null>;
   onToggleAddField: () => void;
+  onHeaderResize: (e: React.PointerEvent) => void; // lesson 37b: a bottom edge drags the whole row's height
 }) {
   return (
     <div className={allChecked ? 'grid__head is-all-checked' : 'grid__head'} role="row" aria-rowindex={1}>
@@ -126,6 +128,14 @@ export function GridHeaderRow({
             {/* the drag handle: 16px wide over the header's right line (8px each side), with a blue line in it
                 on hover and while dragging (CSS). getResizeHandler() starts TanStack's drag on mousedown. */}
             <div className="grid__resize" aria-hidden="true" onMouseDown={header.getResizeHandler()} />
+            <div
+              className="grid__head-resize"
+              aria-hidden="true"
+              onPointerDown={onHeaderResize}
+              onMouseMove={(e) => e.currentTarget.style.setProperty('--tip-x', `${e.nativeEvent.offsetX}px`)}
+            >
+              <span className="grid__head-resize-tip">Drag to resize</span>
+            </div>
           </div>
         );
       })}

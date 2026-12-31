@@ -59,6 +59,11 @@ export const DEFAULT_COLUMN_WIDTH = 180;
 export const MIN_COLUMN_WIDTH = 61;
 export const MAX_COLUMN_WIDTH = 2000;
 const ColumnWidths = z.record(z.string(), z.number().int());
+// The grid's header row height (one for the whole row, saved per view). 32 = airtable.com's default and the lowest
+// (measured in lesson 32); 160 = our own upper limit (airtable.com's not measured).
+export const DEFAULT_HEADER_HEIGHT = 32;
+export const MIN_HEADER_HEIGHT = 32;
+export const MAX_HEADER_HEIGHT = 160;
 export type ColumnWidths = z.infer<typeof ColumnWidths>;
 
 // Lesson 46c: frozenColumns = how many of the shown columns stay put when the grid scrolls sideways (Name always
@@ -892,11 +897,11 @@ export const contract = c.router({
       path: '/views/:id/column-widths',
       pathParams: z.object({ id: z.string() }),
       responses: {
-        200: z.object({ columnWidths: ColumnWidths }),
+        200: z.object({ columnWidths: ColumnWidths, headerHeight: z.number().int() }),
         401: Message,
         404: Message,
       },
-      summary: "A view's column widths",
+      summary: "A view's column widths and header height",
     },
     // Lesson 37: a column header's right edge was dragged. Saves one column's width in this view (airtable.com:
     // view/resizeColumn). Answers all the view's widths.
@@ -915,6 +920,20 @@ export const contract = c.router({
         404: Message, // no such view, or the field isn't in its table
       },
       summary: 'Change the width of one column in a view',
+    },
+    // A header's bottom edge was dragged: the whole header row's new height in this view
+    resizeHeader: {
+      method: 'POST',
+      path: '/views/:id/resize-header',
+      pathParams: z.object({ id: z.string() }),
+      body: z.object({ height: z.number().int().min(MIN_HEADER_HEIGHT).max(MAX_HEADER_HEIGHT) }),
+      responses: {
+        200: z.object({ headerHeight: z.number().int() }),
+        400: Message,
+        401: Message,
+        404: Message,
+      },
+      summary: "Change the height of a view's header row",
     },
     // Lesson 45: which fields this view hides and its field order (both lists of field ids; see ViewColumns)
     columns: {

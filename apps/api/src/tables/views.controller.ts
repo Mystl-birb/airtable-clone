@@ -164,6 +164,7 @@ export class ViewsController {
           hiddenFields: true,
           fieldOrder: true,
           frozenColumns: true,
+          headerHeight: true,
           sorts: true,
           autoSort: true,
           filters: true,
@@ -181,7 +182,8 @@ export class ViewsController {
           hiddenFields: source.hiddenFields as Prisma.InputJsonValue, // lesson 45: same hidden fields + order
           fieldOrder: source.fieldOrder as Prisma.InputJsonValue,
           position: await this.nextPosition(source.tableId),
-          frozenColumns: source.frozenColumns, 
+          frozenColumns: source.frozenColumns,
+          headerHeight: source.headerHeight,
           sorts: source.sorts as Prisma.InputJsonValue, // lesson 46b: same sorts (46a forgot them here)
           autoSort: source.autoSort,
           filters: source.filters as Prisma.InputJsonValue, // lesson 47a
@@ -224,10 +226,13 @@ export class ViewsController {
 
       const view = await this.prisma.view.findFirst({
         where: this.ownedView(params.id, user.id),
-        select: { columnWidths: true },
+        select: { columnWidths: true, headerHeight: true },
       });
       if (!view) return { status: 404, body: { message: 'View not found' } };
-      return { status: 200, body: { columnWidths: this.toWidths(view.columnWidths) } };
+      return {
+        status: 200,
+        body: { columnWidths: this.toWidths(view.columnWidths), headerHeight: view.headerHeight },
+      };
     });
   }
 
@@ -258,6 +263,23 @@ export class ViewsController {
          WHERE id = ${view.id}
      RETURNING "columnWidths"`;
       return { status: 200, body: { columnWidths: this.toWidths(row.columnWidths) } };
+    });
+  }
+
+  // POST /api/views/:id/resize-header: the header row's height, saved when the drag ends (the contract checked
+  // 32-160). One height for the whole row, like airtable.com.
+  @TsRestHandler(contract.views.resizeHeader)
+  resizeHeader(@Req() req: Request) {
+    return tsRestHandler(contract.views.resizeHeader, async ({ params, body }) => {
+      const user = await this.sessions.currentUser(req.cookies?.[SESSION_COOKIE]);
+      if (!user) return { status: 401, body: { message: 'Not logged in' } };
+
+      const { count } = await this.prisma.view.updateMany({
+        where: this.ownedView(params.id, user.id),
+        data: { headerHeight: body.height },
+      });
+      if (count === 0) return { status: 404, body: { message: 'View not found' } };
+      return { status: 200, body: { headerHeight: body.height } };
     });
   }
   // GET /api/views/:id/columns (lesson 45): the hidden fields and the field order, for the grid and the toolbar

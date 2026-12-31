@@ -36,13 +36,17 @@ import {
   useGridRowSlideAnimations,
   useGridFocusAndScrollToSelection,
 } from './useGridSelectionFocusAndRowSlides';
-import { useGridCellClicksAndSaving, handleGridKeyDown, useGridAddRecord } from './useGridMouseKeyboardAndAddRecord';
+import {
+  useGridCellClicksAndSaving,
+  handleGridKeyDown,
+  useGridAddRecord,
+  useGridHeaderHeightResize,
+} from './useGridMouseKeyboardAndAddRecord';
 import {
   ACTIONS_WIDTH,
   EDITOR_PARTS,
   EMPTY_PEOPLE,
   GHOST_TIP,
-  HEAD_HEIGHT,
   POPPED,
   SKELETON_ROWS,
 } from './gridConstantsAndTypes';
@@ -52,7 +56,10 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   // The row to bring into view after an add. An object, so adding twice to the same index still counts as new.
   const [scrollTarget, setScrollTarget] = useState<{ index: number } | null>(null);
-  const data = useGridRecordPagesAndScrolling({ tableId, viewId, tableFields: table?.fields, scrollRef, scrollTarget });
+  // Lesson 37b: the header row's height (drag any header's bottom edge; saved per view); the rows start under it
+  const head = useGridHeaderHeightResize(viewId);
+  const { headHeight } = head;
+  const data = useGridRecordPagesAndScrolling({ tableId, viewId, tableFields: table?.fields, headHeight, scrollRef, scrollTarget });
   const { recordQuery, total, layout, toLine, virtualizer, items, recordAt, rowHeight } = data;
 
   // Lesson 45: only the view's shown fields, in the view's order, become columns
@@ -104,6 +111,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
   useGridRowSlideAnimations({
     scrollRef,
     rowHeight,
+    headHeight,
     poppedId: popped?.record.id,
     poppedTop: () => data.rowTop(popped?.index ?? 0),
   });
@@ -178,8 +186,8 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
     openAttachments: (recordId, fieldId) => setAttachTo({ recordId, fieldId }),
   };
   // Spacers: the height of the rows above and below the drawn ones (item.start counts the header's 32px)
-  const topSpace = items.length ? items[0].start - HEAD_HEIGHT : 0;
-  const bottomSpace = items.length ? virtualizer.getTotalSize() - (items[items.length - 1].end - HEAD_HEIGHT) : 0;
+  const topSpace = items.length ? items[0].start - headHeight : 0;
+  const bottomSpace = items.length ? virtualizer.getTotalSize() - (items[items.length - 1].end - headHeight) : 0;
   // The skeleton's cells: the columns' widths, or 3 default ones before the fields have loaded
   const visibleColumns = grid.getVisibleLeafColumns();
   const skeletonWidths = visibleColumns.length
@@ -192,10 +200,19 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
 
   return (
     <FindTextContext value={find.findText}>
-      <div className="grid-wrap" style={{ '--frozen-edge': `${frozenEdge}px` } as React.CSSProperties}>
+      <div
+        className={headHeight > 32 ? 'grid-wrap is-tall-head' : 'grid-wrap'}
+        style={
+          {
+            '--frozen-edge': `${frozenEdge}px`,
+            '--head-height': `${headHeight}px`,
+            '--head-lines': Math.max(1, Math.floor((headHeight - 12) / 19.5)), // name lines that fit (ours)
+          } as React.CSSProperties
+        }
+      >
         <div
           ref={scrollRef}
-          className={cols.resizingId ? 'grid is-resizing' : 'grid'}
+          className={cols.resizingId ? 'grid is-resizing' : head.resizingHeader ? 'grid is-resizing-height' : 'grid'}
           role="grid"
           tabIndex={-1} // lesson 38: holds the keyboard focus while the selected row is still loading
           aria-label="Grid view"
@@ -249,6 +266,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
               addingField={addingField}
               addFieldRef={addFieldRef}
               onToggleAddField={() => setAddingField((open) => !open)}
+              onHeaderResize={head.startHeaderResize}
             />
             {loading ? (
               SKELETON_ROWS.map((i) => skeleton(i))
@@ -270,7 +288,7 @@ export function Grid({ tableId, viewId }: { tableId: string; viewId: string }) {
                 {popped && rowsById[popped.record.id] && (
                   <div
                     className="grid__popped"
-                    style={{ top: Math.max(data.rowTop(popped.index) - rowHeight / 2, HEAD_HEIGHT) }}
+                    style={{ top: Math.max(data.rowTop(popped.index) - rowHeight / 2, headHeight) }}
                   >
                     {renderRecordRow(lineContext, rowsById[popped.record.id], POPPED, 'popped', true)}
                     <GridPoppedRowTag />

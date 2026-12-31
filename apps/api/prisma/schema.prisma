@@ -139,6 +139,9 @@ model View {
   // Lesson 51: a list view's Prefix field (Customize rows): the id of a checkbox, select or user field drawn in
   // front of the first field of each row; null = none. A deleted field's id just stops showing.
   prefixField   String?
+  // The grid's header row height in px: one height for the whole row, dragged at any header's bottom edge, saved
+  // per view like the column widths. 32 = airtable.com's default.
+  headerHeight  Int     @default(32)
 
   @@index([tableId, position])
 }
