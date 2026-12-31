@@ -1,5 +1,5 @@
 import { getCurrentUser } from '@/lib/session';
-import { AccountOverview } from '@/components/AccountOverview';
+import { AccountOverview } from '@/components/account/AccountOverview';
 
 export const metadata = { title: 'Account overview' }; // the tab title (ours: airtable.com's wasn't captured)
 

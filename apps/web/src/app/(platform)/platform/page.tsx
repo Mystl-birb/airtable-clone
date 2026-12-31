@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
-import { PlatformHero } from '../../../components/PlatformHero';
-import { PlatformLogos } from '../../../components/PlatformLogos';
-import { PlatformTabs } from '../../../components/PlatformTabs';
-import { PlatformBento } from '../../../components/PlatformBento';
-import { PlatformIntegrations } from '../../../components/PlatformIntegrations';
-import { PlatformJoin } from '../../../components/PlatformJoin';
-import { PlatformStart } from '../../../components/PlatformStart';
+import { PlatformHero } from '@/components/marketing/platform/PlatformHero';
+import { PlatformLogos } from '@/components/marketing/platform/PlatformLogos';
+import { PlatformTabs } from '@/components/marketing/platform/PlatformTabs';
+import { PlatformBento } from '@/components/marketing/platform/PlatformBento';
+import { PlatformIntegrations } from '@/components/marketing/platform/PlatformIntegrations';
+import { PlatformJoin } from '@/components/marketing/platform/PlatformJoin';
+import { PlatformStart } from '@/components/marketing/platform/PlatformStart';
 
 // /platform: the folder name is the URL. It sits inside (marketing), so it gets the same header + footer.
 export const metadata: Metadata = { title: 'The digital operations platform | Airtable' }; // airtable.com's tab title

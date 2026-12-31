@@ -1,5 +1,5 @@
-import { SiteFooter } from '../../components/SiteFooter';
-import { SiteHeader } from '../../components/SiteHeader';
+import { SiteFooter } from '@/components/marketing/SiteFooter';
+import { SiteHeader } from '@/components/marketing/SiteHeader';
 
 // Route group "(platform)": like (marketing), but airtable.com/platform uses its "Season" shell:
 // header + footer in ATSeasonSans, one step heavier, with a narrower wordmark. Same components, one prop.

@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import { DevLogin } from '../../../components/DevLogin';
-import { LoginEmailStep } from '../../../components/LoginEmailStep';
-import { LoginPasswordStep } from '../../../components/LoginPasswordStep';
-import { looksLikeEmail } from '../../../lib/email';
+import { DevLogin } from '@/components/auth/DevLogin';
+import { LoginEmailStep } from '@/components/auth/LoginEmailStep';
+import { LoginPasswordStep } from '@/components/auth/LoginPasswordStep';
+import { looksLikeEmail } from '@/lib/format/email';
 
 export const metadata: Metadata = { title: 'Sign in - Airtable' }; // airtable.com's tab title
 

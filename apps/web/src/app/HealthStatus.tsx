@@ -1,8 +1,8 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { browserApi } from '../lib/api';
-import { Skeleton } from '../components/Skeleton';
+import { browserApi } from '@/lib/api';
+import { Skeleton } from '@/components/ui/Skeleton';
 
 // Temporary: proves web -> /api proxy -> NestJS -> Postgres works. Removed when the homepage is built.
 export function HealthStatus() {

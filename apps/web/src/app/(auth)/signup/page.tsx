@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import { DevLogin } from '../../../components/DevLogin';
-import { SignupEmailStep } from '../../../components/SignupEmailStep';
-import { SignupProfileStep } from '../../../components/SignupProfileStep';
-import { looksLikeEmail } from '../../../lib/email';
+import { DevLogin } from '@/components/auth/DevLogin';
+import { SignupEmailStep } from '@/components/auth/SignupEmailStep';
+import { SignupProfileStep } from '@/components/auth/SignupProfileStep';
+import { looksLikeEmail } from '@/lib/format/email';
 
 // "(auth)" is a route group: not part of the URL, just keeps sign-up (and login in lesson 15) together.
 // Outside (marketing), so there's no site header/footer, like airtable.com/signup.

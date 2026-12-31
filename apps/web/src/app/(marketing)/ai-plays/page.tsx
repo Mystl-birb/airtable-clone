@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
-import { AiPlaysBrowser } from '../../../components/AiPlaysBrowser';
-import { Breadcrumb } from '../../../components/Breadcrumb';
-import { FEATURED_PLAYS } from '../../../components/aiPlaysContent';
-import { PlayCard } from '../../../components/PlayCard';
+import { AiPlaysBrowser } from '@/components/marketing/AiPlaysBrowser';
+import { Breadcrumb } from '@/components/marketing/Breadcrumb';
+import { FEATURED_PLAYS } from '@/components/marketing/aiPlaysContent';
+import { PlayCard } from '@/components/marketing/PlayCard';
 
 // /ai-plays: inside (marketing), so it gets the normal Archivo header + footer (no "Season" shell here).
 export const metadata: Metadata = { title: 'Airtable AI Plays: Real world AI use cases | Airtable' }; // airtable.com's tab title
