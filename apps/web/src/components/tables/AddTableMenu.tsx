@@ -4,37 +4,48 @@ import { useEffect, useRef, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { AppIcon, type IconName } from '@/components/ui/AppIcon';
 import { usePopup } from '@/lib/hooks/usePopup';
+import type { ImportFileKind } from '@/lib/tables/useCsvImport';
 
 // One row of "Add from other sources". icon = a sprite icon; logo = one of airtable.com's colour logos
 // (Google Calendar, Sheets, Excel, Salesforce are <img>s there: not captured, so an empty 16px slot).
-// pill = a plan badge on the right. csv = the one source that works: CSV file (lesson 33c).
-type Source = { label: string; icon?: IconName; logo?: true; mark?: true; pill?: 'business'; more?: true; csv?: true };
+// pill = a plan badge on the right. file = the sources that work: CSV file (lesson 33c) and Microsoft Excel (ours,
+// the same import window for an .xlsx file).
+type Source = {
+  label: string;
+  icon?: IconName;
+  logo?: true;
+  mark?: true;
+  pill?: 'business';
+  more?: true;
+  file?: ImportFileKind;
+};
 
 const SOURCES: Source[] = [
   { label: 'Airtable base', mark: true },
-  { label: 'CSV file', icon: 'FileCsv', csv: true },
+  { label: 'CSV file', icon: 'FileCsv', file: 'csv' },
   { label: 'Google Calendar', logo: true },
   { label: 'Google Sheets', logo: true },
-  { label: 'Microsoft Excel', logo: true },
+  { label: 'Microsoft Excel', logo: true, file: 'excel' },
   { label: 'Salesforce', logo: true, pill: 'business' },
   { label: '26 more sources...', icon: 'BookOpen', more: true },
 ];
 
 // "+ Add or import" (airtable.com: role=menu, 280 wide, padding 8, 8px under the button, left edges lined up).
 // Focus starts on "Start from scratch": it creates "Table N" at once and opens the name popover. Since lesson 33c
-// "CSV file" works too (it opens the import window). Everything else only closes the menu.
+// "CSV file" works too (it opens the import window), and "Microsoft Excel" opens the same window for .xlsx files.
+// Everything else only closes the menu.
 export function AddTableMenu({
   at,
   anchorRef,
   onClose,
   onStartFromScratch,
-  onImportCsv,
+  onImportFile,
 }: {
   at: { top: number; left: number };
   anchorRef: RefObject<HTMLElement | null>;
   onClose: () => void;
   onStartFromScratch: () => void;
-  onImportCsv: () => void;
+  onImportFile: (kind: ImportFileKind) => void;
 }) {
   const menuRef = useRef<HTMLUListElement>(null);
   const firstRef = useRef<HTMLButtonElement>(null);
@@ -97,7 +108,7 @@ export function AddTableMenu({
             className="base-menu__item"
             onClick={() => {
               onClose();
-              if (s.csv) onImportCsv();
+              if (s.file) onImportFile(s.file);
             }}
           >
             {s.icon && <AppIcon name={s.icon} size={16} />}

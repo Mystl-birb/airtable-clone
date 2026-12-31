@@ -11,6 +11,7 @@ import { IMPORT_MAX_BYTES, contract, type ImportPreview } from '@airtable/contra
 import { PrismaService } from '../prisma/prisma.service';
 import { SESSION_COOKIE, SessionService } from '../auth/session.service';
 import { ImportError, ImportStore, analyzeCsv, csvRows, fieldNames, toCell } from './csv-import';
+import { excelToCsv } from './excel-to-csv';
 import { TABLE_WITH_VIEWS } from './tables.controller';
 
 const TOO_BIG = `This file is bigger than ${IMPORT_MAX_BYTES / 1024 / 1024} MB.`;
@@ -39,11 +40,16 @@ export class ImportsController {
     if (Number(req.headers['content-length'] ?? 0) > IMPORT_MAX_BYTES) return res.status(413).json({ message: TOO_BIG });
 
     const fileName = readFileName(req.headers['x-file-name']);
+    // Excel (ours): only the .xlsx format (2007 and later, a zip of XML); the old binary .xls can't be read
+    if (/\.xls$/i.test(fileName)) return res.status(400).json({ message: 'Save this file as .xlsx and try again.' });
+    const excel = /\.xlsx$/i.test(fileName);
     const { id, path } = await this.store.newFile();
+    const xlsxPath = `${path}.xlsx`; // the Excel file as uploaded; `path` gets the CSV made from it
     try {
       // pipeline = connect the streams (request → size check → file) and wait until the last byte is written.
       // It also cleans up all three if one fails (Python: shutil.copyfileobj, plus the error handling).
-      await pipeline(req, byteLimit(IMPORT_MAX_BYTES), createWriteStream(path));
+      await pipeline(req, byteLimit(IMPORT_MAX_BYTES), createWriteStream(excel ? xlsxPath : path));
+      if (excel) await excelToCsv(xlsxPath, path); // from here on, an Excel upload is a CSV upload
       const csv = await analyzeCsv(path);
       this.store.add(id, { userId: user.id, path, fileName, columns: csv.columns });
 
@@ -62,6 +68,8 @@ export class ImportsController {
       if (error instanceof ImportError) return res.status(error.status).json({ message: error.message });
       if (error instanceof CsvError) return res.status(400).json({ message: "This file couldn't be read as CSV." });
       throw error; // anything else is our bug: Nest answers 500 and logs it
+    } finally {
+      if (excel) await rm(xlsxPath, { force: true }); // only its CSV copy is kept (for step 2)
     }
   }
 
@@ -98,9 +106,9 @@ export class ImportsController {
       if (!upload) return expired;
       const names = fieldNames(body.fields.map((field) => field.name));
 
-      // The table is named after the file ("people.csv" → "people"; ours, airtable.com's name was not seen).
-      // A name already used in the base gets " 2", " 3"...
-      const stem = upload.fileName.replace(/\.csv$/i, '').trim().slice(0, 240) || 'Imported table';
+      // The table is named after the file ("people.csv" / "people.xlsx" → "people"; ours, airtable.com's name was
+      // not seen). A name already used in the base gets " 2", " 3"...
+      const stem = upload.fileName.replace(/\.(csv|xlsx)$/i, '').trim().slice(0, 240) || 'Imported table';
       const taken = new Set(base.tables.map((t) => t.name));
       let name = stem;
       for (let n = 2; taken.has(name); n++) name = `${stem} ${n}`;

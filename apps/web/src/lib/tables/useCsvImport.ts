@@ -4,6 +4,22 @@ import type { ImportChoice } from '@/components/csv-import/CsvImportPreview';
 import { browserApi } from '@/lib/api';
 
 // Lesson 33c: "+ Add or import" → CSV file. Two server calls, each a TanStack mutation.
+// Microsoft Excel (ours) uses the same two calls: the server turns the .xlsx into a CSV first (excelToCsv).
+
+export type ImportFileKind = 'csv' | 'excel';
+
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'; // an .xlsx file's MIME type
+
+// The file picker's filter, the check on a picked / dropped file and the upload's Content-Type, per kind
+export const IMPORT_FILES: Record<ImportFileKind, { accept: string; pattern: RegExp; wrong: string; type: string }> = {
+  csv: { accept: '.csv,text/csv', pattern: /\.csv$/i, wrong: 'Only .csv files can be imported here.', type: 'text/csv' },
+  excel: {
+    accept: `.xlsx,${XLSX_TYPE}`,
+    pattern: /\.xlsx$/i,
+    wrong: 'Only Excel .xlsx files can be imported here.',
+    type: XLSX_TYPE,
+  },
+};
 
 type UploadArgs = {
   file: File;
@@ -19,7 +35,9 @@ function uploadCsv({ file, signal, onProgress }: UploadArgs): Promise<ImportPrev
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', '/api/imports');
-    xhr.setRequestHeader('Content-Type', 'text/csv');
+    // The server picks CSV or Excel from the file name; neither type is one Nest reads by itself, so the body
+    // arrives unread and can be streamed to disk
+    xhr.setRequestHeader('Content-Type', IMPORT_FILES[IMPORT_FILES.excel.pattern.test(file.name) ? 'excel' : 'csv'].type);
     xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name)); // headers only allow plain characters
     xhr.responseType = 'json';
     xhr.upload.onprogress = (e) => {

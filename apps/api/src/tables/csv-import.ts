@@ -8,6 +8,8 @@ import { parse } from 'csv-parse';
 import { IMPORT_MAX_COLUMNS, IMPORT_MAX_ROWS, type ImportFieldType } from '@airtable/contract';
 
 // Lesson 33c: everything about reading a CSV file, kept apart from the HTTP code (imports.controller.ts).
+// Parts: csvRows (the file as rows) · ColumnGuess + toCell (types) · fieldNames · analyzeCsv · ImportStore (uploads
+// waiting for Next). An Excel upload is turned into a CSV file first (excel-to-csv.ts) and then goes through all of it.
 
 // One CSV column after the analysis, in both versions: header line on (the usual) and off (lesson 33c-3's
 // "Use first row as headers" switch: the header line is then one more data row).

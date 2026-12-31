@@ -20,6 +20,8 @@
     "google-auth-library": "^11.4.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "saxes": "^6.0.0",
+    "unzipper": "^0.12.5",
     "zod": "^3.25.76"
   },
   "devDependencies": {
@@ -27,6 +29,7 @@
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.6",
     "@types/node": "^22.20.8",
+    "@types/unzipper": "^0.10.11",
     "prisma": "6.19.3",
     "typescript": "~5.9.3"
   }

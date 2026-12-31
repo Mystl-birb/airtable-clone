@@ -18,6 +18,7 @@ import { useCreateTable } from '@/lib/tables/useCreateTable';
 import { useDuplicateTable } from '@/lib/tables/useDuplicateTable';
 import { useDeleteTable } from '@/lib/tables/useDeleteTable';
 import { useGenerateRecords } from '@/lib/records/useRecords';
+import type { ImportFileKind } from '@/lib/tables/useCsvImport';
 
 type At = { top: number; left: number };
 
@@ -43,7 +44,8 @@ export function TableBar({ baseId, base }: { baseId: string; base: BaseDetail | 
   const [renamingId, setRenamingId] = useState<string | null>(null); // the name popover's table
   const [duplicating, setDuplicating] = useState(false); // the Duplicate dialog (for the open table)
   const [deleteAt, setDeleteAt] = useState<At | null>(null); // the delete confirm popover (for the open table)
-  const [importing, setImporting] = useState(false); // the CSV import window (lesson 33c)
+  // the import window (lesson 33c): which kind of file it takes, or null = closed
+  const [importing, setImporting] = useState<ImportFileKind | null>(null);
 
   const optionsRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLButtonElement>(null);
@@ -55,7 +57,7 @@ export function TableBar({ baseId, base }: { baseId: string; base: BaseDetail | 
   const closeList = useCallback(() => setListAt(null), []);
   const closeRename = useCallback(() => setRenamingId(null), []);
   const closeDuplicate = useCallback(() => setDuplicating(false), []);
-  const closeImport = useCallback(() => setImporting(false), []);
+  const closeImport = useCallback(() => setImporting(null), []);
   // Esc / Cancel / click outside the delete popover: focus goes back to ⌄ (like the base ⋯ popover, lesson 24)
   const cancelDelete = useCallback(() => {
     setDeleteAt(null);
@@ -69,7 +71,7 @@ export function TableBar({ baseId, base }: { baseId: string; base: BaseDetail | 
     setRenamingId(null);
     setDuplicating(false);
     setDeleteAt(null);
-    setImporting(false);
+    setImporting(null);
   }
 
   // Ctrl+J (⌘J on a Mac) opens or closes the all-tables list from anywhere on the page, like airtable.com
@@ -255,7 +257,7 @@ export function TableBar({ baseId, base }: { baseId: string; base: BaseDetail | 
           anchorRef={addRef}
           onClose={closeAdd}
           onStartFromScratch={addTable}
-          onImportCsv={() => setImporting(true)}
+          onImportFile={setImporting}
         />
       )}
       {listAt && (
@@ -278,15 +280,16 @@ export function TableBar({ baseId, base }: { baseId: string; base: BaseDetail | 
           onDuplicate={duplicate}
         />
       )}
-      {/* CSV import: when the new table is ready, open it (its tab was already added to the cache) */}
+      {/* CSV / Excel import: when the new table is ready, open it (its tab was already added to the cache) */}
       {importing && (
         <CsvImportDialog
+          kind={importing}
           baseId={baseId}
           baseName={base.name}
           tables={tables}
           onClose={closeImport}
           onImported={(newTableId) => {
-            setImporting(false);
+            setImporting(null);
             router.push(`/base/${baseId}/${newTableId}`);
           }}
         />
