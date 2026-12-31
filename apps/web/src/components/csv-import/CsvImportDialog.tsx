@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import type { TableSummary } from '@airtable/contract';
 import { CsvImportTarget } from './CsvImportTarget';
 import { CsvImportPreview, type ImportChoice } from './CsvImportPreview';
-import { useImportCsv, useUploadCsv } from '@/lib/tables/useCsvImport';
+import { IMPORT_FILES, type ImportFileKind, useImportCsv, useUploadCsv } from '@/lib/tables/useCsvImport';
 import { FileWindow } from './CsvFileWindow';
 
 // "+ Add or import" → CSV file (lesson 33c; measured on airtable.com, scratchpad base11/). The steps:
@@ -18,14 +18,17 @@ import { FileWindow } from './CsvFileWindow';
 //   5. "Import your file" (CsvImportTarget): Create a new table → Next. Lesson 33c-2 puts the preview between.
 // While the server builds the table we show the dim page again with "Importing your data…" (ours: airtable.com's
 // look for that moment was not captured: the capture never clicked Import).
+// kind 'excel' (ours) = "Microsoft Excel" in the same menu: the same window and steps, for an .xlsx file.
 
 export function CsvImportDialog({
+  kind,
   baseId,
   baseName,
   tables,
   onClose,
   onImported,
 }: {
+  kind: ImportFileKind;
   baseId: string;
   baseName: string;
   tables: TableSummary[];
@@ -48,8 +51,8 @@ export function CsvImportDialog({
 
   function choose(picked: File) {
     // ours: airtable.com's file picker only offers .csv; what it does with a dropped .xlsx was not captured
-    if (!/\.csv$/i.test(picked.name)) {
-      setError('Only .csv files can be imported here.');
+    if (!IMPORT_FILES[kind].pattern.test(picked.name)) {
+      setError(IMPORT_FILES[kind].wrong);
       return;
     }
     setError(null);
@@ -100,6 +103,7 @@ export function CsvImportDialog({
 
   return (
     <FileWindow
+      accept={IMPORT_FILES[kind].accept}
       file={file}
       percent={upload.isPending ? percent : null}
       error={error}
