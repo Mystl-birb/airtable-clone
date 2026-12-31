@@ -939,6 +939,7 @@ export class TablesController implements OnModuleInit {
                   sorts: [],
                   groups: [],
                   frozenColumns: 1,
+                  headerHeight: 32,
                   autoSort: true,
                   filters: NO_FILTERS,
                 },
@@ -987,6 +988,7 @@ export class TablesController implements OnModuleInit {
             sorts: copySorts(v.sorts),
             groups: copySorts(v.groups), // lesson 48: group levels name fields like sorts do
             frozenColumns: v.frozenColumns,
+            headerHeight: v.headerHeight,
             autoSort: v.autoSort, // lesson 46b
             filters: copyFilters(v.filters) as Prisma.InputJsonValue, // lesson 47a
           })),

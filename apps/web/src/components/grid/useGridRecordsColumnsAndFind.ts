@@ -21,7 +21,6 @@ import { useDebouncedValue } from '@/lib/hooks/useDebouncedValue';
 import { PAGE_SIZE, recordPageQuery, type RecordQuery } from '@/lib/records/useRecords';
 import {
   BOTTOM_ROOM,
-  HEAD_HEIGHT,
   OVERSCAN,
   SETTLE_MS,
   pageData,
@@ -43,10 +42,12 @@ export function useGridRecordPagesAndScrolling({
   tableFields,
   scrollRef,
   scrollTarget,
+  headHeight,
 }: {
   tableId: string;
   viewId: string;
   tableFields: FieldSummary[] | undefined;
+  headHeight: number; // the sticky header row's height (32 unless the view's header was dragged taller)
   scrollRef: RefObject<HTMLDivElement | null>;
   scrollTarget: { index: number } | null; // after an add: the row to bring into view
 }) {
@@ -94,8 +95,8 @@ export function useGridRecordPagesAndScrolling({
     // "+" rows 31, gaps 9), known in advance too.
     estimateSize: (i) => (layout ? (layout.lines[i]?.size ?? rowHeight) : rowHeight),
     overscan: OVERSCAN,
-    scrollMargin: HEAD_HEIGHT,
-    scrollPaddingStart: HEAD_HEIGHT, // a row scrolled into view from above stops under the sticky header
+    scrollMargin: headHeight,
+    scrollPaddingStart: headHeight, // a row scrolled into view from above stops under the sticky header
     scrollPaddingEnd: BOTTOM_ROOM,
   });
   // A new row height (toolbar) = every row's position changes: drop the old positions. Lesson 48: so does a new
@@ -156,9 +157,9 @@ export function useGridRecordPagesAndScrolling({
     const line = toLine(index);
     const measured = line >= 0 ? virtualizer.measurementsCache[line] : undefined;
     if (measured) return measured.start;
-    if (!layout) return HEAD_HEIGHT + index * rowHeight;
+    if (!layout) return headHeight + index * rowHeight;
     const last = virtualizer.measurementsCache[layout.lines.length - 1];
-    return last ? last.end : HEAD_HEIGHT;
+    return last ? last.end : headHeight;
   }
 
   return {

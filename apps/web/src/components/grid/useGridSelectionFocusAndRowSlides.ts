@@ -16,7 +16,6 @@ import {
   type Popped,
   ACTIONS_WIDTH,
   EDITOR_PARTS,
-  HEAD_HEIGHT,
 } from './gridConstantsAndTypes';
 import type { FindMatch } from '@/lib/views/useFindInView';
 import type { useGridRecordPagesAndScrolling, useGridTanstackTableColumns } from './useGridRecordsColumnsAndFind';
@@ -327,9 +326,11 @@ export function useGridRowSlideAnimations({
   rowHeight,
   poppedId,
   poppedTop,
+  headHeight,
 }: {
   scrollRef: RefObject<HTMLDivElement | null>;
   rowHeight: number;
+  headHeight: number;
   poppedId: string | undefined; // the "Row filtered" row's record
   poppedTop: () => number; // the top of the place it popped from
 }) {
@@ -339,7 +340,7 @@ export function useGridRowSlideAnimations({
     const el = poppedId ? scrollRef.current?.querySelector<HTMLElement>('.grid__popped') : null;
     if (!el) return;
     const top = poppedTop();
-    const from = top - Math.max(top - rowHeight / 2, HEAD_HEIGHT);
+    const from = top - Math.max(top - rowHeight / 2, headHeight);
     if (from > 0) {
       el.animate([{ transform: `translateY(${from}px)` }, { transform: 'translateY(0)' }], {
         duration: 200,
@@ -351,14 +352,16 @@ export function useGridRowSlideAnimations({
 
   const rowTops = useRef(new Map<string, { top: number; at: number }>());
   const lastRowHeight = useRef(rowHeight);
+  const lastHeadHeight = useRef(headHeight); // lesson 37b: rows follow a header drag at once, no slide
   useLayoutEffect(() => {
     const box = scrollRef.current;
     if (!box) return;
     const now = performance.now();
     const prev = rowTops.current;
     const next = new Map<string, { top: number; at: number }>();
-    const slide = lastRowHeight.current === rowHeight;
+    const slide = lastRowHeight.current === rowHeight && lastHeadHeight.current === headHeight;
     lastRowHeight.current = rowHeight;
+    lastHeadHeight.current = headHeight;
     for (const el of box.querySelectorAll<HTMLElement>('[data-record-id]')) {
       const id = el.dataset.recordId!;
       const top = el.offsetTop; // its place in the layout (a transform doesn't change it)
