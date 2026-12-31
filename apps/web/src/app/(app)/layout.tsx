@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/session';
-import { AppShell } from '@/components/AppShell';
+import { AppShell } from '@/components/home/AppShell';
 
 // Every logged-in page sits in this route group: one login check here instead of in every page.
 // No user (no cookie, expired, or deleted) → the login page.

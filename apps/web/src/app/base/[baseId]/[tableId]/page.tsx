@@ -1,4 +1,4 @@
-import { TableGate } from '@/components/TableGate';
+import { TableGate } from '@/components/tables/TableGate';
 
 // /base/{baseId}/{tableId} without a view (lesson 29 opened tables here; since lesson 30b a table is shown through
 // one of its views): TableGate sends it on to the table's first view. The tab bar links here.

@@ -1,6 +1,6 @@
-import { AppIcon, type IconName } from '@/components/AppIcon';
-import { HomeBases } from '@/components/HomeBases';
-import { CreateBlankBaseButton } from '@/components/CreateBlankBaseButton';
+import { AppIcon, type IconName } from '@/components/ui/AppIcon';
+import { HomeBases } from '@/components/home/HomeBases';
+import { CreateBlankBaseButton } from '@/components/home/CreateBlankBaseButton';
 
 // The four "Start" cards at the top of airtable.com's Home. Only "Build an app on your own" works (lesson 21).
 const START_CARDS: { icon: IconName; tone: string; title: string; text: string }[] = [
